@@ -179,7 +179,7 @@ function QuizQuestions({ quiz, path, onRefresh, onSubmit }) {
         disabled={submit.pending || Boolean(retry)}
         className="ck-quiz-question"
       >
-        <legend>{question.prompt}</legend>
+        <legend lang="ja">{question.prompt}</legend>
         {question.type === 'multipleChoice' ? (
           question.options?.map((option) => (
             <label key={option.id} className="ck-quiz-option">
@@ -194,7 +194,7 @@ function QuizQuestions({ quiz, path, onRefresh, onSubmit }) {
                   })
                 }
               />
-              {option.text}
+              <span lang="ja">{option.text}</span>
             </label>
           ))
         ) : (
@@ -209,6 +209,7 @@ function QuizQuestions({ quiz, path, onRefresh, onSubmit }) {
                 })
               }
               maxLength={500}
+              lang="ja"
             />
           </label>
         )}
@@ -314,14 +315,18 @@ function QuizResults({ quiz, detailPath, onRestart }) {
           return (
             <li key={question.questionVersionId}>
               <h3>
-                Câu {index + 1}. {question.prompt}
+                Câu {index + 1}. <span lang="ja">{question.prompt}</span>
               </h3>
               <p>
                 <strong>{result?.isCorrect ? 'Đúng' : 'Chưa đúng'}</strong> ·{' '}
-                {response ?? 'Bỏ trống'}
+                {response ? <span lang="ja">{response}</span> : 'Bỏ trống'}
               </p>
-              {correct && <p>Đáp án: {correct}</p>}
-              {result?.explanation && <p>{result.explanation}</p>}
+              {correct && (
+                <p>
+                  Đáp án: <span lang="ja">{correct}</span>
+                </p>
+              )}
+              {result?.explanation && <p lang="vi">{result.explanation}</p>}
               {result?.knowledgeVersionIds.map((revision, number) => (
                 <Link
                   key={revision}

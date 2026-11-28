@@ -3394,6 +3394,9 @@ components:
         context: *a3
         objective: *a3
         myRole: *a3
+        myRoleVietnamese:
+          type: string
+          description: Bản dịch tiếng Việt của vai người gọi, nếu có.
         status: *a3
       additionalProperties: false
     SessionPendingAction:

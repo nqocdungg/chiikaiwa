@@ -663,3 +663,9 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Tiếp theo / Lưu ý:
   - Phụ thuộc kiểm chứng hạ tầng cho Question trên PR #64 (`IP trên Vercel Preview — Not Run`, xem `docs/qa/BE-038-review-validation.md`): sau khi deploy Preview, cần gửi request từ hai mạng/IP độc lập để xác nhận hai mạng không bị gộp chung bucket và header giả mạo không tự chọn bucket. Trạng thái Preview Ready và unit test pass không thay thế bài kiểm tra thực tế này.
   - Phụ thuộc BE-028 cho tiêu chí heartbeat (`Heartbeat — Not Run`): nhánh hiện chưa có endpoint matching heartbeat; khi BE-028 tích hợp, cần kiểm chứng heartbeat không tăng quota ghi và vẫn hoạt động khi quota ghi đã đầy. Không sửa thiết kế `01–07` và chưa đánh dấu Done trên Project Tracker.
+
+### DATA-002 / PB-31 — Chuyển học liệu sang seed v3
+
+- Nạp đủ N1–N5 trên replica set local. Danh mục hoạt động có 20 bộ, 60 tình huống, 403 mục kiến thức và 501 câu quiz.
+- Chuyển con trỏ xuất bản theo nhánh B, giữ revision và tham chiếu lịch sử. CLI mặc định dry-run. Áp dụng demo local có backup và kiểm tra chạy lặp.
+- Đã nạp v3 lên Atlas development `chiikaiwa_dev` sau dry-run và thử phục hồi backup. Xác nhận đủ năm cấp và giữ nguyên revision cũ, mục đã lưu, nguồn đã lưu và quiz. Xem [báo cáo reseed v3](qa/reseed-v3-report.md).

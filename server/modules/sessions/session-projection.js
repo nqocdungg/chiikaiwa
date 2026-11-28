@@ -104,13 +104,21 @@ export async function projectSession(doc, actorKey, at, session) {
       );
     if (!revision) throw new Error('Missing scenario revision');
     const payload = revision.payload;
+    const role = current.roleAKey === actorKey ? 'roleA' : 'roleB';
+    const translation = await db
+      .collection('scenario_translations')
+      .findOne(
+        { _id: current.scenarioVersionId },
+        { session, projection: { [role]: 1 } },
+      );
     result.currentCard = {
       id: String(current._id),
       scenarioVersionId: String(current.scenarioVersionId),
       title: payload.title,
       context: payload.context,
       objective: payload.objective,
-      myRole: current.roleAKey === actorKey ? payload.roleA : payload.roleB,
+      myRole: payload[role],
+      ...(translation?.[role] ? { myRoleVietnamese: translation[role] } : {}),
       status: current.status,
     };
   }

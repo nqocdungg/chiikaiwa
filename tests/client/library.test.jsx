@@ -518,3 +518,70 @@ it('paginates sources and opens a knowledge item from the original revision', as
     '/topic-versions/deck-version/knowledge',
   );
 });
+
+it('shows Japanese quiz questions and answers, then Vietnamese explanations after submitting', async () => {
+  const question = {
+    questionVersionId: 'question-v3',
+    type: 'multipleChoice',
+    prompt: '値段を聞くとき、何と言いますか。',
+    options: [
+      { id: 'a', text: 'いくらですか。' },
+      { id: 'b', text: 'どこですか。' },
+    ],
+  };
+  const explanation = 'Dùng いくらですか để hỏi giá.';
+  const attempt = {
+    id: 'attempt',
+    deckVersionId: topic.versionId,
+    status: 'inProgress',
+    version: 0,
+    questions: [question],
+    total: 1,
+  };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/quizzes/attempt') return response(attempt);
+    throw new Error('Unexpected GET ' + path);
+  });
+  const submit = vi.spyOn(api, 'post').mockResolvedValue(
+    response({
+      ...attempt,
+      status: 'submitted',
+      score: 1,
+      answers: [
+        { questionVersionId: question.questionVersionId, optionId: 'a' },
+      ],
+      results: [
+        {
+          questionVersionId: question.questionVersionId,
+          isCorrect: true,
+          correctOptionId: 'a',
+          explanation,
+          knowledgeVersionIds: [],
+        },
+      ],
+    }),
+  );
+  open('/topics/' + topic.versionId + '/quiz?attempt=attempt');
+
+  expect(await screen.findByText(question.prompt)).toHaveAttribute(
+    'lang',
+    'ja',
+  );
+  expect(screen.getByText(question.options[0].text)).toHaveAttribute(
+    'lang',
+    'ja',
+  );
+  expect(screen.queryByText(explanation)).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole('radio', { name: question.options[0].text }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+  expect(await screen.findByText(explanation)).toHaveAttribute('lang', 'vi');
+  expect(
+    screen
+      .getAllByText(question.options[0].text)
+      .every((node) => node.lang === 'ja'),
+  ).toBe(true);
+  expect(submit).toHaveBeenCalledOnce();
+});
