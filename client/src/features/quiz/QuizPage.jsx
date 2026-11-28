@@ -17,6 +17,7 @@ export function QuizPage() {
   const [data, setData] = useState(
     /** @type {QuizPublic|QuizResult|null} */ (null),
   );
+  const [focusResultOnSubmit, setFocusResultOnSubmit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorState, setErrorState] = useState(
     /** @type {{ notFound: boolean, message: string } | null} */ (null),
@@ -31,6 +32,7 @@ export function QuizPage() {
 
     setLoading(true);
     setErrorState(null);
+    setFocusResultOnSubmit(false);
 
     readQuiz(id, controller.signal)
       .then((quiz) => {
@@ -71,10 +73,10 @@ export function QuizPage() {
     };
   }, [id, loadQuiz]);
 
-  const handleSubmitted = useCallback(
-    (/** @type {QuizResult} */ result) => setData(result),
-    [],
-  );
+  const handleSubmitted = useCallback((/** @type {QuizResult} */ result) => {
+    setFocusResultOnSubmit(true);
+    setData(result);
+  }, []);
 
   const handleQuizUpdated = useCallback(
     (/** @type {QuizPublic} */ updated) => setData(updated),
@@ -143,7 +145,11 @@ export function QuizPage() {
 
   if (data.status === 'submitted') {
     return (
-      <QuizResultView key={data.id} result={/** @type {QuizResult} */ (data)} />
+      <QuizResultView
+        key={data.id}
+        result={/** @type {QuizResult} */ (data)}
+        autoFocusScore={focusResultOnSubmit}
+      />
     );
   }
 

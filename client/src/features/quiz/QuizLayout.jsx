@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { readLibrary } from '../library/library-api.js';
-import { useQuizLeaveGuard } from './use-quiz-leave-guard.js';
+import {
+  clearQuizLeaveMarker,
+  hasActiveQuizMarker,
+  hasPendingQuizMarkerClear,
+  useQuizLeaveGuard,
+} from './use-quiz-leave-guard.js';
 
 /**
  * @param {{
@@ -13,6 +18,7 @@ import { useQuizLeaveGuard } from './use-quiz-leave-guard.js';
  *   total?: number,
  *   answeredCount?: number,
  *   hasDraft?: boolean,
+ *   clearStaleMarker?: boolean,
  *   children: React.ReactNode,
  * }} props
  */
@@ -23,13 +29,30 @@ export function QuizLayout({
   total,
   answeredCount = 0,
   hasDraft = false,
+  clearStaleMarker = false,
   children,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isMountedRef = useRef(true);
+  const exitingRef = useRef(false);
   const [topicState, setTopicState] = useState(
     /** @type {{ id: string, title: string } | null} */ (null),
   );
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (clearStaleMarker) {
+      void clearQuizLeaveMarker(location.pathname);
+    }
+  }, [clearStaleMarker, location.pathname]);
 
   useEffect(() => {
     if (!deckVersionId) return undefined;
@@ -73,19 +96,30 @@ export function QuizLayout({
     onBlocked: handleBlockedLeave,
   });
 
+  const leaveNow = async () => {
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    releaseGuard();
+    const routeKey = location.pathname;
+    if (hasActiveQuizMarker(routeKey) || hasPendingQuizMarkerClear()) {
+      await clearQuizLeaveMarker(routeKey);
+    }
+    if (isMountedRef.current) {
+      navigate(exitTarget, { replace: true });
+    }
+  };
+
   const handleExitClick = () => {
     if (hasDraft) {
       setShowLeaveDialog(true);
     } else {
-      releaseGuard();
-      navigate(exitTarget, { replace: true });
+      void leaveNow();
     }
   };
 
   const handleConfirmExit = () => {
     setShowLeaveDialog(false);
-    releaseGuard();
-    navigate(exitTarget, { replace: true });
+    void leaveNow();
   };
 
   const progressPercent =

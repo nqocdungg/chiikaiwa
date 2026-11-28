@@ -9,7 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 import { App } from '../../client/src/App.jsx';
 import { api } from '../../client/src/services/api-client.js';
 import { getIdentityEpoch } from '../../client/src/services/cache.js';
@@ -151,10 +151,20 @@ function renderApp(/** @type {string} */ initialPath) {
   );
 }
 
+function renderWithBrowserRouter(/** @type {string} */ initialPath) {
+  globalThis.history.replaceState(null, '', initialPath);
+  render(
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>,
+  );
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   sessionStorage.clear();
+  globalThis.history.replaceState(null, '', '/');
 });
 
 describe('Quiz features integration tests (FE-018)', () => {
@@ -383,8 +393,8 @@ describe('Quiz features integration tests (FE-018)', () => {
     expect(screen.getAllByText('Đúng (+1 điểm)')).toHaveLength(2);
     expect(screen.getByText('Sai (0 điểm)')).toBeVisible();
 
-    // Related knowledge rendered with read-only badge and deep links
-    expect(await screen.findByText('Học liệu liên quan')).toBeVisible();
+    // Related knowledge rendered per question with read-only badge and deep links
+    expect(await screen.findAllByText('Học liệu liên quan')).toHaveLength(2);
     expect(screen.getByText('ホットコーヒー')).toBeVisible();
     expect(screen.getAllByText('Chưa lưu').length).toBeGreaterThan(0);
     expect(
@@ -958,5 +968,278 @@ describe('Quiz features integration tests (FE-018)', () => {
     resolveSubmit(apiResponse(mockSubmittedQuiz));
     expect(await screen.findByText('Đúng 2/3 câu')).toBeVisible();
     expect(postCount).toBe(1);
+  });
+
+  it('BrowserRouter: Back from topic page never reopens abandoned quiz after confirm exit or cleared shortAnswer exit', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      if (path === '/topic-versions/topic-deck-v1/knowledge') {
+        return apiResponse({ items: mockKnowledgeList });
+      }
+      if (path === '/me/saved-items') return apiResponse({ items: [] });
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockInProgressQuiz);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    vi.spyOn(api, 'post').mockImplementation(async (path) => {
+      if (path === '/quizzes') return apiResponse(mockInProgressQuiz);
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    // Seed /topics/topic-deck-v1 as prior history entry behind current topic entry
+    globalThis.history.pushState(null, '', '/home');
+    renderWithBrowserRouter('/topics/topic-deck-v1');
+
+    const startQuizLink = await screen.findByRole('link', {
+      name: 'Luyện quiz',
+    });
+    fireEvent.click(startQuizLink);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+      }),
+    ).toBeVisible();
+
+    // Answer Q1 -> pushMarker() active -> exit via dialog confirm
+    fireEvent.click(screen.getByLabelText(/ホットコーヒーをお願いします。/));
+    fireEvent.click(screen.getByRole('button', { name: 'Thoát lượt ôn' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Rời khỏi' }));
+
+    await waitFor(() => {
+      expect(globalThis.location.pathname).toBe('/topics/topic-deck-v1');
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Luyện quiz' }),
+    ).toBeVisible();
+
+    // Press browser Back -> must NOT reopen abandoned /quiz/quiz-active-001
+    globalThis.history.back();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(globalThis.location.pathname).not.toMatch(/^\/quiz\//);
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+      }),
+    ).toBeNull();
+
+    cleanup();
+    // Case B: user types shortAnswer, clears it completely (hasDraft false), then clicks Thoát lượt ôn
+    renderWithBrowserRouter('/topics/topic-deck-v1');
+    fireEvent.click(await screen.findByRole('link', { name: 'Luyện quiz' }));
+    await screen.findByRole('heading', {
+      name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Câu 3/ }));
+    const shortInput = await screen.findByLabelText('Câu trả lời của bạn');
+    fireEvent.change(shortInput, { target: { value: 'はい' } });
+    fireEvent.change(shortInput, { target: { value: '' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thoát lượt ôn' }));
+    await waitFor(() => {
+      expect(globalThis.location.pathname).toBe('/topics/topic-deck-v1');
+    });
+
+    globalThis.history.back();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(globalThis.location.pathname).not.toMatch(/^\/quiz\//);
+  });
+
+  it('BrowserRouter: clears leave marker on submit so exit or Back leaves result cleanly', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      if (path === '/topic-versions/topic-deck-v1/knowledge') {
+        return apiResponse({ items: mockKnowledgeList });
+      }
+      if (path === '/me/saved-items') return apiResponse({ items: [] });
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockInProgressQuiz);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    vi.spyOn(api, 'post').mockImplementation(async (path) => {
+      if (path === '/quizzes') return apiResponse(mockInProgressQuiz);
+      if (path === '/quizzes/quiz-active-001/submission') {
+        return apiResponse(mockSubmittedQuiz);
+      }
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    renderWithBrowserRouter('/topics/topic-deck-v1');
+    fireEvent.click(await screen.findByRole('link', { name: 'Luyện quiz' }));
+
+    fireEvent.click(
+      await screen.findByLabelText(/ホットコーヒーをお願いします。/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
+
+    expect(await screen.findByText('Đúng 2/3 câu')).toBeVisible();
+
+    // Wait for result mount cleanup to pop marker, then direct browser Back leaves result in 1 step
+    await waitFor(() => {
+      expect(globalThis.history.state?.ckQuizLeaveGuard).toBeUndefined();
+    });
+
+    // Click "Thoát lượt ôn" from submitted result -> navigates back to topic cleanly
+    fireEvent.click(screen.getByRole('button', { name: 'Thoát lượt ôn' }));
+    await waitFor(() => {
+      expect(globalThis.location.pathname).toBe('/topics/topic-deck-v1');
+    });
+
+    // Browser Back must NOT reopen /quiz/quiz-active-001
+    globalThis.history.back();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(globalThis.location.pathname).not.toMatch(/^\/quiz\//);
+  });
+
+  it('renders related knowledge under each specific question so Mở học liệu links to the right item', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockSubmittedQuiz);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      if (path === '/topic-versions/topic-deck-v1/knowledge') {
+        return apiResponse({ items: mockKnowledgeList });
+      }
+      if (path === '/me/saved-items') {
+        return apiResponse({
+          items: [
+            { id: 'saved-1', version: 1, knowledge: mockKnowledgeList[0] },
+          ],
+        });
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+
+    expect(await screen.findByText('Đúng 2/3 câu')).toBeVisible();
+    await screen.findAllByText('Học liệu liên quan');
+
+    const articles = screen.getAllByRole('article');
+    expect(articles).toHaveLength(3);
+
+    // Question 1 -> k-item-1 (kv-1, Đã lưu), must NOT show k-item-2
+    expect(within(articles[0]).getByText('ホットコーヒー')).toBeVisible();
+    expect(within(articles[0]).getByText('Đã lưu')).toBeVisible();
+    expect(within(articles[0]).queryByText('サイズ')).toBeNull();
+    expect(
+      within(articles[0]).getByRole('link', { name: 'Mở học liệu' }),
+    ).toHaveAttribute(
+      'href',
+      '/topics/topic-deck-v1?knowledge=k-item-1&revision=kv-1',
+    );
+
+    // Question 2 -> k-item-2 (kv-2, Chưa lưu), must NOT show k-item-1
+    expect(within(articles[1]).getByText('サイズ')).toBeVisible();
+    expect(within(articles[1]).getByText('Chưa lưu')).toBeVisible();
+    expect(within(articles[1]).queryByText('ホットコーヒー')).toBeNull();
+    expect(
+      within(articles[1]).getByRole('link', { name: 'Mở học liệu' }),
+    ).toHaveAttribute(
+      'href',
+      '/topics/topic-deck-v1?knowledge=k-item-2&revision=kv-2',
+    );
+
+    // Question 3 has knowledgeVersionIds: [] -> no knowledge links rendered
+    expect(
+      within(articles[2]).queryByRole('link', { name: 'Mở học liệu' }),
+    ).toBeNull();
+  });
+
+  it('moves focus to score heading immediately after submit, without stealing focus on direct load', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockInProgressQuiz);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      if (path === '/topic-versions/topic-deck-v1/knowledge') {
+        return apiResponse({ items: mockKnowledgeList });
+      }
+      if (path === '/me/saved-items') return apiResponse({ items: [] });
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    vi.spyOn(api, 'post').mockImplementation(async (path) => {
+      if (path === '/quizzes/quiz-active-001/submission') {
+        return apiResponse(mockSubmittedQuiz);
+      }
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+    fireEvent.click(
+      await screen.findByLabelText(/ホットコーヒーをお願いします。/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
+
+    const scoreHeading = await screen.findByRole('heading', {
+      name: 'Đúng 2/3 câu',
+    });
+    expect(scoreHeading).toHaveFocus();
+
+    // Direct load of submitted quiz should NOT force focus onto score heading
+    cleanup();
+    vi.restoreAllMocks();
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockSubmittedQuiz);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      if (path === '/topic-versions/topic-deck-v1/knowledge') {
+        return apiResponse({ items: mockKnowledgeList });
+      }
+      if (path === '/me/saved-items') return apiResponse({ items: [] });
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+    const loadedScore = await screen.findByRole('heading', {
+      name: 'Đúng 2/3 câu',
+    });
+    expect(loadedScore).not.toHaveFocus();
+  });
+
+  it('normalizes empty or whitespace sourceSessionId query param before POST /quizzes', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockInProgressQuiz);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    const postSpy = vi
+      .spyOn(api, 'post')
+      .mockImplementation(async (path, body) => {
+        if (path === '/quizzes') {
+          expect(body).toEqual({ deckVersionId: 'topic-deck-v1' });
+          return apiResponse(mockInProgressQuiz);
+        }
+        throw new Error(`Unexpected POST ${path}`);
+      });
+
+    renderApp('/quiz?deckVersionId=%20topic-deck-v1%20&sourceSessionId=%20%20');
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+      }),
+    ).toBeVisible();
+    expect(postSpy).toHaveBeenCalledTimes(1);
   });
 });

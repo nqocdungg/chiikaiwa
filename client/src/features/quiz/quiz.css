@@ -424,6 +424,12 @@
   line-height: var(--line-height-title);
   font-weight: 800;
   color: var(--color-accent);
+  outline: none;
+}
+
+.ck-quiz-result-score:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-focus);
+  border-radius: var(--radius-input);
 }
 
 .ck-quiz-result-disclaimer {
@@ -513,6 +519,21 @@
 }
 
 /* Related Knowledge */
+.ck-quiz-item-knowledge {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.ck-quiz-item-knowledge-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-label);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
 .ck-quiz-knowledge-section {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);

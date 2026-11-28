@@ -21,8 +21,8 @@ export function QuizEntryPage() {
     navigateRef.current = navigate;
   }, [navigate]);
 
-  const deckVersionId = params.get('deckVersionId') ?? '';
-  const sourceSessionId = params.get('sourceSessionId') ?? undefined;
+  const deckVersionId = params.get('deckVersionId')?.trim() ?? '';
+  const sourceSessionId = params.get('sourceSessionId')?.trim() || undefined;
 
   const [unavailable, setUnavailable] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
