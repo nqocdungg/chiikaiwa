@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/controls.jsx';
 import { Badge } from '../../components/ui/surfaces.jsx';
 import { libraryPath } from '../library/library-api.js';
 import { QuizLayout } from './QuizLayout.jsx';
+import { QuizText } from './QuizText.jsx';
 import { useQuizKnowledge } from './use-quiz-knowledge.js';
 import {
   clearQuizLeaveMarker,
@@ -17,9 +18,14 @@ import {
  * @param {{
  *   result: QuizResult,
  *   autoFocusScore?: boolean,
+ *   notice?: string,
  * }} props
  */
-export function QuizResultView({ result, autoFocusScore = false }) {
+export function QuizResultView({
+  result,
+  autoFocusScore = false,
+  notice = '',
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const scoreHeadingRef = useRef(
@@ -96,6 +102,12 @@ export function QuizResultView({ result, autoFocusScore = false }) {
             Kết quả quiz không phải chứng nhận trình độ.
           </p>
         </section>
+
+        {notice ? (
+          <div className="ck-quiz-banner ck-quiz-banner--info" role="status">
+            <span>{notice}</span>
+          </div>
+        ) : null}
 
         {allKnowledgeVersionIds.length > 0 && loading ? (
           <div className="ck-quiz-banner" role="status" aria-live="polite">
@@ -175,7 +187,9 @@ export function QuizResultView({ result, autoFocusScore = false }) {
                   </span>
                 </div>
 
-                <h4 className="ck-quiz-prompt">{question.prompt}</h4>
+                <h4 className="ck-quiz-prompt">
+                  <QuizText text={question.prompt} />
+                </h4>
 
                 <div className="ck-quiz-result-answers">
                   <p>
@@ -187,14 +201,14 @@ export function QuizResultView({ result, autoFocusScore = false }) {
                           : 'ck-quiz-answer--incorrect'
                       }
                     >
-                      {userText}
+                      <QuizText text={userText} />
                     </span>
                   </p>
                   {!isCorrect && correctText && (
                     <p>
                       <strong>Đáp án đúng: </strong>
                       <span className="ck-quiz-answer--correct">
-                        {correctText}
+                        <QuizText text={correctText} />
                       </span>
                     </p>
                   )}
@@ -203,13 +217,16 @@ export function QuizResultView({ result, autoFocusScore = false }) {
                 {itemResult?.explanation && (
                   <div className="ck-quiz-result-explanation">
                     <strong>Giải thích: </strong>
-                    {itemResult.explanation}
+                    <span>
+                      <QuizText text={itemResult.explanation} />
+                    </span>
                   </div>
                 )}
 
                 {questionKnowledgeIds.length > 0 && !loading && !error ? (
                   <div
                     className="ck-quiz-item-knowledge"
+                    role="group"
                     aria-label={`Học liệu liên quan câu ${idx + 1}`}
                   >
                     <h5 className="ck-quiz-item-knowledge-title">
@@ -250,16 +267,6 @@ export function QuizResultView({ result, autoFocusScore = false }) {
                                 >
                                   Mở học liệu
                                 </Link>
-                                <Link
-                                  to={libraryPath('/study', {
-                                    scope: 'topic',
-                                    topicVersionId: result.deckVersionId,
-                                    mode: 'all',
-                                  })}
-                                  className="ck-button ck-button--ghost ck-button--compact"
-                                >
-                                  Ôn flashcard
-                                </Link>
                               </div>
                             </div>
                           );
@@ -277,6 +284,18 @@ export function QuizResultView({ result, autoFocusScore = false }) {
           <Button variant="primary" onClick={handleRetryQuiz}>
             Làm lại bài quiz
           </Button>
+          {allKnowledgeVersionIds.length > 0 ? (
+            <Link
+              to={libraryPath('/study', {
+                scope: 'topic',
+                topicVersionId: result.deckVersionId,
+                mode: 'all',
+              })}
+              className="ck-button ck-button--secondary"
+            >
+              Ôn flashcard chủ đề
+            </Link>
+          ) : null}
           <Button
             variant="secondary"
             onClick={() =>

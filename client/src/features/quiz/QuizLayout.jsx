@@ -126,7 +126,7 @@ export function QuizLayout({
     total && total > 0 ? Math.round((answeredCount / total) * 100) : 0;
 
   return (
-    <div className="ck-quiz-layout">
+    <div className="ck-quiz-layout" data-screen-id="SC-15">
       <header className="ck-quiz-header">
         <div className="ck-quiz-header-left">
           <Button
@@ -136,7 +136,7 @@ export function QuizLayout({
             onClick={handleExitClick}
             aria-label="Thoát lượt ôn"
           >
-            ← Thoát lượt ôn
+            <span aria-hidden="true">←</span> Thoát lượt ôn
           </Button>
           {topicTitle && (
             <span className="ck-quiz-topic-title" title={topicTitle}>

@@ -609,7 +609,16 @@ describe('Quiz features integration tests (FE-018)', () => {
     });
 
     expect(await screen.findByText('Đúng 2/3 câu')).toBeVisible();
-    expect(screen.getByText('はい, hai')).toBeVisible();
+    const acceptedDisplay = screen
+      .getByText(/Đáp án đúng:/)
+      .closest('p')
+      ?.querySelector('.ck-quiz-answer--correct');
+    expect(acceptedDisplay).toBeVisible();
+    expect(acceptedDisplay).toHaveTextContent('はい, hai');
+    expect(acceptedDisplay).not.toHaveAttribute('lang');
+    expect(
+      within(/** @type {HTMLElement} */ (acceptedDisplay)).getByText('はい'),
+    ).toHaveAttribute('lang', 'ja');
   });
 
   it('recovers cleanly on 409 QUIZ_ALREADY_SUBMITTED by reading saved result', async () => {
@@ -1141,9 +1150,12 @@ describe('Quiz features integration tests (FE-018)', () => {
     );
 
     // Question 2 -> k-item-2 (kv-2, Chưa lưu), must NOT show k-item-1
-    expect(within(articles[1]).getByText('サイズ')).toBeVisible();
-    expect(within(articles[1]).getByText('Chưa lưu')).toBeVisible();
-    expect(within(articles[1]).queryByText('ホットコーヒー')).toBeNull();
+    const q2Knowledge = within(articles[1]).getByRole('group', {
+      name: 'Học liệu liên quan câu 2',
+    });
+    expect(within(q2Knowledge).getByText('サイズ')).toBeVisible();
+    expect(within(q2Knowledge).getByText('Chưa lưu')).toBeVisible();
+    expect(within(q2Knowledge).queryByText('ホットコーヒー')).toBeNull();
     expect(
       within(articles[1]).getByRole('link', { name: 'Mở học liệu' }),
     ).toHaveAttribute(
@@ -1241,5 +1253,553 @@ describe('Quiz features integration tests (FE-018)', () => {
       }),
     ).toBeVisible();
     expect(postSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows visible question status label and SC-15 landmark structure across states (S2, S4, S5)', async () => {
+    /** @type {(v: any) => void} */
+    let resolveQuiz = () => {};
+    vi.spyOn(api, 'get').mockImplementation((path) => {
+      if (path === '/auth/me') return Promise.resolve(apiResponse(learnerUser));
+      if (path === '/quizzes/quiz-active-001') {
+        return new Promise((resolve) => {
+          resolveQuiz = resolve;
+        });
+      }
+      if (path === '/topic-versions/topic-deck-v1')
+        return Promise.resolve(apiResponse(mockTopicDetail));
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/quiz/quiz-active-001']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    // Loading state retains <main> landmark + SC-15 attribute (S4, S5)
+    expect(await screen.findByText('Đang tải câu hỏi…')).toBeVisible();
+    const loadingMain = screen.getByRole('main');
+    expect(loadingMain).not.toHaveAttribute('role');
+    expect(container.querySelector('[data-screen-id="SC-15"]')).toBeTruthy();
+
+    resolveQuiz(apiResponse(mockInProgressQuiz));
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+      }),
+    ).toBeVisible();
+
+    // Visible status indicator above nav (S2)
+    expect(
+      screen.getByText('Câu 1: Đang xem — Chưa trả lời · Đã trả lời 0/3'),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByLabelText(/ホットコーヒーをお願いします。/));
+    expect(
+      screen.getByText('Câu 1: Đang xem — Đã trả lời · Đã trả lời 1/3'),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp theo' }));
+    expect(
+      await screen.findByText(
+        'Câu 2: Đang xem — Chưa trả lời · Đã trả lời 1/3',
+      ),
+    ).toBeVisible();
+  });
+
+  it('shows 409 recovery info notice and updates notice on repeated Tải kết quả failure (S3)', async () => {
+    let getQuizCount = 0;
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001') {
+        getQuizCount += 1;
+        if (getQuizCount === 1) return apiResponse(mockInProgressQuiz);
+        if (getQuizCount === 2) {
+          throw new ApiError({
+            status: 503,
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'Tạm thời gián đoạn.',
+          });
+        }
+        if (getQuizCount === 3) {
+          throw new ApiError({
+            status: 500,
+            code: 'INTERNAL_ERROR',
+            message: 'Lỗi tải kết quả lần hai.',
+            meta: { requestId: 'req-reload-2' },
+          });
+        }
+        return apiResponse(mockSubmittedQuiz);
+      }
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      if (path === '/topic-versions/topic-deck-v1/knowledge') {
+        return apiResponse({ items: mockKnowledgeList });
+      }
+      if (path === '/me/saved-items') return apiResponse({ items: [] });
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    vi.spyOn(api, 'post').mockImplementation(async (path) => {
+      if (path === '/quizzes/quiz-active-001/submission') {
+        throw new ApiError({
+          status: 409,
+          code: 'QUIZ_ALREADY_SUBMITTED',
+          message: 'Đã nộp.',
+        });
+      }
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+    fireEvent.click(
+      await screen.findByLabelText(/ホットコーヒーをお願いします。/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
+
+    const reloadBtn = await screen.findByRole('button', {
+      name: 'Tải kết quả',
+    });
+    expect(
+      screen.getByText(
+        'Lượt quiz đã được nộp trước đó nhưng chưa tải được kết quả. Vui lòng bấm Tải kết quả.',
+      ),
+    ).toBeVisible();
+
+    // 2nd reload failure must NOT be swallowed silently
+    fireEvent.click(reloadBtn);
+    expect(
+      await screen.findByText(
+        'Chưa thể tải kết quả lượt quiz đã nộp: Lỗi tải kết quả lần hai. (Mã tra cứu: req-reload-2)',
+      ),
+    ).toBeVisible();
+
+    // 3rd reload succeeds and renders info notice explaining 409 recovery
+    fireEvent.click(screen.getByRole('button', { name: 'Tải kết quả' }));
+    expect(await screen.findByText('Đúng 2/3 câu')).toBeVisible();
+    expect(
+      screen.getByText(
+        'Lượt quiz đã được nộp trước đó nên hệ thống đã hiển thị kết quả đã lưu.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('maps 422 field errors onto actual question numbers even when earlier questions are blank (S6)', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockInProgressQuiz);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    vi.spyOn(api, 'post').mockImplementation(async (path) => {
+      if (path === '/quizzes/quiz-active-001/submission') {
+        throw new ApiError({
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          message: 'Dữ liệu không hợp lệ.',
+          details: {
+            fields: [
+              {
+                path: 'answers[0].optionId',
+                code: 'INVALID',
+                message: 'Lựa chọn không thuộc câu hỏi.',
+              },
+            ],
+          },
+        });
+      }
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+    await screen.findByRole('heading', {
+      name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+    });
+
+    // Skip Q1 and answer only Q2 -> submitted answers[0] is Q2
+    fireEvent.click(screen.getByRole('button', { name: 'Câu tiếp theo' }));
+    fireEvent.click(await screen.findByLabelText(/Lサイズでお願いします。/));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
+
+    expect(
+      await screen.findByText('Câu 2: Lựa chọn không thuộc câu hỏi.'),
+    ).toBeVisible();
+  });
+
+  it('renders lang="ja" on Japanese texts, group role per item, and single topic flashcard link (S7, S8, S9, S10)', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockSubmittedQuiz);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      if (path === '/topic-versions/topic-deck-v1/knowledge') {
+        return apiResponse({ items: mockKnowledgeList });
+      }
+      if (path === '/me/saved-items') {
+        return apiResponse({
+          items: [
+            { id: 'saved-1', version: 1, knowledge: mockKnowledgeList[0] },
+          ],
+        });
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    const postSpy = vi.spyOn(api, 'post').mockImplementation(async (path) => {
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+    expect(await screen.findByText('Đúng 2/3 câu')).toBeVisible();
+
+    // Mixed saved statuses without any mutating POST (FR-QIZ-06 / S10)
+    expect(await screen.findByText('Đã lưu')).toBeVisible();
+    expect(screen.getByText('Chưa lưu')).toBeVisible();
+    expect(postSpy).not.toHaveBeenCalled();
+
+    // S9: group role on related knowledge container
+    expect(
+      screen.getByRole('group', { name: 'Học liệu liên quan câu 1' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('group', { name: 'Học liệu liên quan câu 2' }),
+    ).toBeVisible();
+
+    // S8: single topic-scope flashcard link instead of per-item duplicates
+    const studyLinks = screen.getAllByRole('link', {
+      name: 'Ôn flashcard chủ đề',
+    });
+    expect(studyLinks).toHaveLength(1);
+    expect(studyLinks[0]).toHaveAttribute(
+      'href',
+      '/study?scope=topic&topicVersionId=topic-deck-v1&mode=all',
+    );
+    expect(screen.queryByRole('link', { name: 'Ôn flashcard' })).toBeNull();
+
+    // S7: lang="ja" only where Japanese script exists, wrapped per run for mixed text
+    expect(screen.getByText('ホットコーヒーをお願いします。')).toHaveAttribute(
+      'lang',
+      'ja',
+    );
+    for (const element of screen.getAllByText('はい')) {
+      expect(element).toHaveAttribute('lang', 'ja');
+    }
+    const explanation = screen.getByText(/mang nghĩa đồng ý hoặc vâng/);
+    expect(explanation).not.toHaveAttribute('lang');
+    expect(within(explanation).getByText('はい')).toHaveAttribute('lang', 'ja');
+    expect(
+      screen.getByText('Câu này mang nghĩa "Cho tôi một cà phê nóng."'),
+    ).not.toHaveAttribute('lang');
+    expect(
+      screen.getByText('Khi muốn gọi món cà phê nóng, bạn nói gì?'),
+    ).not.toHaveAttribute('lang');
+  });
+
+  it('applies lang="ja" on Japanese question prompts and options only (S7)', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse({
+          ...mockInProgressQuiz,
+          questions: [
+            {
+              questionVersionId: 'qv-ja',
+              type: 'multipleChoice',
+              prompt: '犬の意味は？',
+              options: [
+                { id: 'opt-ja', text: 'いぬ' },
+                { id: 'opt-vi', text: 'Con chó' },
+              ],
+            },
+          ],
+          total: 1,
+        });
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+    const jpPrompt = await screen.findByRole('heading', {
+      name: '犬の意味は？',
+    });
+    expect(jpPrompt).not.toHaveAttribute('lang');
+    expect(within(jpPrompt).getByText('犬の意味は？')).toHaveAttribute(
+      'lang',
+      'ja',
+    );
+    expect(screen.getByText('いぬ')).toHaveAttribute('lang', 'ja');
+    expect(screen.getByText('Con chó')).not.toHaveAttribute('lang');
+  });
+
+  it('retries POST /quizzes on timeout using exact same Idempotency-Key (S10)', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockInProgressQuiz);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    /** @type {Array<string | undefined>} */
+    const keys = [];
+    vi.spyOn(api, 'post').mockImplementation(async (path, _body, options) => {
+      if (path === '/quizzes') {
+        keys.push(options?.idempotencyKey);
+        if (keys.length === 1) {
+          throw new ApiError({
+            status: 504,
+            code: 'TIMEOUT',
+            message: 'Quá thời gian tạo bài.',
+          });
+        }
+        return apiResponse(mockInProgressQuiz);
+      }
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    renderApp('/quiz?deckVersionId=topic-deck-v1');
+    const retryBtn = await screen.findByRole('button', { name: 'Thử lại' });
+    fireEvent.click(retryBtn);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+      }),
+    ).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('redirects to login when submitQuiz returns 401 AUTH_REQUIRED (S10)', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockInProgressQuiz);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    vi.spyOn(api, 'post').mockImplementation(async (path) => {
+      if (path === '/quizzes/quiz-active-001/submission') {
+        throw new ApiError({
+          status: 401,
+          code: 'AUTH_REQUIRED',
+          message: 'Hết phiên đăng nhập.',
+        });
+      }
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+    fireEvent.click(
+      await screen.findByLabelText(/ホットコーヒーをお願いします。/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
+
+    expect(
+      await screen.findByText(
+        'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('BrowserRouter: waits for slow popstate (>100ms) on exit so late popstate does not reopen quiz (S10)', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      if (path === '/topic-versions/topic-deck-v1/knowledge') {
+        return apiResponse({ items: mockKnowledgeList });
+      }
+      if (path === '/me/saved-items') return apiResponse({ items: [] });
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse(mockInProgressQuiz);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    vi.spyOn(api, 'post').mockImplementation(async (path) => {
+      if (path === '/quizzes') return apiResponse(mockInProgressQuiz);
+      throw new Error(`Unexpected POST ${path}`);
+    });
+
+    globalThis.history.pushState(null, '', '/home');
+    renderWithBrowserRouter('/topics/topic-deck-v1');
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Luyện quiz' }));
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+      }),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByLabelText(/ホットコーヒーをお願いします。/));
+
+    // Delay history.back past 100ms to reproduce the old premature-settlement window
+    const origBack = globalThis.history.back.bind(globalThis.history);
+    vi.spyOn(globalThis.history, 'back').mockImplementation(() => {
+      globalThis.setTimeout(() => {
+        origBack();
+      }, 180);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thoát lượt ôn' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Rời khỏi' }));
+
+    await waitFor(() => {
+      expect(globalThis.location.pathname).toBe('/topics/topic-deck-v1');
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Luyện quiz' }),
+    ).toBeVisible();
+
+    // Ensure no lingering delayed back pulls the user back onto /quiz/*
+    await new Promise((r) => globalThis.setTimeout(r, 80));
+    expect(globalThis.location.pathname).toBe('/topics/topic-deck-v1');
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
+      }),
+    ).toBeNull();
+  });
+
+  it('marks only the Japanese runs of mixed-language prompts, options, answers, and explanations as lang="ja"', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return apiResponse(learnerUser);
+      if (path === '/quizzes/quiz-active-001')
+        return apiResponse({
+          ...mockInProgressQuiz,
+          questions: [
+            {
+              questionVersionId: 'qv-mixed',
+              type: 'multipleChoice',
+              prompt: "Từ '不手際' có cách đọc nào?",
+              options: [
+                { id: 'opt-a', text: 'ホットコーヒー (hot coffee)' },
+                { id: 'opt-b', text: 'ふてぎわ' },
+              ],
+            },
+          ],
+          total: 1,
+        });
+      if (path === '/quizzes/quiz-mixed-result')
+        return apiResponse({
+          id: 'quiz-mixed-result',
+          deckVersionId: 'topic-deck-v1',
+          status: 'submitted',
+          total: 1,
+          version: 2,
+          score: 0,
+          submittedAt: '2026-11-28T10:00:00.000Z',
+          questions: [
+            {
+              questionVersionId: 'qv-mixed-short',
+              type: 'shortAnswer',
+              prompt: "Điền cách đọc của '不手際':",
+            },
+          ],
+          answers: [
+            {
+              questionVersionId: 'qv-mixed-short',
+              text: 'ホットコーヒー (hot coffee)',
+            },
+          ],
+          results: [
+            {
+              questionVersionId: 'qv-mixed-short',
+              isCorrect: false,
+              points: 0,
+              acceptedAnswers: ['はい', 'hai'],
+              explanation: "Từ ghép hoàn chỉnh là '不手際' (ふてぎわ).",
+              knowledgeVersionIds: [],
+            },
+          ],
+        });
+      if (path === '/topic-versions/topic-deck-v1')
+        return apiResponse(mockTopicDetail);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderApp('/quiz/quiz-active-001');
+
+    const heading = await screen.findByRole('heading', {
+      name: "Từ '不手際' có cách đọc nào?",
+    });
+    expect(heading).not.toHaveAttribute('lang');
+    expect(within(heading).getByText('不手際')).toHaveAttribute('lang', 'ja');
+
+    // Option with Japanese + Latin in parentheses remains accessible via getByLabelText and isolates lang="ja"
+    const mixedRadio = screen.getByLabelText(/ホットコーヒー \(hot coffee\)/);
+    const mixedOptionText = mixedRadio
+      .closest('label')
+      ?.querySelector('.ck-quiz-option-text');
+    expect(mixedOptionText).toBeTruthy();
+    expect(mixedOptionText).not.toHaveAttribute('lang');
+    expect(
+      within(/** @type {HTMLElement} */ (mixedOptionText)).getByText(
+        'ホットコーヒー',
+      ),
+    ).toHaveAttribute('lang', 'ja');
+    expect(mixedOptionText?.querySelectorAll('[lang]')).toHaveLength(1);
+
+    cleanup();
+    renderApp('/quiz/quiz-mixed-result');
+
+    const resultHeading = await screen.findByRole('heading', {
+      name: "Điền cách đọc của '不手際':",
+    });
+    expect(resultHeading).not.toHaveAttribute('lang');
+    expect(within(resultHeading).getByText('不手際')).toHaveAttribute(
+      'lang',
+      'ja',
+    );
+
+    const userAnswerEl = screen
+      .getByText(/Bạn chọn:/)
+      .closest('p')
+      ?.querySelector('.ck-quiz-answer--incorrect');
+    expect(userAnswerEl).toBeTruthy();
+    expect(userAnswerEl).toHaveTextContent('ホットコーヒー (hot coffee)');
+    expect(userAnswerEl).not.toHaveAttribute('lang');
+    expect(
+      within(/** @type {HTMLElement} */ (userAnswerEl)).getByText(
+        'ホットコーヒー',
+      ),
+    ).toHaveAttribute('lang', 'ja');
+    expect(userAnswerEl?.querySelectorAll('[lang]')).toHaveLength(1);
+
+    const correctAnswerEl = screen
+      .getByText(/Đáp án đúng:/)
+      .closest('p')
+      ?.querySelector('.ck-quiz-answer--correct');
+    expect(correctAnswerEl).toBeTruthy();
+    expect(correctAnswerEl).toHaveTextContent('はい, hai');
+    expect(correctAnswerEl).not.toHaveAttribute('lang');
+    expect(
+      within(/** @type {HTMLElement} */ (correctAnswerEl)).getByText('はい'),
+    ).toHaveAttribute('lang', 'ja');
+    expect(correctAnswerEl?.querySelectorAll('[lang]')).toHaveLength(1);
+
+    const explanationEl = screen.getByText(/Từ ghép hoàn chỉnh là/);
+    expect(explanationEl).not.toHaveAttribute('lang');
+    expect(within(explanationEl).getByText('不手際')).toHaveAttribute(
+      'lang',
+      'ja',
+    );
+    expect(within(explanationEl).getByText('ふてぎわ')).toHaveAttribute(
+      'lang',
+      'ja',
+    );
   });
 });

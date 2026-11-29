@@ -94,7 +94,8 @@ function startSubmit(state, quiz, key) {
  *  | { type: 'confirm-submit', quiz: QuizPublic, key: string }
  *  | { type: 'submit-uncertain', notice: string }
  *  | { type: 'retry-submit' }
- *  | { type: 'submit-rejected', notice: string }} action
+ *  | { type: 'submit-rejected', notice: string }
+ *  | { type: 'notice', notice: string }} action
  * @returns {QuizState}
  */
 export function quizReducer(state, action) {
@@ -136,6 +137,8 @@ export function quizReducer(state, action) {
       return state.phase === 'submitting'
         ? { ...state, phase: 'answering', intent: null, notice: action.notice }
         : state;
+    case 'notice':
+      return { ...state, notice: action.notice };
     default:
       return state;
   }

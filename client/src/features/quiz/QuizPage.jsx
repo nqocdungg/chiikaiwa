@@ -18,6 +18,7 @@ export function QuizPage() {
     /** @type {QuizPublic|QuizResult|null} */ (null),
   );
   const [focusResultOnSubmit, setFocusResultOnSubmit] = useState(false);
+  const [resultNotice, setResultNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [errorState, setErrorState] = useState(
     /** @type {{ notFound: boolean, message: string } | null} */ (null),
@@ -33,6 +34,7 @@ export function QuizPage() {
     setLoading(true);
     setErrorState(null);
     setFocusResultOnSubmit(false);
+    setResultNotice('');
 
     readQuiz(id, controller.signal)
       .then((quiz) => {
@@ -73,10 +75,14 @@ export function QuizPage() {
     };
   }, [id, loadQuiz]);
 
-  const handleSubmitted = useCallback((/** @type {QuizResult} */ result) => {
-    setFocusResultOnSubmit(true);
-    setData(result);
-  }, []);
+  const handleSubmitted = useCallback(
+    (/** @type {QuizResult} */ result, notice = '') => {
+      setFocusResultOnSubmit(true);
+      setResultNotice(notice);
+      setData(result);
+    },
+    [],
+  );
 
   const handleQuizUpdated = useCallback(
     (/** @type {QuizPublic} */ updated) => setData(updated),
@@ -85,10 +91,12 @@ export function QuizPage() {
 
   if (!id) {
     return (
-      <div className="ck-quiz-layout">
-        <main className="ck-quiz-main ck-quiz-state-panel" role="alert">
-          <h2>Không tìm thấy bài quiz</h2>
-          <p>Thiếu mã lượt quiz hợp lệ.</p>
+      <div className="ck-quiz-layout" data-screen-id="SC-15">
+        <main className="ck-quiz-main ck-quiz-state-panel">
+          <div role="alert">
+            <h2>Không tìm thấy bài quiz</h2>
+            <p>Thiếu mã lượt quiz hợp lệ.</p>
+          </div>
           <div className="ck-quiz-state-actions">
             <Link to="/topics" className="ck-button ck-button--primary">
               Về danh sách chủ đề
@@ -101,13 +109,11 @@ export function QuizPage() {
 
   if (loading) {
     return (
-      <div className="ck-quiz-layout">
-        <main
-          className="ck-quiz-main ck-quiz-state-panel"
-          role="status"
-          aria-live="polite"
-        >
-          <h2>Đang tải câu hỏi…</h2>
+      <div className="ck-quiz-layout" data-screen-id="SC-15">
+        <main className="ck-quiz-main ck-quiz-state-panel">
+          <div role="status" aria-live="polite">
+            <h2>Đang tải câu hỏi…</h2>
+          </div>
         </main>
       </div>
     );
@@ -116,15 +122,19 @@ export function QuizPage() {
   if (errorState || !data) {
     const isNotFound = errorState?.notFound ?? true;
     return (
-      <div className="ck-quiz-layout">
-        <main className="ck-quiz-main ck-quiz-state-panel" role="alert">
-          <h2>
-            {isNotFound ? 'Không tìm thấy bài quiz' : 'Chưa tải được bài quiz'}
-          </h2>
-          <p>
-            {errorState?.message ||
-              'Bài quiz không tồn tại hoặc bạn không có quyền truy cập.'}
-          </p>
+      <div className="ck-quiz-layout" data-screen-id="SC-15">
+        <main className="ck-quiz-main ck-quiz-state-panel">
+          <div role="alert">
+            <h2>
+              {isNotFound
+                ? 'Không tìm thấy bài quiz'
+                : 'Chưa tải được bài quiz'}
+            </h2>
+            <p>
+              {errorState?.message ||
+                'Bài quiz không tồn tại hoặc bạn không có quyền truy cập.'}
+            </p>
+          </div>
           <div className="ck-quiz-state-actions">
             {!isNotFound && (
               <Button variant="primary" onClick={loadQuiz}>
@@ -149,6 +159,7 @@ export function QuizPage() {
         key={data.id}
         result={/** @type {QuizResult} */ (data)}
         autoFocusScore={focusResultOnSubmit}
+        notice={resultNotice}
       />
     );
   }

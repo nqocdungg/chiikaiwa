@@ -6,8 +6,10 @@ import { QuizLayout } from './QuizLayout.jsx';
 import { QuizNavigator } from './QuizNavigator.jsx';
 import { QuizQuestionView } from './QuizQuestion.jsx';
 import {
+  describeQuizFieldErrors,
   formatQuizError,
   isQuizRetryableError,
+  isQuizValidationError,
   readQuiz,
   submitQuiz,
 } from './quiz-api.js';
@@ -26,7 +28,7 @@ import { useQuizLifecycle } from './use-quiz-lifecycle.js';
 /**
  * @param {{
  *   quiz: QuizPublic,
- *   onSubmitted: (result: QuizResult) => void,
+ *   onSubmitted: (result: QuizResult, notice?: string) => void,
  *   onQuizUpdated?: (quiz: QuizPublic) => void,
  * }} props
  */
@@ -42,10 +44,12 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
     /** @type {AbortController | null} */ (null),
   );
   const callbacksRef = useRef({ onSubmitted, onQuizUpdated });
+  const quizRef = useRef(quiz);
 
   useEffect(() => {
     callbacksRef.current = { onSubmitted, onQuizUpdated };
-  }, [onQuizUpdated, onSubmitted]);
+    quizRef.current = quiz;
+  }, [onQuizUpdated, onSubmitted, quiz]);
 
   useEffect(() => () => conflictReloadRef.current?.abort(), []);
 
@@ -75,18 +79,27 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
         const latest = await readQuiz(quiz.id, signal);
         if (signal.aborted) return;
         if (latest.status === 'submitted') {
-          callbacksRef.current.onSubmitted(/** @type {QuizResult} */ (latest));
+          callbacksRef.current.onSubmitted(
+            /** @type {QuizResult} */ (latest),
+            'Lượt quiz đã được nộp trước đó nên hệ thống đã hiển thị kết quả đã lưu.',
+          );
           return;
         }
         callbacksRef.current.onQuizUpdated?.(
           /** @type {QuizPublic} */ (latest),
         );
+        const conflictNotice =
+          'Trạng thái lượt quiz đã được cập nhật từ máy chủ. Vui lòng kiểm tra và nộp lại.';
         dispatch((prev) =>
-          quizReducer(prev, {
-            type: 'submit-rejected',
-            notice:
-              'Trạng thái lượt quiz đã được cập nhật từ máy chủ. Vui lòng kiểm tra và nộp lại.',
-          }),
+          prev.phase === 'submitting'
+            ? quizReducer(prev, {
+                type: 'submit-rejected',
+                notice: conflictNotice,
+              })
+            : quizReducer(prev, {
+                type: 'notice',
+                notice: conflictNotice,
+              }),
         );
       } catch (readErr) {
         if (signal.aborted) return;
@@ -94,17 +107,29 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
         if (wasAlreadySubmitted) {
           setLockedAfterSubmitConflict(true);
         }
-        dispatch((prev) =>
-          quizReducer(prev, {
-            type: 'submit-rejected',
-            notice: wasAlreadySubmitted
-              ? 'Lượt quiz đã được nộp trước đó nhưng chưa tải được kết quả. Vui lòng bấm Tải kết quả.'
-              : formatQuizError(
-                  readErr,
-                  'Trạng thái lượt quiz đã thay đổi. Vui lòng tải lại.',
-                ),
-          }),
+        const reloadErrMessage = formatQuizError(
+          readErr,
+          'Chưa tải được kết quả bài quiz. Vui lòng thử lại.',
         );
+        dispatch((prev) => {
+          if (prev.phase === 'submitting') {
+            return quizReducer(prev, {
+              type: 'submit-rejected',
+              notice: wasAlreadySubmitted
+                ? 'Lượt quiz đã được nộp trước đó nhưng chưa tải được kết quả. Vui lòng bấm Tải kết quả.'
+                : formatQuizError(
+                    readErr,
+                    'Trạng thái lượt quiz đã thay đổi. Vui lòng tải lại.',
+                  ),
+            });
+          }
+          return quizReducer(prev, {
+            type: 'notice',
+            notice: wasAlreadySubmitted
+              ? `Chưa thể tải kết quả lượt quiz đã nộp: ${reloadErrMessage}`
+              : reloadErrMessage,
+          });
+        });
       }
     },
     [handleLifecycle, quiz.id],
@@ -116,6 +141,7 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
 
     let active = true;
     const controller = new AbortController();
+    const submittedAnswers = state.intent.body.answers;
 
     submitQuiz(quiz.id, state.intent, controller.signal)
       .then((res) => {
@@ -155,10 +181,14 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
           return;
         }
 
+        const rejectNotice = isQuizValidationError(err)
+          ? describeQuizFieldErrors(err, quizRef.current, submittedAnswers)
+          : formatQuizError(err, 'Không thể nộp bài quiz.');
+
         dispatch((prev) =>
           quizReducer(prev, {
             type: 'submit-rejected',
-            notice: formatQuizError(err, 'Không thể nộp bài quiz.'),
+            notice: rejectNotice,
           }),
         );
       });

@@ -1,5 +1,6 @@
 import { Icon } from '../../components/ui/controls.jsx';
 import { Input } from '../../components/ui/forms.jsx';
+import { QuizText } from './QuizText.jsx';
 
 /** @typedef {import('./quiz-api.js').QuizQuestion} QuizQuestion */
 /** @typedef {import('./quiz-state.js').DraftAnswer} DraftAnswer */
@@ -41,7 +42,7 @@ export function QuizQuestionView({
         className="ck-quiz-prompt"
         tabIndex={-1}
       >
-        {question.prompt}
+        <QuizText text={question.prompt} />
       </h2>
 
       {isMultipleChoice ? (
@@ -71,7 +72,9 @@ export function QuizQuestionView({
                 <span className="ck-quiz-option-key" aria-hidden="true">
                   {letter}
                 </span>
-                <span className="ck-quiz-option-text">{opt.text}</span>
+                <span className="ck-quiz-option-text">
+                  <QuizText text={opt.text} />
+                </span>
                 {isSelected && (
                   <span className="ck-quiz-option-check" aria-hidden="true">
                     <Icon name="check" size={18} />

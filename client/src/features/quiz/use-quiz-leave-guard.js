@@ -2,10 +2,16 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 
 const MARKER = 'ckQuizLeaveGuard';
+const CLEAR_TIMEOUT_MS = 3000;
 
 let markerSeq = 0;
 let activePopToken = /** @type {number | null} */ (null);
 let activePopPromise = /** @type {Promise<void> | null} */ (null);
+
+/** @param {string} routeKey */
+function isOnQuizRoute(routeKey) {
+  return window.location.pathname === routeKey;
+}
 
 /** @returns {{ token: number, routeKey: string, href: string } | null} */
 function getMarkerInfo() {
@@ -68,11 +74,18 @@ export function clearQuizLeaveMarker(routeKey) {
       resolve();
     };
 
-    const onPop = () => {
-      queueMicrotask(finish);
+    const finishWhenMarkerGone = () => {
+      if (getMarkerInfo()?.token === info.token) {
+        return;
+      }
+      finish();
     };
 
-    const timer = window.setTimeout(finish, 100);
+    const onPop = () => {
+      queueMicrotask(finishWhenMarkerGone);
+    };
+
+    const timer = window.setTimeout(finish, CLEAR_TIMEOUT_MS);
     window.addEventListener('popstate', onPop);
     window.history.back();
   });
@@ -120,6 +133,7 @@ export function useQuizLeaveGuard({ active, onBlocked }) {
       if (
         releasedRef.current ||
         activePopToken !== null ||
+        !isOnQuizRoute(routeKey) ||
         hasActiveQuizMarker(routeKey)
       ) {
         return;

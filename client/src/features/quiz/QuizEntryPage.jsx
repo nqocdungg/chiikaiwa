@@ -96,7 +96,7 @@ export function QuizEntryPage() {
 
   if (!deckVersionId) {
     return (
-      <div className="ck-quiz-layout">
+      <div className="ck-quiz-layout" data-screen-id="SC-15">
         <main className="ck-quiz-main ck-quiz-state-panel">
           <h2>Thiếu thông tin bài quiz</h2>
           <p>Không tìm thấy mã chủ đề để tạo bài quiz.</p>
@@ -112,7 +112,7 @@ export function QuizEntryPage() {
 
   if (unavailable) {
     return (
-      <div className="ck-quiz-layout">
+      <div className="ck-quiz-layout" data-screen-id="SC-15">
         <main className="ck-quiz-main ck-quiz-state-panel">
           <h2>Chưa có câu hỏi</h2>
           <p>Chủ đề này hiện chưa có câu hỏi quiz.</p>
@@ -139,10 +139,12 @@ export function QuizEntryPage() {
 
   if (errorMessage) {
     return (
-      <div className="ck-quiz-layout">
-        <main className="ck-quiz-main ck-quiz-state-panel" role="alert">
-          <h2>Đã có lỗi xảy ra</h2>
-          <p>{errorMessage}</p>
+      <div className="ck-quiz-layout" data-screen-id="SC-15">
+        <main className="ck-quiz-main ck-quiz-state-panel">
+          <div role="alert">
+            <h2>Đã có lỗi xảy ra</h2>
+            <p>{errorMessage}</p>
+          </div>
           <div className="ck-quiz-state-actions">
             <Button variant="primary" loading={pending} onClick={startCreate}>
               Thử lại
@@ -168,14 +170,12 @@ export function QuizEntryPage() {
   }
 
   return (
-    <div className="ck-quiz-layout">
-      <main
-        className="ck-quiz-main ck-quiz-state-panel"
-        role="status"
-        aria-live="polite"
-      >
-        <h2>Đang chuẩn bị câu hỏi quiz…</h2>
-        <p>Vui lòng đợi trong giây lát.</p>
+    <div className="ck-quiz-layout" data-screen-id="SC-15">
+      <main className="ck-quiz-main ck-quiz-state-panel">
+        <div role="status" aria-live="polite">
+          <h2>Đang chuẩn bị câu hỏi quiz…</h2>
+          <p>Vui lòng đợi trong giây lát.</p>
+        </div>
       </main>
     </div>
   );

@@ -281,4 +281,21 @@ describe('quiz-state reducer and helpers', () => {
     expect(state.intent).toBeNull();
     expect(state.notice).toBe('Phiên bản không khớp');
   });
+
+  it('updates notice cleanly via notice action without mutating phase or draft', () => {
+    let state = createQuizState();
+    state = quizReducer(state, {
+      type: 'answer',
+      questionVersionId: 'q-1',
+      answer: { optionId: 'opt-a' },
+    });
+    state = quizReducer(state, {
+      type: 'notice',
+      notice: 'Chưa thể tải kết quả lượt quiz đã nộp.',
+    });
+
+    expect(state.phase).toBe('answering');
+    expect(state.draft['q-1']).toEqual({ optionId: 'opt-a' });
+    expect(state.notice).toBe('Chưa thể tải kết quả lượt quiz đã nộp.');
+  });
 });

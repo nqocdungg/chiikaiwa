@@ -201,3 +201,70 @@ export function formatQuizError(err, fallback) {
   }
   return typeof e.message === 'string' && e.message ? e.message : fallback;
 }
+
+/**
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+export function isQuizValidationError(err) {
+  if (err instanceof ApiError) {
+    return err.isValidationError();
+  }
+  const e = /** @type {{ status?: number, code?: string } | null} */ (err);
+  return e?.status === 422 || e?.code === 'VALIDATION_FAILED';
+}
+
+/**
+ * Maps 422 field errors (`answers[i]...`) onto visible 1-based question numbers.
+ *
+ * @param {unknown} err
+ * @param {QuizPublic} quiz
+ * @param {QuizAnswer[]} [submittedAnswers]
+ * @returns {string}
+ */
+export function describeQuizFieldErrors(err, quiz, submittedAnswers) {
+  /** @type {Record<string, string>} */
+  let fieldMap = {};
+  if (err instanceof ApiError) {
+    fieldMap = err.getFieldErrors();
+  } else {
+    const fields =
+      /** @type {{ details?: { fields?: Array<{ path?: string, message?: string }> } } | null} */ (
+        err
+      )?.details?.fields;
+    if (Array.isArray(fields)) {
+      for (const field of fields) {
+        if (field && typeof field.path === 'string' && field.message) {
+          fieldMap[field.path] = field.message;
+        }
+      }
+    }
+  }
+
+  const entries = Object.entries(fieldMap);
+  if (entries.length === 0) {
+    return formatQuizError(
+      err,
+      'Dữ liệu nộp bài chưa hợp lệ. Vui lòng kiểm tra lại.',
+    );
+  }
+
+  return entries
+    .map(([path, message]) => {
+      const match = /^answers\[(\d+)\](?:\.|$)/.exec(path);
+      if (!match) return message;
+      const answerIndex = Number(match[1]);
+      const submitted = submittedAnswers?.[answerIndex];
+      const questionIndex = submitted
+        ? quiz.questions.findIndex(
+            (q) => q.questionVersionId === submitted.questionVersionId,
+          )
+        : answerIndex;
+      const displayIndex =
+        questionIndex >= 0 && questionIndex < quiz.questions.length
+          ? questionIndex
+          : answerIndex;
+      return `Câu ${displayIndex + 1}: ${message}`;
+    })
+    .join(' ');
+}
