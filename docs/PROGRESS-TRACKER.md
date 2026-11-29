@@ -597,6 +597,18 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 
 ## Sprint 3
 
+### BE-033 — Dọn dữ liệu khách và đối soát tác vụ bảo trì
+
+- Ngày cập nhật: 2026-11-29
+- Owner / reviewer: Hạnh Nhi / Yến Nhi, theo Task Handoff.
+- Trạng thái: Còn dở — code và kiểm chứng local hoàn tất; chờ CI, review và nghiệm thu online.
+- PR: Chưa có. Nhánh `feature/BE-033-maintenance-reconcile`, tách từ `origin/develop@59af56c`.
+- Đã làm: Thêm POST `/api/v1/maintenance/reconcile` và adapter GET `/api/v1/maintenance/cron`, xác thực bằng secret riêng; cookie Admin không cấp quyền. Hai endpoint gọi cùng service, tối đa 100 bước tổng cho các nhóm; từng document học riêng được tính riêng, không cascade không giới hạn. Trả `{processed,remaining}` trong envelope chuẩn, log mã lỗi và tiếp tục an toàn sau lỗi từng tài nguyên. Giải phóng lease/proposal/invitation/request hết hiệu lực và giữ chỗ còn sót; đối soát hiện diện, deadline logic, screen-share và thu hồi media qua service hiện có. Chuẩn hóa hạn khách từ endedAt, gán purgeAt trước hạn và cleanup đầy đủ theo owner sau hạn; xóa gốc sau dữ liệu con/giữ chỗ, giữ phiên/lá bài/report và dữ liệu tài khoản. Dọn bộ/thẻ deleting theo guard transaction, giữ thống kê tích lũy; bổ sung cleanup retention token/rate limit/receipt. Cập nhật OpenAPI, env example, cron và runbook.
+- File liên quan: `server/modules/maintenance/`, `server/app.js`, `docs/api/openapi.yaml`, `.env.example`, `vercel.json`, [runbook](development/maintenance.md), `tests/server/maintenance-http.test.js`, `tests/integration/maintenance.integration.test.js`.
+- Kiểm chứng: Node 24.22.3 / npm 11.21.1; cài đúng lockfile bằng `npm ci --offline --no-audit --no-fund`. Bộ HTTP/OpenAPI đạt 23/23 ca. Worktree kiểm thử riêng ghép patch BE-032 từ `311af41` vào cùng base develop: 16 ca BE-033 và 5 ca BE-032 đạt 21/21 trên MongoDB 8.2.7 replica set tạm. Tắt TTL monitor cho fixture BE-033 để chứng minh cleanup không dựa vào TTL; kiểm lỗi giữa lô/rollback, cron đồng thời/lặp, cookie cũ, lô lớn, dữ liệu chung và deadline logic. `npm run check` PASS: format, lint, typecheck, 47 file/628 ca unit-HTTP-component, 29 file/418 ca integration và production build. Lượt trong sandbox có 1 ca migration sẵn có lỗi import module tạm; chạy lại ngoài sandbox đạt toàn bộ, không sửa migration/test để bỏ qua lỗi. Bổ sung đối chiếu nguyên bộ counters sau xóa thẻ thủ công: ca DB-T12/17 pass khi chạy riêng. Build có cảnh báo chunk JavaScript lớn hơn 500 kB. `git diff --check` pass.
+- Tiếp theo: Mở PR/CI khi được cho phép và nhờ Yến Nhi review. Nghiệm thu adapter có xác thực trên Preview, LiveKit thật và lịch cron production; ghi build/environment/actual/evidence trên Tracker/Test Cases trước Done. BE-032 chưa merge vào develop; BE-035 cần kiểm chứng luồng thêm entry/review cạnh tranh deleting và receipt trên implementation thực tế trước đóng các ca DB-T12/17 toàn luồng.
+- Lưu ý: Chưa merge/deploy, chưa thay đổi Project Tracker hoặc thiết kế 01–07. Không chạy maintenance trên dịch vụ thật. Kiểm chứng local không thay cho AV-07 online, CI hoặc review độc lập. Cron tự động của Vercel chỉ chạy production; Preview dùng request gọi adapter để kiểm chứng.
+
 ### BE-034 — Thống kê hoạt động tích lũy
 
 - Ngày cập nhật: 2026-11-24

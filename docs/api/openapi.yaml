@@ -26,6 +26,42 @@ tags:
   - name: Admin Operations
 
 paths:
+  /maintenance/reconcile:
+    post:
+      tags: [System]
+      operationId: reconcileMaintenance
+      summary: Đối soát và dọn dữ liệu theo lô
+      description: >-
+        Bearer secret vận hành riêng, không dùng cookie Admin, CSRF hoặc Idempotency-Key.
+        Tối đa 100 tài nguyên mỗi lượt, gồm từng document học riêng và tài nguyên
+        điều phối/phiên. Guard và giải phóng giữ chỗ thuộc cùng tài nguyên gốc.
+        processed là số bước xử lý thành công; remaining là số bước còn cần xử lý
+        tại thời điểm kiểm kê sau lượt chạy (không phải snapshot nguyên tử).
+        Lỗi từng tài nguyên được ghi bằng mã và được thử lại ở lượt sau.
+      security:
+        - maintenanceBearer: []
+      responses: &maintenanceResponses
+        '200':
+          description: Kết quả lượt bảo trì, có thể còn dữ liệu chờ xử lý
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceResponse'
+        '401':
+          $ref: '#/components/responses/RequestError'
+        '503':
+          $ref: '#/components/responses/RequestError'
+  /maintenance/cron:
+    get:
+      tags: [System]
+      operationId: reconcileMaintenanceCron
+      summary: Adapter cron hằng ngày
+      description: >-
+        Dùng Bearer secret cron của nền tảng, gọi cùng service và cùng giới hạn
+        với POST /maintenance/reconcile. Không cấp quyền qua cookie hoặc query string.
+      security:
+        - cronBearer: []
+      responses: *maintenanceResponses
   /sessions/{id}:
     get:
       tags:
@@ -2715,6 +2751,14 @@ paths:
 
 components:
   securitySchemes:
+    maintenanceBearer:
+      type: http
+      scheme: bearer
+      description: Secret server-to-server riêng cho công cụ vận hành
+    cronBearer:
+      type: http
+      scheme: bearer
+      description: Secret server-to-server do nền tảng cron gửi
     livekitWebhookSignature:
       type: apiKey
       in: header
@@ -3466,6 +3510,24 @@ components:
     InviteRequestStatus:
       type: string
       enum: [pending, accepted, rejected, cancelled, expired]
+    MaintenanceResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [processed, remaining]
+          properties:
+            processed:
+              type: integer
+              minimum: 0
+              maximum: 100
+            remaining:
+              type: integer
+              minimum: 0
+        meta:
+          $ref: '#/components/schemas/Meta'
     Meta:
       type: object
       required: [requestId, serverTime]

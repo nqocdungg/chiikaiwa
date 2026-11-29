@@ -30,6 +30,7 @@ import {
 import { createSessionPresenceConsumer } from './modules/sessions/session-lifecycle-service.js';
 import { assertPairCanEnterSession as defaultAssertPairCanEnterSession } from './modules/safety/safety-service.js';
 import { createOpenApiRouter } from './openapi.js';
+import { createMaintenanceRouter } from './modules/maintenance/maintenance-router.js';
 import { checkDatabase } from './persistence/database.js';
 
 /**
@@ -168,6 +169,7 @@ export function createApp({
   app.use('/api/v1', createStudyCardRouter());
   app.use('/api/v1', createQuizRouter());
   app.use('/api/v1', createSafetyRouter());
+  app.use('/api/v1/maintenance', createMaintenanceRouter());
 
   app.use((_request, response) => {
     response.status(404).json({
