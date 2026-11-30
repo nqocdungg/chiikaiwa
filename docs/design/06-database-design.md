@@ -278,7 +278,9 @@ Trường chung: `contentId`, `kind`, `revision: Number` nguyên dương, `paylo
 | `knowledge` | `type: vocabulary/grammar`, `expression: String`, `reading?: String`, `meaning: String`, `examples: Array<{japanese: String, vietnamese: String}>`. |
 | `question` | `type: multipleChoice/shortAnswer`, `prompt: String`, `options?: Array<{id: String, text: String}>`, `correctOptionId?: String`, `acceptedAnswers?: String[]`, `explanation: String`, `knowledgeVersionIds: ObjectId[]`. |
 | `scenario` | `title: String`, `context: String`, `objective: String`, `roleA: String`, `roleB: String`, `hints: String[]`, `knowledgeVersionIds: ObjectId[]`, `questionVersionIds: ObjectId[]`. |
-| `deck` | `title: String`, `topicKey: String`, `level`, `description: String`, `scenarioVersionIds: ObjectId[]`, `knowledgeVersionIds: ObjectId[]`, `questionVersionIds: ObjectId[]`. |
+| `deck` | `title: String`, `topicKey: String`, `level`, `description: String`, `landmarkAssetId?: String`, `scenarioVersionIds: ObjectId[]`, `knowledgeVersionIds: ObjectId[]`, `questionVersionIds: ObjectId[]`. |
+
+`landmarkAssetId` tham chiếu một công trình trong Asset Registry. Bản nháp và revision lưu ID đã chọn. Các revision thiếu ID dùng chế độ chọn hình tự động.
 
 Reference phải đúng kind. Câu trắc nghiệm có đúng một đáp án trong options; câu điền có ít nhất một đáp án chấp nhận. Bộ xuất bản có ít nhất một tình huống hoàn chỉnh; mỗi tình huống có ít nhất ba câu quiz, đủ mục tiêu, hai vai và gợi ý. Kiến thức phải có nghĩa/ví dụ.
 
