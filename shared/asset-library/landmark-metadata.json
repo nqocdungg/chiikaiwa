@@ -1,0 +1,129 @@
+{
+  "cafe": {
+    "label": "Quán cà phê",
+    "tags": ["quán cà phê", "tiệm trà", "đồ uống", "coffee"],
+    "companionId": "scene_cafe"
+  },
+  "cottage": {
+    "label": "Nhà sinh hoạt",
+    "tags": ["làm quen", "sở thích", "nhà ở", "sinh hoạt", "housing", "daily"],
+    "companionId": "scene_daily"
+  },
+  "station": {
+    "label": "Ga tàu",
+    "tags": [
+      "ga tàu",
+      "nhà ga",
+      "đi lại",
+      "giao thông",
+      "tàu điện",
+      "đồ thất lạc"
+    ],
+    "companionId": "scene_travel"
+  },
+  "shopping": {
+    "label": "Cửa hàng",
+    "tags": ["mua sắm", "siêu thị", "cửa hàng", "bán lẻ", "việc làm thêm"],
+    "companionId": "scene_market"
+  },
+  "restaurant": {
+    "label": "Nhà hàng",
+    "tags": ["ăn uống", "nhà hàng", "gọi món", "ẩm thực"],
+    "companionId": "scene_market"
+  },
+  "clinic": {
+    "label": "Phòng khám",
+    "tags": ["khám bệnh", "phòng khám", "bệnh viện", "y tế", "health"],
+    "companionId": "mascot_travel"
+  },
+  "school": {
+    "label": "Trường học",
+    "tags": ["đại học", "trường học", "lớp học", "học tập"],
+    "companionId": "scene_study"
+  },
+  "campsite": {
+    "label": "Khu cắm trại",
+    "tags": ["cắm trại", "dã ngoại", "chuyến đi cuối tuần", "picnic"],
+    "companionId": "mascot_travel"
+  },
+  "rental": {
+    "label": "Nhà cho thuê",
+    "tags": ["thuê nhà", "cho thuê", "căn hộ", "rental"],
+    "companionId": "mascot_reading"
+  },
+  "post_office": {
+    "label": "Bưu điện",
+    "tags": [
+      "bưu điện",
+      "bưu phẩm",
+      "giao hàng",
+      "khiếu nại",
+      "dịch vụ",
+      "services"
+    ],
+    "companionId": "mascot_reading"
+  },
+  "workshop": {
+    "label": "Xưởng thủ công",
+    "tags": ["xưởng", "thủ công", "sửa chữa", "workshop"],
+    "companionId": "mascot_work"
+  },
+  "office": {
+    "label": "Văn phòng",
+    "tags": [
+      "công sở",
+      "văn phòng",
+      "đàm phán",
+      "quản trị",
+      "hợp đồng",
+      "work"
+    ],
+    "companionId": "scene_business"
+  },
+  "town_hall": {
+    "label": "Tòa thị chính",
+    "tags": ["chính sách", "nguồn lực", "hành chính", "funding"],
+    "companionId": "mascot_reading"
+  },
+  "greenhouse": {
+    "label": "Nhà kính",
+    "tags": ["môi trường", "nhà kính", "cây xanh", "environment"],
+    "companionId": "mascot_travel"
+  },
+  "technology": {
+    "label": "Trung tâm công nghệ",
+    "tags": [
+      "công nghệ",
+      "quyền riêng tư",
+      "truyền thông",
+      "thông tin",
+      "media"
+    ],
+    "companionId": "mascot_work"
+  },
+  "library": {
+    "label": "Thư viện",
+    "tags": ["thư viện", "đọc sách", "sách", "library"],
+    "companionId": "scene_study"
+  },
+  "hotel": {
+    "label": "Khách sạn",
+    "tags": ["khách sạn", "đặt phòng", "lưu trú", "hotel"],
+    "companionId": "scene_travel"
+  },
+  "bakery": {
+    "label": "Tiệm bánh",
+    "tags": ["tiệm bánh", "bánh mì", "bakery"],
+    "companionId": "mascot_ramen"
+  },
+  "festival": {
+    "label": "Gian lễ hội",
+    "tags": ["lễ hội", "xã hội", "giá trị sống", "society"],
+    "companionId": "scene_daily"
+  },
+  "flower_shop": {
+    "label": "Tiệm hoa",
+    "tags": ["tiệm hoa", "hoa tươi", "cửa hàng hoa", "florist"],
+    "companionId": "mascot_shopping"
+  }
+}
