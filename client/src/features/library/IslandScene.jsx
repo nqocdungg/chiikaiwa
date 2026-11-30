@@ -2,6 +2,7 @@ import { Button } from '../../components/ui/controls.jsx';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { resolveTopicLandmark } from '../../../../shared/asset-library/registry.js';
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
+import { LevelBadge } from '../../components/ui/LevelBadge.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { islandAnchors, islandTemplate } from './island-layout.js';
 import { IslandWaterfront } from './IslandWaterfront.jsx';
@@ -275,7 +276,7 @@ function IslandLandmark({ item, active, visited, onSelect, onExit }) {
           <span className="ck-topic-spot__title" title={topic.title}>
             {topic.title}
           </span>
-          <span className="ck-topic-spot__level">{topic.level}</span>
+          <LevelBadge className="ck-topic-spot__level" level={topic.level} />
         </span>
       </Button>
       <span

@@ -62,4 +62,8 @@ Thêm tệp và bản ghi manifest là đủ để tài nguyên xuất hiện sa
 
 Ở Kho chủ đề, `resolveTopicLandmark(topic)` trả về bản ghi cho công trình và component ảnh hiển thị theo `id`. Tệp công trình, địa hình, mascot, biển tên và trạng thái tương tác có các thành phần riêng. Island Template quyết định điểm neo, còn Pop & Bloom áp dụng ở lớp công trình theo trang.
 
+Minh họa trong panel đi theo `companionId` của landmark đã phân giải, không theo ID hay thứ tự bộ chủ đề seed. Với bộ pastel-v1, giá trị này lấy từ bản ghi landmark hoặc metadata của category trong `landmark-metadata.json`. Companion loại `scene` hiển thị nguyên cảnh; loại `mascot` được ghép cạnh công trình. Khi chưa có companion hợp lệ, panel chỉ hiển thị công trình. Một số landmark dùng chung scene hoặc mascot hiện có.
+
+Khi admin đổi landmark, minh họa trong panel cũng đổi theo sau khi xuất bản revision mới. Chủ đề seed mới có thể chọn một landmark hiện có mà không sửa frontend. Khi bổ sung một landmark mới, đăng ký `companionId` nếu có hình đi kèm; nếu bỏ trống, hình công trình vẫn hiển thị được. Các ảnh trong panel giữ tỷ lệ gốc và nằm trọn trong khung, gồm cả cảnh ghép.
+
 `visitorId` của Đảo Chiikaiwa dùng `mascot_chiikawa_peek`, cùng hình với nút bắt đầu trên Home. Khi bấm một chủ đề, nhân vật nhô lên từ góc phải nút rồi vẫy tay. Hai lớp ảnh dùng chung nguồn, cắt phần tay bằng CSS để chuyển động riêng mà không sửa tệp gốc. Bấm lại phát lại lời chào; đổi chủ đề thu nhân vật cũ xuống. Đổi trang hoặc bộ lọc xóa trạng thái chào. Chế độ giảm chuyển động hiển thị tư thế tĩnh. Công trình vẫn căn giữa độc lập với mascot.

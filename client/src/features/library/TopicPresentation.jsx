@@ -5,7 +5,7 @@ import {
 } from '../../../../shared/asset-library/registry.js';
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
-import { Badge } from '../../components/ui/surfaces.jsx';
+import { LevelBadge } from '../../components/ui/LevelBadge.jsx';
 
 /** @param {{landmark: import('../../../../shared/asset-library/registry.js').Asset, className?: string}} props */
 export function TopicArtwork({ landmark, className }) {
@@ -41,7 +41,7 @@ export function TopicPresentation({ topic, detail = false }) {
         <div>
           <div className="ck-topic-presentation__title">
             <Heading>{topic.title}</Heading>
-            <Badge tone="accent">{topic.level}</Badge>
+            <LevelBadge level={topic.level} />
           </div>
           {topic.description && <p>{topic.description}</p>}
         </div>

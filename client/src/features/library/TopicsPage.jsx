@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { resolveTopicLandmark } from '../../../../shared/asset-library/registry.js';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
+import { LevelBadge } from '../../components/ui/LevelBadge.jsx';
 import { useAuth } from '../auth/use-auth.js';
 import {
   collectLibraryItems,
@@ -330,8 +331,14 @@ function TopicPreview({ topic, topicSearch, canvas, motion }) {
               <div className="ck-topic-portal" aria-hidden="true" />
             </div>
             <div className="ck-topic-preview__intro">
-              <span className="ck-topic-preview__level">{topic.level}</span>
-              <h2>{topic.title}</h2>
+              <div className="ck-topic-preview__heading">
+                <h2>{topic.title}</h2>
+                {'\u00a0'}
+                <LevelBadge
+                  className="ck-topic-preview__level"
+                  level={topic.level}
+                />
+              </div>
               {topic.description && <p>{topic.description}</p>}
             </div>
           </div>

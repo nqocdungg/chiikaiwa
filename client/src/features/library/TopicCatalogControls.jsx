@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Icon } from '../../components/ui/controls.jsx';
+import { Button, Icon } from '../../components/ui/controls.jsx';
 
 /** @param {{level: string, levels: string[], query: string, onChange: (level: string, query: string) => void}} props */
 export function TopicCatalogControls({ level, levels, query, onChange }) {
@@ -36,8 +36,11 @@ export function TopicCatalogControls({ level, levels, query, onChange }) {
     <div className="ck-topic-island__controls">
       <div className="ck-topic-levels" role="group" aria-label="Trình độ">
         {['', ...levels].map((item) => (
-          <button
+          <Button
             key={item}
+            variant="secondary"
+            size="compact"
+            className="ck-topic-filter"
             type="button"
             aria-pressed={level === item}
             onClick={() => {
@@ -46,7 +49,7 @@ export function TopicCatalogControls({ level, levels, query, onChange }) {
             }}
           >
             {item || 'Tất cả'}
-          </button>
+          </Button>
         ))}
       </div>
       <div

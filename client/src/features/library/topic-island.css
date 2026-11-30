@@ -42,7 +42,7 @@
 .ck-topic-island__header {
   z-index: 3;
   display: grid;
-  grid-column: 1;
+  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 0.65rem;
@@ -72,6 +72,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.45rem 0.55rem;
   max-width: 100%;
 }
@@ -79,34 +80,37 @@
 .ck-topic-levels {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   gap: clamp(0.15rem, 0.42vw, 0.4rem);
 }
 
-.ck-topic-levels button {
-  display: inline-flex;
-  min-width: 2.5rem;
-  min-height: 2.5rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.25rem clamp(0.45rem, 0.9vw, 0.78rem);
-  border: 1px solid var(--topic-neutral-edge);
+.ck-topic-levels .ck-topic-filter {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid
+    color-mix(in srgb, var(--color-brand-soft) 72%, var(--color-border));
   border-radius: 999px;
-  background: var(--topic-warm);
+  background: var(--color-surface);
+  box-shadow: 0 2px #f9dee7;
   color: var(--topic-ink);
   font-size: 0.88rem;
-  font-weight: 850;
+  font-weight: 800;
   white-space: nowrap;
-  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
 }
 
-.ck-topic-levels button[aria-pressed='true'] {
-  border-color: #ce8aa7;
-  background: var(--topic-highlight);
+.ck-topic-levels .ck-topic-filter:hover {
+  border-color: #e9a5bd;
+  background: #fbedf3;
 }
 
-.ck-topic-levels button:hover {
-  border-color: #bf819b;
+.ck-topic-levels .ck-topic-filter[aria-pressed='true'] {
+  border-color: #df92b2;
+  background: #f7cbdc;
+  color: #782645;
 }
 
 .ck-topic-search {
@@ -124,18 +128,22 @@
     var(--color-brand-soft)
   );
   position: relative;
-  flex: 0 0 var(--search-circle);
+  flex: none;
+  width: var(--search-circle);
+  max-width: 100%;
   height: var(--search-circle);
-  margin-inline-start: auto;
+  transition: width 330ms var(--search-spring);
+}
+
+.ck-topic-search[data-expanded='true'] {
+  width: var(--search-open);
 }
 
 .ck-topic-search__pill {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  position: relative;
   display: flex;
   overflow: clip;
-  width: var(--search-circle);
+  width: 100%;
   height: var(--search-circle);
   align-items: center;
   justify-content: flex-end;
@@ -144,13 +152,10 @@
   border-radius: 999px;
   background: var(--color-surface);
   box-shadow: 0 2px #f9dee7;
-  transition:
-    width 330ms var(--search-spring),
-    background-color 180ms ease;
+  transition: background-color 180ms ease;
 }
 
 .ck-topic-search[data-expanded='true'] .ck-topic-search__pill {
-  width: var(--search-open);
   border-color: #e9a5bd;
   box-shadow:
     0 3px #f4d8e3,
@@ -234,13 +239,14 @@
 
 .ck-topic-preview:not([hidden]) {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 2;
   display: flex;
   flex-direction: column;
-  min-height: clamp(34rem, 45vw, 39rem);
+  container-type: inline-size;
+  min-height: 0;
   align-self: start;
-  gap: clamp(1rem, 2.6vh, 1.75rem);
-  padding: clamp(1.15rem, 1.6vw, 1.65rem);
+  gap: clamp(0.85rem, 1.9vh, 1.35rem);
+  padding: clamp(1.3rem, 1.9vw, 1.85rem);
   border: 1px solid #eedbcf;
   border-radius: 1.65rem;
   background: var(--topic-warm);
@@ -257,7 +263,8 @@
 
 .ck-topic-preview__content {
   display: grid;
-  gap: 0.95rem;
+  flex: none;
+  gap: clamp(0.75rem, 1.7vh, 1.1rem);
   animation: ck-topic-preview-in 200ms ease-out both;
 }
 
@@ -265,91 +272,98 @@
   position: relative;
   display: grid;
   overflow: clip;
-  height: clamp(6.7rem, 11vw, 9.5rem);
+  height: clamp(8rem, 20vh, 12rem);
+  min-height: 0;
+  padding: 0.55rem;
   place-items: center;
   border-radius: 1rem;
   background: #f2efde;
 }
 
 .ck-topic-preview__visual > img {
-  width: 92%;
-  height: 90%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   object-fit: contain;
 }
 
 .ck-topic-artwork {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
   width: 100%;
   aspect-ratio: 1.95;
-  align-items: flex-end;
+  min-height: 0;
+  align-items: end;
   justify-content: center;
 }
 
 .ck-topic-preview__visual > .ck-topic-artwork {
-  width: 92%;
+  width: min(100%, 15.5rem);
   height: 100%;
+  aspect-ratio: auto;
 }
 
 .ck-topic-artwork img:first-child {
-  width: 64%;
+  width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   object-fit: contain;
   object-position: center bottom;
 }
 
 .ck-topic-artwork img:only-child {
+  grid-column: 1 / -1;
   width: 100%;
 }
 
 .ck-topic-artwork img + img {
-  width: 36%;
-  height: 56%;
-  margin-inline-start: -9%;
+  width: 100%;
+  height: 72%;
+  min-width: 0;
+  min-height: 0;
   object-fit: contain;
   object-position: center bottom;
 }
 
 .ck-topic-preview__level {
-  display: inline-block;
-  padding: 0.08rem 0.6rem;
-  border-radius: 999px;
-  background: #f3e9d7;
-  color: #624934;
-  font-size: 0.8rem;
-  font-weight: 900;
+  font-size: clamp(0.84rem, 3.9cqi, 0.95rem);
+}
+
+.ck-topic-preview__heading {
+  margin-bottom: 0.5rem;
 }
 
 .ck-topic-preview__intro h2 {
-  margin-block: 0.4rem 0.28rem;
-  font: 900 clamp(1.44rem, 2.06vw, 2.16rem) / 1.07 var(--font-heading);
+  display: inline;
+  min-width: 0;
+  margin: 0;
+  font: 900 clamp(1.35rem, 7.3cqi, 1.95rem) / 1.15 var(--font-heading);
   letter-spacing: -0.032em;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 .ck-topic-preview__intro p {
   margin: 0;
   color: var(--topic-muted);
-  font-size: 0.91rem;
-  line-height: 1.48;
+  font-size: clamp(0.82rem, 3.7cqi, 0.95rem);
+  line-height: 1.55;
 }
 
 .ck-topic-preview__actions {
   display: grid;
-  gap: 0.65rem;
-}
-
-.ck-topic-preview__actions h3 {
-  margin: 0 0 0.1rem;
-  font: 850 1.06rem / 1.2 var(--font-heading);
+  flex: none;
+  gap: clamp(0.35rem, 0.8vh, 0.65rem);
 }
 
 .ck-topic-preview__actions a {
   display: grid;
   grid-template-columns: 1.95rem minmax(0, 1fr) auto;
-  min-height: 2.95rem;
+  min-height: 3.25rem;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.3rem 0.15rem;
+  padding: 0.55rem 0.15rem;
   border-radius: 0.55rem;
   color: inherit;
 }
@@ -380,18 +394,20 @@
 }
 
 .ck-topic-preview__actions strong {
-  font: 850 0.99rem / 1.15 var(--font-heading);
+  font: 850 clamp(0.95rem, 4.3cqi, 1.08rem) / 1.25 var(--font-heading);
 }
 
 .ck-topic-preview__actions small {
   color: var(--topic-muted);
-  font-size: 0.78rem;
-  line-height: 1.3;
+  margin-top: 0.18rem;
+  font-size: clamp(0.75rem, 3.4cqi, 0.85rem);
+  line-height: 1.4;
 }
 
 .ck-topic-preview .ck-topic-start {
   --home-spring: cubic-bezier(0.21, 0.8, 0.32, 1.3);
-  margin-top: auto;
+  flex: none;
+  margin-top: 0;
   padding-bottom: 0.2rem;
 }
 
@@ -399,7 +415,7 @@
   width: 100%;
   min-height: 3.15rem;
   color: var(--button-primary-text);
-  font-size: 1.07rem;
+  font-size: clamp(1rem, 5.1cqi, 1.35rem) !important;
 }
 
 .ck-topic-portal {
@@ -486,20 +502,20 @@
   }
 
   .ck-topic-preview:not([hidden]) {
-    align-self: stretch;
+    align-self: start;
     min-height: 0;
-    max-height: clamp(35.5rem, 76vh, 42rem);
-    gap: clamp(0.9rem, 2.6vh, 1.65rem);
+    overflow-y: auto;
+    max-height: min(100%, 42rem);
   }
 
   .ck-topic-preview__visual {
-    height: clamp(6rem, 18vh, 10.5rem);
+    height: clamp(7rem, 20vh, 12rem);
   }
 }
 
 @media (min-width: 59.01rem) and (37.5rem <= height <= 47rem) {
   .ck-topic-preview:not([hidden]) {
-    padding: 0.9rem 1rem;
+    padding: 1.05rem 1.15rem;
   }
 
   .ck-topic-preview__content {
@@ -507,11 +523,11 @@
   }
 
   .ck-topic-preview__visual {
-    height: clamp(4.25rem, calc(39vh - 10rem), 7rem);
+    height: clamp(5.25rem, calc(28vh - 5rem), 8.5rem);
   }
 
   .ck-topic-preview__intro h2 {
-    font-size: clamp(1.4rem, 2vw, 1.85rem);
+    font-size: clamp(1.3rem, 6.8cqi, 1.7rem);
   }
 
   .ck-topic-preview__actions a {
@@ -577,6 +593,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ck-topic-search,
   .ck-topic-search__pill,
   .ck-topic-search__form {
     transition: none;
@@ -615,7 +632,7 @@
   object-fit: contain;
 }
 
-.ck-topic-presentation__title .ck-badge {
+.ck-topic-presentation__title .ck-level-badge {
   margin-inline-start: 0.5rem;
   vertical-align: 0.15em;
 }

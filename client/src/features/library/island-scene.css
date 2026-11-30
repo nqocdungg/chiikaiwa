@@ -67,12 +67,16 @@
 
 .ck-topic-island .ck-topic-spot.ck-home-action {
   --home-spring: cubic-bezier(0.21, 0.8, 0.32, 1.3);
-  min-height: 2rem;
+  min-height: 2.35rem;
   position: relative;
   width: 100%;
   min-width: 0;
   padding-inline: 0.45rem;
-  padding-block: 0.15rem;
+  padding-block: 0.25rem;
+  box-shadow:
+    inset 0 -2px 0 #fff8,
+    0 0 0 1px var(--sticker-edge),
+    0 3px 0 1px var(--sticker-depth);
   transform-origin: center 12%;
 }
 
@@ -135,14 +139,7 @@
 }
 
 .ck-topic-spot__level {
-  flex: none;
-  padding: 0.08em 0.43em;
-  border-radius: 999px;
-  background: #eee9d6;
-  color: #625137;
-  font-size: 0.72rem;
-  font-weight: 900;
-  line-height: 1.35;
+  font-size: 0.74rem;
 }
 
 .ck-topic-island .ck-topic-spot[aria-pressed='true'] {
@@ -151,11 +148,6 @@
   --sticker-press: #e992b4;
   --sticker-edge: #b45e85;
   --sticker-depth: #cf87a7;
-}
-
-.ck-topic-spot[aria-pressed='true'] .ck-topic-spot__level {
-  background: #f3cddd;
-  color: #6b274a;
 }
 
 @media (hover: hover) {
