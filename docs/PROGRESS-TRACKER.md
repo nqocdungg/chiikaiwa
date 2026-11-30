@@ -597,9 +597,9 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 
 ### BE-032 — Hết quyền truy cập dữ liệu khách đúng thời hạn
 
-- Ngày cập nhật: 2026-11-24
-- Trạng thái: In Progress — đã triển khai, đồng bộ `origin/develop` và kiểm chứng cục bộ hoàn tất; chờ commit/push, PR và review độc lập của Yến Nhi trước khi chuyển Done.
-- PR: Chưa có; nhánh `feature/BE-032-guest-access-expiration` (đồng bộ từ `origin/develop@20af839`).
+- Ngày cập nhật: 2026-11-30
+- Trạng thái: In Progress — đã sửa review và kiểm chứng local hoàn tất; chờ CI và Yến Nhi kiểm lại trước Done.
+- PR: [#80](https://github.com/nqocdungg/chiikaiwa/pull/80); nhánh `feature/BE-032-guest-access-expiration`, source trước sửa review tại `311af41`.
 - Đã làm:
   - Chuẩn hóa tính hạn dùng thử khách qua `resolveGuestTrialDeadline` (`min(endedAt + 15 phút, guest.expiresAt)`) trong `guest-write-guard.js`; từ chối `410 GUEST_EXPIRED` khi ở trạng thái `summary` thiếu deadline hoặc tại/sau deadline, kể cả khi document trong MongoDB còn tồn tại và không gia hạn khi reload `/auth/me`.
   - Siết guard `guest_sessions` và CAS `version` trên toàn bộ luồng đọc/ghi cá nhân & phiên: `identity-service.js`, `session-service.js`, `session-learning-service.js` (`personal`, `note`, `self-assessment`, `summary`), `content-service.js`, `saved-item-service.js`, `study-scope.js`, `study-review-service.js`, `quiz-service.js`, `safety-service.js`.
@@ -618,9 +618,10 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
   - `server/modules/sessions/session-service.js`
   - `tests/integration/guest-access-expiration.integration.test.js`
   - `docs/PROGRESS-TRACKER.md`
-- Kiểm chứng: `npm run check` (Node `v24.22.2`, npm `11.21.1`, MongoDB 8.2.7 replica set tạm) pass toàn bộ: `format:check`, `lint`, `typecheck`, `npm test` (44 file / 599 ca server & client), `npm run test:integration` (26 file / 364 ca, gồm 5/5 ca BE-032 tại `tests/integration/guest-access-expiration.integration.test.js`), `npm run build`, `npm run openapi:check` (17/17 ca) và `git diff --check`.
-- Tiếp theo: Trình người dùng xác nhận commit/push nhánh `feature/BE-032-guest-access-expiration`, mở PR về `develop`, chạy CI và chờ reviewer Yến Nhi duyệt trước khi cập nhật Done.
-- Lưu ý/blocker: Chưa tự ý commit/push khi chưa có lệnh từ người dùng; `BE-033` phụ thuộc `BE-032` cho phần cleanup/reconcile vật lý theo lô.
+- Sửa review: Đã xử lý 4 Should fix và Nit waiting. Guard service cho list/delete/create block, CAS chống revocation và kiểm lại thời gian; endSession giữ hạn ngắn hơn và không hồi sinh khách hết hạn; auth/me trả deadline hiệu lực không ghi DB; guest-trials kiểm deadline của phiên trước replay/ACTOR_BUSY. Chi tiết và phản hồi Question SavedSource cũ tại [BE-032 review validation](qa/BE-032-review-validation.md).
+- Kiểm chứng: Node 24.22.3 / npm 11.21.1 / MongoDB 8.2.7 replica set tạm. 7 ca hồi quy thất bại đúng dự kiến trên code cũ. Các suite liên quan đạt 4 file/81 ca; ghép BE-033 trong worktree riêng đạt 2 file/30 ca. OpenAPI PASS 18/18. `npm run check` trên bản cuối PASS format, lint, typecheck, 46 file/623 ca unit-HTTP-component, 29 file/416 ca integration và production build. Lượt bị gián đoạn qua ngày 30/11 có lỗi khởi động MongoDB tạm; chạy lại 3 suite đạt 45/45 rồi chạy đầy đủ đạt kết quả trên. Build còn cảnh báo chunk JavaScript lớn hơn 500 kB. `git diff --check` PASS.
+- Tiếp theo: Theo dõi CI trên PR #80 và chờ Yến Nhi xác nhận review trước Done. Chưa đăng phản hồi review hoặc tự resolve nhận xét.
+- Lưu ý/blocker: Chưa merge/deploy hoặc cập nhật Project Tracker. Không sửa thiết kế 01–07. BE-033 tại `83714f9` đã cover SavedSource có sẵn thiếu purgeAt bằng reconcile/cleanup theo owner; source BE-033 không nằm trong diff PR này.
 
 ## Sprint 3
 

@@ -22,12 +22,21 @@ import {
 } from '../../server/modules/learning/guest-write-guard.js';
 import { readStudyReviews } from '../../server/modules/learning/study-review-service.js';
 import { resolveStudySet } from '../../server/modules/learning/study-scope.js';
-import { createReport } from '../../server/modules/safety/safety-service.js';
+import {
+  createReport,
+  createPairBlock,
+  listMyBlocks,
+  deleteMyBlock,
+} from '../../server/modules/safety/safety-service.js';
+import { hashPayload } from '../../server/modules/coordination/coordination-service.js';
 import {
   readSessionPersonal,
   readSessionSummary,
 } from '../../server/modules/sessions/session-learning-service.js';
-import { endSession } from '../../server/modules/sessions/session-lifecycle-service.js';
+import {
+  endSession,
+  createSessionPresenceConsumer,
+} from '../../server/modules/sessions/session-lifecycle-service.js';
 import { authorizedSession } from '../../server/modules/sessions/session-service.js';
 import {
   connectDatabase,
@@ -106,6 +115,7 @@ afterAll(async () => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 beforeEach(async () => {
@@ -275,6 +285,376 @@ function api(method, url, options = { guest: true }) {
 }
 
 describe('BE-032: Guest access expiration at exact server deadline', () => {
+  const guestIdentity = () => ({ kind: 'guest', actorKey: guestKey, guestId });
+  async function markEnded() {
+    await db
+      .collection('practice_sessions')
+      .updateOne(
+        { _id: trialId },
+        { $set: { status: 'ended', endedAt: ENDED_AT } },
+      );
+  }
+
+  it('denies learning for a valid waiting guest with 403 and reserves 410 for an expired flow', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(BASE_TIME);
+    const invitationId = new ObjectId();
+    const expiresAt = new Date(BASE_TIME.getTime() + 60_000);
+    await db.collection('invitations').insertOne({
+      _id: invitationId,
+      hostKey: learnerKey,
+      code: 'WAIT234567',
+      status: 'open',
+      expiresAt,
+      version: 0,
+    });
+    await db.collection('invite_requests').insertOne({
+      invitationId,
+      requesterKey: guestKey,
+      status: 'pending',
+      expiresAt,
+      version: 0,
+    });
+    await db.collection('guest_sessions').updateOne(
+      { _id: guestId },
+      {
+        $set: { invitationId, status: 'waiting' },
+        $unset: { practiceSessionId: '' },
+      },
+    );
+    expect((await api('get', '/api/v1/auth/me')).status).toBe(200);
+    await expect(guestAccess(db, guestIdentity())).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    vi.setSystemTime(expiresAt);
+    await expect(guestAccess(db, guestIdentity())).rejects.toMatchObject({
+      status: 410,
+      code: 'GUEST_EXPIRED',
+    });
+  });
+
+  it('returns the effective auth/me deadline for stale active guests without mutating or extending their stored deadline', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(DEADLINE.getTime() - 1));
+    await markEnded();
+    for (const stored of [
+      undefined,
+      new Date(DEADLINE.getTime() + 60_000),
+      new Date(DEADLINE.getTime() - 1),
+    ]) {
+      vi.setSystemTime(new Date(DEADLINE.getTime() - 2));
+      await db
+        .collection('guest_sessions')
+        .updateOne(
+          { _id: guestId },
+          stored
+            ? { $set: { expiresAt: stored } }
+            : { $unset: { expiresAt: '' } },
+        );
+      const before = await db
+        .collection('guest_sessions')
+        .findOne({ _id: guestId });
+      const expected = stored && stored < DEADLINE ? stored : DEADLINE;
+      for (let reload = 0; reload < 2; reload++) {
+        const response = await api('get', '/api/v1/auth/me').expect(200);
+        expect(response.body.data.guest.expiresAt).toBe(expected.toISOString());
+      }
+      expect(
+        await db.collection('guest_sessions').findOne({ _id: guestId }),
+      ).toEqual(before);
+      vi.setSystemTime(expected);
+      expect((await api('get', '/api/v1/auth/me')).status).toBe(410);
+    }
+  });
+
+  it.each([
+    ['earlier live deadline', new Date(ENDED_AT.getTime() + 60_000), 'summary'],
+    ['expired deadline', new Date(ENDED_AT.getTime() - 1), 'expired'],
+  ])(
+    'does not renew an %s when ending a session',
+    async (_label, expiresAt, status) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(ENDED_AT);
+      await db
+        .collection('guest_sessions')
+        .updateOne({ _id: guestId }, { $set: { expiresAt } });
+      const doc = await db
+        .collection('practice_sessions')
+        .findOne({ _id: trialId });
+      await withTransaction((session) =>
+        endSession(doc, ENDED_AT, 'left', session),
+      );
+      expect(
+        await db.collection('guest_sessions').findOne({ _id: guestId }),
+      ).toMatchObject({ expiresAt, status });
+      const ended = await db
+        .collection('practice_sessions')
+        .findOne({ _id: trialId });
+      await withTransaction((session) =>
+        endSession(ended, new Date(ENDED_AT.getTime() + 1000), 'left', session),
+      );
+      expect(
+        await db.collection('guest_sessions').findOne({ _id: guestId }),
+      ).toMatchObject({ expiresAt, status });
+    },
+  );
+
+  it('keeps an expired guest expired when media admission ends the session', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(ENDED_AT);
+    const expiresAt = new Date(ENDED_AT.getTime() - 1);
+    await db
+      .collection('guest_sessions')
+      .updateOne({ _id: guestId }, { $set: { expiresAt } });
+    await db.collection('practice_sessions').updateOne(
+      { _id: trialId },
+      {
+        $set: {
+          status: 'preparing',
+          createdAt: new Date(ENDED_AT.getTime() - 1000),
+          presence: [
+            { actorKey: learnerKey, connected: false },
+            { actorKey: guestKey, connected: false },
+          ],
+        },
+        $unset: { startedAt: '', activeSince: '' },
+      },
+    );
+    const before = await db
+      .collection('practice_sessions')
+      .findOne({ _id: trialId });
+    if (!before) throw new Error('Missing practice session fixture');
+    await withTransaction((session) =>
+      createSessionPresenceConsumer()({
+        before,
+        after: {
+          ...before,
+          presence: [
+            { actorKey: learnerKey, connected: true },
+            { actorKey: guestKey, connected: true },
+          ],
+        },
+        event: { event: 'presence_snapshot' },
+        presenceChanged: true,
+        reason: 'presence.reconciled',
+        session,
+        observedAt: ENDED_AT,
+        checkedAt: ENDED_AT,
+      }),
+    );
+    expect(
+      await db.collection('guest_sessions').findOne({ _id: guestId }),
+    ).toMatchObject({ status: 'expired', expiresAt });
+    expect(
+      await db.collection('practice_sessions').findOne({ _id: trialId }),
+    ).toMatchObject({ status: 'ended', endedAt: ENDED_AT });
+  });
+
+  it('rejects direct expired guest block reads, deletion/replay and creation without a sessionId', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await markEnded();
+    vi.setSystemTime(new Date(DEADLINE.getTime() - 1));
+    const block = await db.collection('blocks').insertOne({
+      blockerKey: guestKey,
+      blockedKey: learnerKey,
+      createdAt: BASE_TIME,
+    });
+    expect(
+      (await listMyBlocks({ identity: guestIdentity() })).items,
+    ).toHaveLength(1);
+    const operationId = createTestIdempotencyKey();
+    await deleteMyBlock({
+      identity: guestIdentity(),
+      blockId: String(block.insertedId),
+      operationId,
+    });
+    vi.setSystemTime(DEADLINE);
+    await expect(
+      listMyBlocks({ identity: guestIdentity() }),
+    ).rejects.toMatchObject({ code: 'GUEST_EXPIRED' });
+    await expect(
+      deleteMyBlock({
+        identity: guestIdentity(),
+        blockId: String(block.insertedId),
+        operationId,
+      }),
+    ).rejects.toMatchObject({ code: 'GUEST_EXPIRED' });
+    await expect(
+      createPairBlock({
+        blockerKey: guestKey,
+        blockedKey: learnerKey,
+        identity: guestIdentity(),
+        effects: async () => {},
+      }),
+    ).rejects.toMatchObject({ code: 'GUEST_EXPIRED' });
+    expect(
+      await db.collection('blocks').countDocuments({ blockerKey: guestKey }),
+    ).toBe(0);
+  });
+
+  it('denies an HTTP block deletion when the deadline passes after middleware but before the service write', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(DEADLINE.getTime() - 1));
+    await markEnded();
+    const block = await db.collection('blocks').insertOne({
+      blockerKey: guestKey,
+      blockedKey: learnerKey,
+      createdAt: BASE_TIME,
+    });
+    const original = mongoose.mongo.Collection.prototype.findOne;
+    let reads = 0;
+    vi.spyOn(mongoose.mongo.Collection.prototype, 'findOne').mockImplementation(
+      /** @this {import('mongoose').mongo.Collection} */ async function (
+        filter,
+        options,
+      ) {
+        const value = await original.call(this, filter, options);
+        if (this.collectionName === 'guest_sessions' && ++reads === 2)
+          vi.setSystemTime(DEADLINE);
+        return value;
+      },
+    );
+    const result = await api(
+      'delete',
+      `/api/v1/me/blocks/${block.insertedId}`,
+      { guest: true, key: createTestIdempotencyKey() },
+    );
+    expect(result.status).toBe(410);
+    expect(result.body.error.code).toBe('GUEST_EXPIRED');
+    expect(
+      await db.collection('blocks').countDocuments({ _id: block.insertedId }),
+    ).toBe(1);
+    expect(
+      await db
+        .collection('operation_receipts')
+        .countDocuments({ actorKey: guestKey }),
+    ).toBe(0);
+  });
+
+  it('serializes block deletion against concurrent guest revocation and rolls back its receipt', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(DEADLINE.getTime() - 1));
+    await markEnded();
+    const block = await db.collection('blocks').insertOne({
+      blockerKey: guestKey,
+      blockedKey: learnerKey,
+      createdAt: BASE_TIME,
+    });
+    const original = mongoose.mongo.Collection.prototype.updateOne;
+    let revoked = false;
+    vi.spyOn(
+      mongoose.mongo.Collection.prototype,
+      'updateOne',
+    ).mockImplementation(
+      /** @this {import('mongoose').mongo.Collection} */ async function (
+        filter,
+        update,
+        options,
+      ) {
+        if (
+          !revoked &&
+          this.collectionName === 'guest_sessions' &&
+          options?.session
+        ) {
+          revoked = true;
+          await original.call(
+            this,
+            { _id: guestId },
+            { $set: { revokedAt: new Date() }, $inc: { version: 1 } },
+          );
+        }
+        return original.call(this, filter, update, options);
+      },
+    );
+    await expect(
+      deleteMyBlock({
+        identity: guestIdentity(),
+        blockId: String(block.insertedId),
+        operationId: createTestIdempotencyKey(),
+      }),
+    ).rejects.toMatchObject({ code: 'GUEST_EXPIRED' });
+    expect(revoked).toBe(true);
+    expect(
+      await db.collection('blocks').countDocuments({ _id: block.insertedId }),
+    ).toBe(1);
+    expect(
+      await db
+        .collection('operation_receipts')
+        .countDocuments({ actorKey: guestKey }),
+    ).toBe(0);
+  });
+
+  it('rejects guest-trials replay and new keys at the derived deadline even when the guest root remains active', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await markEnded();
+    const invitationId = new ObjectId();
+    const requestId = new ObjectId();
+    const code = 'ABCD234567';
+    const operationId = createTestIdempotencyKey();
+    await db.collection('invitations').insertOne({
+      _id: invitationId,
+      hostKey: learnerKey,
+      code,
+      status: 'used',
+      expiresAt: DEADLINE,
+      version: 1,
+    });
+    await db.collection('invite_requests').insertOne({
+      _id: requestId,
+      invitationId,
+      requesterKey: guestKey,
+      status: 'accepted',
+      expiresAt: DEADLINE,
+      practiceSessionId: trialId,
+      version: 1,
+    });
+    await db.collection('operation_receipts').insertOne({
+      actorKey: guestKey,
+      action: 'POST',
+      resourceKey: '/api/v1/guest-trials',
+      operationId,
+      payloadHash: hashPayload({ code }),
+      resultRef: String(requestId),
+      committedAt: BASE_TIME,
+      purgeAt: new Date(DEADLINE.getTime() + 86_400_000),
+    });
+    vi.setSystemTime(new Date(DEADLINE.getTime() - 1));
+    await api('post', '/api/v1/guest-trials', { guest: true, key: operationId })
+      .send({ code })
+      .expect(201);
+    for (const time of [DEADLINE, new Date(DEADLINE.getTime() + 1)]) {
+      vi.setSystemTime(time);
+      for (const key of [operationId, createTestIdempotencyKey()]) {
+        const result = await api('post', '/api/v1/guest-trials', {
+          guest: true,
+          key,
+        }).send({ code });
+        expect(result.status).toBe(410);
+        expect(result.body.error.code).toBe('GUEST_EXPIRED');
+      }
+    }
+    vi.setSystemTime(BASE_TIME);
+    await db
+      .collection('practice_sessions')
+      .updateOne(
+        { _id: trialId },
+        { $set: { status: 'active' }, $unset: { endedAt: '' } },
+      );
+    await db
+      .collection('guest_sessions')
+      .updateOne(
+        { _id: guestId },
+        { $set: { status: 'summary' }, $unset: { expiresAt: '' } },
+      );
+    const missingDeadline = await api('post', '/api/v1/guest-trials', {
+      guest: true,
+      key: operationId,
+    }).send({ code });
+    expect(missingDeadline.status).toBe(410);
+    expect(missingDeadline.body.error.code).toBe('GUEST_EXPIRED');
+  });
+
   it('enforces endedAt + 15m boundary across read, write, and idempotency replay while documents still exist, without renewing on reload', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(ENDED_AT);

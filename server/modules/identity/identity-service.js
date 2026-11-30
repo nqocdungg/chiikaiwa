@@ -347,7 +347,7 @@ async function assertGuestScope(db, guestDoc, actorKey, now) {
     ) {
       throw guestExpired();
     }
-    return;
+    return deadline;
   }
 
   throw guestExpired();
@@ -491,14 +491,16 @@ export async function resolveIdentityFromCookies({
   }
 
   const actorKey = `guest:${guestDoc._id.toHexString()}`;
-  await assertGuestScope(db, guestDoc, actorKey, now);
+  const guestDeadline = await assertGuestScope(db, guestDoc, actorKey, now);
 
   return {
     kind: /** @type {const} */ ('guest'),
     actorKey,
     guestId: guestDoc._id,
     role: /** @type {const} */ ('guest'),
-    guestSession: guestDoc,
+    guestSession: guestDeadline
+      ? { ...guestDoc, expiresAt: guestDeadline }
+      : guestDoc,
   };
 }
 

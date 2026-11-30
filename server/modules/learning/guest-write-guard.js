@@ -58,6 +58,34 @@ export async function guestAccess(
   const guests = db.collection('guest_sessions');
   const guest = await guests.findOne({ _id: identity.guestId }, { session });
   if (
+    guest?.status === 'waiting' &&
+    !guest.revokedAt &&
+    !guest.practiceSessionId &&
+    (!(guest.expiresAt instanceof Date) || guest.expiresAt > now)
+  ) {
+    const invitation = await db
+      .collection('invitations')
+      .findOne(
+        { _id: guest.invitationId, status: 'open', expiresAt: { $gt: now } },
+        { session },
+      );
+    const request = await db.collection('invite_requests').findOne(
+      {
+        invitationId: guest.invitationId,
+        requesterKey: identity.actorKey,
+        status: 'pending',
+        expiresAt: { $gt: now },
+      },
+      { session },
+    );
+    if (invitation && request)
+      throw new AppError({
+        status: 403,
+        code: 'FORBIDDEN',
+        message: 'Khách chưa được nhận vào phiên để sử dụng dữ liệu học tập.',
+      });
+  }
+  if (
     !guest ||
     guest.revokedAt ||
     !['active', 'summary'].includes(guest.status) ||
