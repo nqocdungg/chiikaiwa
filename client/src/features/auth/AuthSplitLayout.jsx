@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { AuthLayout } from '../../components/layout/AuthLayout.jsx';
 import { GreetingBubble } from '../../components/ui/GreetingBubble.jsx';
 import '../../components/ui/study-studio.css';
@@ -14,7 +15,7 @@ import './auth-study.css';
  * @param {string} props.title Main Vietnamese heading displayed visually
  * @param {string} props.accessibleTitle Accessible heading name for screen readers & route tests
  * @param {string} props.subtitle Supporting subtitle below the heading
- * @param {string} props.illustration Decorative mascot scene
+ * @param {string} props.illustrationAssetId Decorative scene Asset ID
  * @param {import('react').ReactNode} props.children Form or confirmation content
  * @param {import('react').ReactNode} [props.footer] Bottom prompt link
  */
@@ -24,7 +25,7 @@ export function AuthSplitLayout({
   title,
   accessibleTitle,
   subtitle,
-  illustration,
+  illustrationAssetId,
   children,
   footer,
 }) {
@@ -43,7 +44,11 @@ export function AuthSplitLayout({
               japanese={eyebrow}
               translation={greetingTranslation}
             />
-            <img src={illustration} width="840" height="560" alt="" />
+            <AssetImage
+              assetId={illustrationAssetId}
+              width="840"
+              height="560"
+            />
           </div>
         }
       >
