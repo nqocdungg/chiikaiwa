@@ -5,13 +5,16 @@ import { ApiError } from '../../services/errors.js';
 /**
  * @template T
  * @param {(cursor: string|null, signal: AbortSignal) => Promise<import('./library-api.js').Page<T>>} load
+ * @param {boolean} [resetOnLoadChange]
  */
-export function useLibraryPage(load) {
+export function useLibraryPage(load, resetOnLoadChange = false) {
   const [data, setData] = useState(/** @type {T[]|null} */ (null));
   const [cursor, setCursor] = useState(/** @type {string|null} */ (null));
   const [error, setError] = useState(/** @type {unknown} */ (null));
   const [pending, setPending] = useState(true);
   const request = useRef(/** @type {AbortController|null} */ (null));
+  const [loadedBy, setLoadedBy] = useState(() => load);
+  const current = !resetOnLoadChange || loadedBy === load;
 
   const fetchPage = useCallback(
     /** @param {string|null} next */
@@ -24,12 +27,14 @@ export function useLibraryPage(load) {
       try {
         const page = await load(next, controller.signal);
         if (controller.signal.aborted) return;
+        if (resetOnLoadChange) setLoadedBy(() => load);
         setData((items) =>
           next ? [...(items ?? []), ...page.items] : page.items,
         );
         setCursor(page.nextCursor ?? null);
       } catch (err) {
         if (!controller.signal.aborted) {
+          if (resetOnLoadChange) setLoadedBy(() => load);
           if (!next) {
             setData(null);
             setCursor(null);
@@ -43,7 +48,7 @@ export function useLibraryPage(load) {
         }
       }
     },
-    [load],
+    [load, resetOnLoadChange],
   );
 
   useEffect(() => {
@@ -59,11 +64,11 @@ export function useLibraryPage(load) {
   }, [fetchPage]);
 
   return {
-    data,
+    data: current ? data : null,
     setData,
-    error,
-    pending,
-    hasMore: Boolean(cursor),
+    error: current ? error : null,
+    pending: !current || pending,
+    hasMore: current && Boolean(cursor),
     more: () => fetchPage(cursor),
     reload: () => fetchPage(null),
   };
@@ -74,7 +79,8 @@ export function libraryError(error, fallback) {
   return error instanceof ApiError ? error.message : fallback;
 }
 
-export function useLibraryWrite() {
+/** @param {(error: unknown) => boolean} [keepIntent] */
+export function useLibraryWrite(keepIntent) {
   const request = useRef(/** @type {AbortController|null} */ (null));
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -104,7 +110,7 @@ export function useLibraryWrite() {
       await perform({ idempotencyKey: key, signal: controller.signal });
     } catch (err) {
       if (controller.signal.aborted) return;
-      if (err instanceof ApiError && err.isRetryable()) {
+      if ((err instanceof ApiError && err.isRetryable()) || keepIntent?.(err)) {
         retry.current = { intent, key };
         setError('Chưa xác nhận được kết quả. Hãy bấm lại để thử tiếp.');
       } else if (
