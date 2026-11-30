@@ -80,8 +80,44 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('shows up to six topics per island and resets pagination when the level changes', async () => {
-  const topics = Array.from({ length: 7 }, (_, index) => ({
+it('greets from the clicked topic, including the initially selected topic', async () => {
+  const second = { ...topic, id: 'second', title: 'Mua sắm' };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topics') return response({ items: [topic, second] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  open('/topics');
+  const firstButton = await screen.findByRole('button', {
+    name: topic.title + ', N5',
+  });
+  const secondButton = screen.getByRole('button', { name: 'Mua sắm, N5' });
+  const greeting = () =>
+    globalThis.document.querySelectorAll(
+      '.ck-topic-greeting[data-open="true"]',
+    );
+  expect(greeting()).toHaveLength(0);
+  fireEvent.click(firstButton);
+  expect(greeting()).toHaveLength(1);
+  expect(firstButton.parentElement?.contains(greeting()[0] ?? null)).toBe(true);
+  expect(greeting()[0]?.querySelector('img')).toHaveAttribute(
+    'data-asset-id',
+    'mascot_chiikawa_peek',
+  );
+  fireEvent.click(secondButton);
+  expect(greeting()).toHaveLength(1);
+  expect(secondButton.parentElement?.contains(greeting()[0] ?? null)).toBe(
+    true,
+  );
+  const previous = greeting()[0];
+  fireEvent.click(secondButton);
+  expect(greeting()).toHaveLength(1);
+  expect(greeting()[0]).not.toBe(previous);
+  expect(secondButton).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('shows up to five topics per island and resets pagination when the level changes', async () => {
+  const topics = Array.from({ length: 6 }, (_, index) => ({
     ...topic,
     id: 'topic-' + index,
     versionId: 'version-' + index,
@@ -95,9 +131,9 @@ it('shows up to six topics per island and resets pagination when the level chang
   const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me') return response(user);
     if (path === '/topics')
-      return response({ items: topics.slice(0, 6), nextCursor: 'page-two' });
+      return response({ items: topics.slice(0, 5), nextCursor: 'page-two' });
     if (path === '/topics?cursor=page-two')
-      return response({ items: topics.slice(6) });
+      return response({ items: topics.slice(5) });
     if (path === '/topics?level=N4')
       return response({ items: [filteredTopic] });
     throw new Error('Unexpected GET ' + path);
@@ -107,7 +143,7 @@ it('shows up to six topics per island and resets pagination when the level chang
     await screen.findByRole('heading', { name: topics[0]?.title }),
   ).toBeVisible();
   const map = screen.getByRole('list', { name: 'Bộ chủ đề trên đảo' });
-  expect(within(map).getAllByRole('button')).toHaveLength(6);
+  expect(within(map).getAllByRole('button')).toHaveLength(5);
   fireEvent.click(
     within(map).getByRole('button', {
       name: new RegExp(topics[2]?.title ?? ''),
@@ -118,35 +154,40 @@ it('shows up to six topics per island and resets pagination when the level chang
     'href',
     '/topics/version-2',
   );
+  const terrain = globalThis.document.querySelector('.ck-topic-map__terrain');
   expect(screen.queryByTestId('island-catch')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Trang đảo tiếp theo' }));
-  expect(within(map).getAllByRole('button')).toHaveLength(1);
-  expect(screen.getByText('Trang đảo 2 / 2')).toBeVisible();
   const catchOnNext = screen.getByTestId('island-catch');
+  expect(within(map).getAllByRole('button')).toHaveLength(1);
+  expect(screen.getByText('Đảo 2', { exact: true })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Bắt đầu học' })).toHaveAttribute(
+    'href',
+    '/topics/version-5',
+  );
 
   fireEvent.click(screen.getByRole('button', { name: 'Trang đảo 2' }));
+  expect(screen.getByText('Đảo 2', { exact: true })).toBeVisible();
   expect(screen.getByTestId('island-catch')).toBe(catchOnNext);
-
   fireEvent.click(screen.getByRole('button', { name: 'Trang đảo 1' }));
-  expect(screen.getByText('Trang đảo 1 / 2')).toBeVisible();
   expect(screen.getByTestId('island-catch')).not.toBe(catchOnNext);
+  expect(screen.getByText('Đảo 1', { exact: true })).toBeVisible();
+  expect(globalThis.document.querySelector('.ck-topic-map__terrain')).toBe(
+    terrain,
+  );
 
-  const filter = screen.getByRole('button', { name: 'Lọc trình độ: Tất cả' });
-  expect(filter).toHaveAttribute('aria-expanded', 'false');
-  expect(screen.queryByRole('button', { name: 'N4' })).toBeNull();
-  fireEvent.click(filter);
-  expect(filter).toHaveAttribute('aria-expanded', 'true');
-  fireEvent.click(screen.getByRole('button', { name: 'N4' }));
-  const selectedFilter = screen.getByRole('button', {
-    name: 'Lọc trình độ: N4',
-  });
-  expect(selectedFilter).toHaveAttribute('aria-expanded', 'false');
-  expect(selectedFilter).toHaveFocus();
+  const filters = screen.getByRole('group', { name: 'Trình độ' });
+  expect(within(filters).getAllByRole('button')).toHaveLength(6);
+  const n4 = within(filters).getByRole('button', { name: 'N4' });
+  fireEvent.click(n4);
+  expect(n4).toHaveAttribute('aria-pressed', 'true');
   expect(
     await screen.findByRole('heading', { name: filteredTopic.title }),
   ).toBeVisible();
-  expect(screen.getByText('Trang đảo 1 / 1')).toBeVisible();
+  expect(screen.getByText('Đảo 1', { exact: true })).toBeVisible();
   expect(screen.queryByTestId('island-catch')).toBeNull();
+  expect(globalThis.document.querySelector('.ck-topic-map__terrain')).toBe(
+    terrain,
+  );
   expect(get.mock.calls.map(([path]) => path)).toContain('/topics?level=N4');
   expect(screen.getByRole('link', { name: 'Bắt đầu học' })).toHaveAttribute(
     'href',
@@ -155,7 +196,12 @@ it('shows up to six topics per island and resets pagination when the level chang
 });
 
 it('opens search inline and restores focus when it closes', async () => {
-  const secondTopic = { ...topic, id: 'travel', title: 'Đi du lịch' };
+  const secondTopic = {
+    ...topic,
+    id: 'travel',
+    title: 'Đi du lịch',
+    landmarkAssetId: 'landmark_hotel_001',
+  };
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me') return response(user);
     if (path === '/topics') return response({ items: [topic, secondTopic] });
@@ -166,7 +212,17 @@ it('opens search inline and restores focus when it closes', async () => {
     await screen.findByRole('heading', { name: topic.title }),
   ).toBeVisible();
 
+  expect(
+    screen.getByRole('button', { name: 'Đi du lịch, N5' }).querySelector('img'),
+  ).toHaveAttribute('data-asset-id', 'landmark_hotel_001');
+  expect(
+    screen
+      .getByRole('button', { name: topic.title + ', N5' })
+      .querySelector('img'),
+  ).toHaveAttribute('data-asset-id', 'landmark_cafe_001');
+
   const search = screen.getByRole('button', { name: 'Tìm bộ chủ đề' });
+  expect(search).toHaveTextContent(/^$/u);
   fireEvent.click(search);
   const field = screen.getByRole('searchbox', { name: 'Từ khóa' });
   expect(field).toHaveFocus();
@@ -190,14 +246,11 @@ it('opens search inline and restores focus when it closes', async () => {
   expect(screen.getByRole('searchbox', { name: 'Từ khóa' })).toHaveValue(
     'du lịch',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Lọc trình độ: Tất cả' }));
-  expect(search).toHaveAttribute('aria-expanded', 'false');
-  const levelOption = screen.getByRole('button', { name: 'N4' });
-  expect(levelOption).toBeVisible();
+  expect(screen.getByRole('button', { name: 'N4' })).toBeVisible();
   fireEvent.pointerDown(
     screen.getByRole('heading', { name: secondTopic.title }),
   );
-  expect(screen.queryByRole('button', { name: 'N4' })).toBeNull();
+  expect(search).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('keeps one learner header mounted when navigating from home to library and history', async () => {

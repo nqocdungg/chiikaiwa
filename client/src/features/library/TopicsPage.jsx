@@ -1,8 +1,7 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import chiikawaPeek from '../../assets/mascots/chiikawa-peek.webp';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { resolveTopicLandmark } from '../../../../shared/asset-library/registry.js';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
-import { Badge } from '../../components/ui/surfaces.jsx';
 import { useAuth } from '../auth/use-auth.js';
 import {
   collectLibraryItems,
@@ -11,17 +10,17 @@ import {
   readLibrary,
 } from './library-api.js';
 import { useLibraryPage } from './library-hooks.js';
-import { IslandWaterfront } from './IslandWaterfront.jsx';
+import { IslandScene } from './IslandScene.jsx';
+import { topicsPerIsland } from './island-layout.js';
+import { useIslandMotion } from './island-motion.js';
 import { LibraryStatus } from './LibraryParts.jsx';
 import { TopicCatalogControls } from './TopicCatalogControls.jsx';
-import { TopicActions, TopicPresentation } from './TopicPresentation.jsx';
-import { islandAsset, topicArt } from './topic-art.js';
+import { TopicActions, TopicArtwork } from './TopicPresentation.jsx';
 import '../../components/ui/study-studio.css';
 import './topic-island.css';
 
 /** @typedef {import('./library-api.js').Topic} Topic */
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
-const topicsPerIsland = 6;
 
 /** @param {string} level */
 function levelOrder(level) {
@@ -31,12 +30,29 @@ function levelOrder(level) {
 
 export function TopicsPage() {
   const { kind, guest } = useAuth();
+  const isTrial = kind === 'guest';
+
+  return (
+    <TopicCatalog
+      key={JSON.stringify([isTrial, guest?.sessionId])}
+      isTrial={isTrial}
+      sessionId={guest?.sessionId}
+    />
+  );
+}
+
+/** @param {{isTrial: boolean, sessionId?: string}} props */
+function TopicCatalog({ isTrial, sessionId }) {
   const [params, setParams] = useSearchParams();
   const requestedLevel = params.get('level') ?? '';
-  const level = levels.includes(requestedLevel) ? requestedLevel : '';
-  const query = params.get('q')?.trim() ?? '';
-  const isTrial = kind === 'guest';
-  const sessionId = guest?.sessionId;
+  const level =
+    !isTrial && levels.includes(requestedLevel) ? requestedLevel : '';
+  const query = isTrial ? '' : (params.get('q')?.trim() ?? '');
+  const [visitedId, setVisitedId] = useState(
+    /** @type {string|undefined} */ (undefined),
+  );
+  const motion = useIslandMotion();
+  const canvas = useRef(/** @type {HTMLDivElement|null} */ (null));
 
   const load = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
@@ -73,34 +89,90 @@ export function TopicsPage() {
       );
       if (!level)
         items.sort((a, b) => levelOrder(a.level) - levelOrder(b.level));
-      return {
-        items: query
-          ? items.filter(({ title, description }) =>
-              matchesLibraryText({
-                filter: query,
-                values: [title, description],
-              }),
-            )
-          : items,
-      };
+      return { items };
     },
-    [isTrial, level, query, sessionId],
+    [isTrial, level, sessionId],
   );
+
+  const catalog = useLibraryPage(load, true);
+  const matches = useMemo(
+    () =>
+      query
+        ? (catalog.data?.filter(({ title, description }) =>
+            matchesLibraryText({ filter: query, values: [title, description] }),
+          ) ?? [])
+        : (catalog.data ?? []),
+    [catalog.data, query],
+  );
+  const total = Math.ceil(matches.length / topicsPerIsland);
+  const rawPage = params.get('page') ?? '';
+  const page =
+    !isTrial && /^\d+$/u.test(rawPage)
+      ? Math.max(1, Math.min(Number(rawPage), total))
+      : 1;
+  const start = (page - 1) * topicsPerIsland;
+  const topics = useMemo(
+    () => matches.slice(start, start + topicsPerIsland),
+    [matches, start],
+  );
+  const selected =
+    topics.find(({ id }) => id === params.get('topic')) ?? topics[0];
 
   /** @param {string} nextLevel @param {string} nextQuery */
   function changeFilters(nextLevel, nextQuery) {
-    setParams(libraryPath('', { level: nextLevel, q: nextQuery }).slice(1));
+    const keepSelection =
+      selected &&
+      (!nextLevel || selected.level === nextLevel) &&
+      (!nextQuery ||
+        matchesLibraryText({
+          filter: nextQuery,
+          values: [selected.title, selected.description],
+        }));
+    setVisitedId(undefined);
+    setParams(
+      libraryPath('', {
+        level: nextLevel,
+        q: nextQuery,
+        topic: keepSelection ? selected.id : null,
+      }).slice(1),
+    );
+  }
+
+  /** @param {number} next */
+  function changePage(next) {
+    setVisitedId(undefined);
+    setParams((previous) => {
+      const values = new URLSearchParams(previous);
+      if (next > 1) values.set('page', String(next));
+      else values.delete('page');
+      values.delete('topic');
+      return values;
+    });
+  }
+
+  /** @param {string} id */
+  function selectTopic(id) {
+    setVisitedId(id);
+    if (id === selected?.id) return;
+    setParams(
+      (previous) => {
+        const values = new URLSearchParams(previous);
+        values.set('topic', id);
+        return values;
+      },
+      { replace: true },
+    );
   }
 
   return (
     <section className="ck-topic-island" data-screen-id="SC-11">
-      <div className="ck-topic-island__header">
-        <div>
+      <header className="ck-topic-island__header">
+        <div className="ck-topic-island__intro">
           <h1>Khám phá đảo Chiikaiwa!</h1>
           <p>
             {isTrial
               ? 'Bộ hội thoại của lượt thử'
-              : 'Chọn một bộ chủ đề và bắt đầu học ngay nhé!'}
+              : 'Hôm nay chúng mình sẽ ghé thăm đâu nhỉ?'}
           </p>
         </div>
         {!isTrial && (
@@ -111,56 +183,19 @@ export function TopicsPage() {
             onChange={changeFilters}
           />
         )}
-      </div>
-      <TopicCatalog
-        key={JSON.stringify([isTrial, level, query, sessionId])}
-        load={load}
-        query={isTrial ? '' : query}
-        isTrial={isTrial}
-      />
-    </section>
-  );
-}
-
-/** @param {{load: (cursor: string|null, signal: AbortSignal) => Promise<import('./library-api.js').Page<Topic>>, query: string, isTrial: boolean}} props */
-function TopicCatalog({ load, query, isTrial }) {
-  const [params, setParams] = useSearchParams();
-  const catalog = useLibraryPage(load);
-  const total = Math.ceil((catalog.data?.length ?? 0) / topicsPerIsland);
-  const rawPage = params.get('page') ?? '';
-  const page =
-    !isTrial && /^\d+$/u.test(rawPage)
-      ? Math.max(1, Math.min(Number(rawPage), total))
-      : 1;
-  const start = (page - 1) * topicsPerIsland;
-  const topics = catalog.data?.slice(start, start + topicsPerIsland) ?? [];
-  const selected =
-    topics.find(({ id }) => id === params.get('topic')) ?? topics[0];
-  const detailPath = selected
-    ? '/topics/' + encodeURIComponent(selected.versionId)
-    : '';
-  const state = { topicSearch: params.toString() };
-
-  /** @param {number} next */
-  function changePage(next) {
-    setParams((previous) => {
-      const values = new URLSearchParams(previous);
-      if (next > 1) values.set('page', String(next));
-      else values.delete('page');
-      values.delete('topic');
-      return values;
-    });
-  }
-
-  return (
-    <>
-      <div className="ck-topic-map">
-        <img
-          className="ck-topic-map__terrain"
-          src={islandAsset('terrain')}
-          alt=""
-        />
-        <IslandWaterfront page={selected ? page : null} />
+      </header>
+      <IslandScene
+        topics={topics}
+        selectedId={selected?.id}
+        visitedId={visitedId}
+        page={page}
+        total={isTrial ? 0 : total}
+        filterScope={JSON.stringify([level, query])}
+        motion={motion}
+        canvasRef={canvas}
+        onSelect={selectTopic}
+        onPage={changePage}
+      >
         <LibraryStatus
           {...catalog}
           empty={!selected}
@@ -172,171 +207,151 @@ function TopicCatalog({ load, query, isTrial }) {
                 ? 'Lượt thử chưa có bộ chủ đề.'
                 : 'Chưa có bộ chủ đề ở trình độ này.'
           }
-        >
-          <ul className="ck-topic-map__spots" aria-label="Bộ chủ đề trên đảo">
-            {topics.map((topic) => {
-              const art = topicArt(topic);
-              const active = topic.id === selected?.id;
-              return (
-                <li key={topic.id}>
-                  <button
-                    type="button"
-                    className="ck-topic-spot"
-                    aria-label={topic.title + ', ' + topic.level}
-                    aria-pressed={active}
-                    onClick={() => {
-                      if (active) return;
-                      setParams(
-                        (previous) => {
-                          const values = new URLSearchParams(previous);
-                          values.set('topic', topic.id);
-                          return values;
-                        },
-                        { replace: true },
-                      );
-                    }}
-                  >
-                    <span className="ck-topic-spot__picture" aria-hidden="true">
-                      <img
-                        className="ck-topic-spot__building"
-                        src={art.building}
-                        alt=""
-                      />
-                      <img
-                        className="ck-topic-spot__mascot"
-                        data-mascot={art.mascotKind}
-                        src={art.mascot}
-                        alt=""
-                      />
-                    </span>
-                    <span className="ck-topic-spot__sign">
-                      <TopicSignTitle title={topic.title} />
-                      <Badge tone="accent">{topic.level}</Badge>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </LibraryStatus>
-        {selected && !isTrial && (
-          <IslandPagination page={page} total={total} onChange={changePage} />
-        )}
-      </div>
-      {selected && (
-        <aside className="ck-topic-preview" aria-label="Bộ chủ đề đã chọn">
-          <div className="ck-topic-preview__content">
-            <TopicPresentation topic={selected} />
-            <TopicActions detailPath={detailPath} state={state} />
+        />
+      </IslandScene>
+      <TopicPreview
+        topic={selected}
+        topicSearch={params.toString()}
+        canvas={canvas}
+        motion={motion}
+      />
+    </section>
+  );
+}
+
+/** @param {{topic?: Topic, topicSearch: string, canvas: import('react').RefObject<HTMLDivElement|null>, motion: boolean}} props */
+function TopicPreview({ topic, topicSearch, canvas, motion }) {
+  const navigate = useNavigate();
+  const visual = useRef(/** @type {HTMLDivElement|null} */ (null));
+  const entrance = useRef(/** @type {Animation[]} */ ([]));
+  const detailPath = topic
+    ? '/topics/' + encodeURIComponent(topic.versionId)
+    : '';
+  const state = { topicSearch };
+
+  useLayoutEffect(
+    () => () => {
+      entrance.current.forEach((animation) => animation.cancel());
+      entrance.current = [];
+    },
+    [detailPath, topicSearch],
+  );
+
+  useLayoutEffect(() => {
+    if (!motion) entrance.current[0]?.finish();
+  }, [motion]);
+
+  /** @param {import('react').MouseEvent<HTMLAnchorElement>} event */
+  function startStudy(event) {
+    if (
+      !motion ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+
+    const landmark = canvas.current?.querySelector(
+      '.ck-topic-spot[aria-pressed="true"] .ck-topic-spot__picture',
+    );
+    const position = landmark?.getBoundingClientRect();
+    const useMap =
+      position &&
+      position.top >= 0 &&
+      position.bottom <= window.innerHeight &&
+      position.width > 0;
+    const frame = useMap ? canvas.current : visual.current;
+    const artwork = useMap ? landmark : visual.current?.firstElementChild;
+    const portal = frame?.querySelector('.ck-topic-portal');
+    if (!frame || !artwork || !portal) return;
+    const bounds = frame.getBoundingClientRect();
+    const centerY = bounds.top + bounds.height / 2;
+    if (!useMap && (centerY < 0 || centerY > window.innerHeight)) return;
+    event.preventDefault();
+    if (entrance.current.length) return;
+
+    const origin = useMap
+      ? {
+          x: position.left + position.width / 2 - bounds.left,
+          y: position.top + position.height * 0.77 - bounds.top,
+        }
+      : { x: bounds.width / 2, y: bounds.height / 2 };
+    const radius = Math.hypot(
+      Math.max(origin.x, bounds.width - origin.x),
+      Math.max(origin.y, bounds.height - origin.y),
+    );
+    const center = origin.x + 'px ' + origin.y + 'px';
+    const options = {
+      duration: 500,
+      easing: 'cubic-bezier(.4, 0, .25, 1)',
+      fill: /** @type {const} */ ('forwards'),
+    };
+    const reveal = portal.animate(
+      [
+        { clipPath: 'circle(0px at ' + center + ')', opacity: 0 },
+        {
+          clipPath: 'circle(27px at ' + center + ')',
+          opacity: 0.68,
+          offset: 0.28,
+        },
+        { clipPath: 'circle(' + radius + 'px at ' + center + ')', opacity: 1 },
+      ],
+      options,
+    );
+    entrance.current = [
+      reveal,
+      artwork.animate([{ scale: '1' }, { scale: '1.16' }], options),
+    ];
+    void reveal.finished.then(
+      () => navigate(detailPath, { state }),
+      () => {},
+    );
+  }
+
+  const landmark = topic ? resolveTopicLandmark(topic) : null;
+
+  return (
+    <aside
+      className="ck-topic-preview"
+      aria-label="Bộ chủ đề đã chọn"
+      hidden={!topic}
+    >
+      <span className="ck-topic-preview__announcement" role="status">
+        {topic?.title}
+      </span>
+      {topic && landmark && (
+        <>
+          <div key={topic.versionId} className="ck-topic-preview__content">
+            <div className="ck-topic-preview__visual" ref={visual}>
+              <TopicArtwork landmark={landmark} />
+              <div className="ck-topic-portal" aria-hidden="true" />
+            </div>
+            <div className="ck-topic-preview__intro">
+              <span className="ck-topic-preview__level">{topic.level}</span>
+              <h2>{topic.title}</h2>
+              {topic.description && <p>{topic.description}</p>}
+            </div>
           </div>
-          <div className="ck-home-start ck-topic-start">
+          <TopicActions detailPath={detailPath} state={state} />
+          <div className="ck-topic-start">
             <Link
               className="ck-button ck-button--primary ck-button--hero ck-home-action ck-home-action--main"
               to={detailPath}
               state={state}
+              onClick={startStudy}
             >
               <span className="ck-button__content">
-                <StudyIcon name="chat" size={28} />
+                <StudyIcon name="chat" size={26} />
                 Bắt đầu học
-                <StudyIcon name="chevron" size={24} />
+                <StudyIcon name="chevron" size={20} />
               </span>
             </Link>
-            <img
-              className="ck-home-start-mascot"
-              src={chiikawaPeek}
-              alt=""
-              width="60"
-              height="60"
-            />
           </div>
-        </aside>
+        </>
       )}
-    </>
-  );
-}
-
-/** @param {{title: string}} props */
-function TopicSignTitle({ title }) {
-  const target = useRef(/** @type {HTMLSpanElement | null} */ (null));
-  useLayoutEffect(() => {
-    const text = target.current;
-    const box = text?.parentElement;
-    if (!text || !box) return;
-
-    function fitTitle() {
-      if (!text || !box || !box.clientHeight) return;
-      text.style.fontSize = '';
-      let size = Number.parseFloat(getComputedStyle(text).fontSize);
-      while (text.offsetHeight > box.clientHeight && size > 7) {
-        size -= 0.5;
-        text.style.fontSize = size + 'px';
-      }
-    }
-
-    fitTitle();
-    const observer =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(fitTitle);
-    observer?.observe(box);
-    let active = true;
-    void document.fonts?.ready.then(() => {
-      if (active) fitTitle();
-    });
-    return () => {
-      active = false;
-      observer?.disconnect();
-    };
-  }, [title]);
-
-  return (
-    <span className="ck-topic-spot__title">
-      <span ref={target}>{title}</span>
-    </span>
-  );
-}
-
-/** @param {{page: number, total: number, onChange: (page: number) => void}} props */
-function IslandPagination({ page, total, onChange }) {
-  const first = Math.max(1, Math.min(page - 1, total - 2));
-  const pages = Array.from({ length: Math.min(total, 3) }, (_, i) => first + i);
-
-  return (
-    <nav className="ck-island-pages" aria-label="Phân trang đảo">
-      <button
-        type="button"
-        aria-label="Trang đảo trước"
-        onClick={() => onChange(page - 1)}
-        disabled={page === 1}
-      >
-        <StudyIcon name="chevron" />
-      </button>
-      <div>
-        <p aria-live="polite">
-          Trang đảo {page} / {total}
-        </p>
-        {total > 1 && (
-          <div className="ck-island-pages__dots">
-            {pages.map((number) => (
-              <button
-                key={number}
-                type="button"
-                aria-label={'Trang đảo ' + number}
-                aria-current={number === page ? 'page' : undefined}
-                onClick={() => number !== page && onChange(number)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        aria-label="Trang đảo tiếp theo"
-        onClick={() => onChange(page + 1)}
-        disabled={page === total}
-      >
-        <StudyIcon name="chevron" />
-      </button>
-    </nav>
+    </aside>
   );
 }

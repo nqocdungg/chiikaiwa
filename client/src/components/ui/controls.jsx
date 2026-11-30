@@ -54,6 +54,7 @@ export function Icon({ name, size = 20, className }) {
  * @param {{
  * children?: import('react').ReactNode,
  * onClick?: import('react').MouseEventHandler<HTMLButtonElement>,
+ * onFocus?: import('react').FocusEventHandler<HTMLButtonElement>,
  * variant?: 'primary'|'secondary'|'ghost'|'danger',
  * appearance?: 'default'|'sticker',
  * size?: 'compact'|'default'|'hero',
@@ -75,6 +76,7 @@ export function Icon({ name, size = 20, className }) {
 export function Button({
   children,
   onClick,
+  onFocus,
   variant = 'secondary',
   appearance = 'default',
   size = 'default',
@@ -110,6 +112,7 @@ export function Button({
       form={form}
       className={classes}
       onClick={onClick}
+      onFocus={onFocus}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       aria-label={ariaLabel}

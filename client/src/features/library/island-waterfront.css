@@ -8,18 +8,17 @@
 .ck-waterfront__boat,
 .ck-waterfront__pier {
   position: absolute;
-  width: clamp(4.5rem, 13%, 9.75rem);
+  bottom: 2.75%;
 }
 
 .ck-waterfront__boat {
-  left: 17%;
-  bottom: 6.5%;
+  left: 11%;
+  width: calc(var(--island-mascot-size) * 360 / 188);
 }
 
 .ck-waterfront__pier {
-  right: 24%;
-  bottom: 11%;
-  width: clamp(4.5rem, 12%, 9rem);
+  right: 8%;
+  width: calc(var(--island-mascot-size) * 2.05);
   aspect-ratio: 1.26;
 }
 
@@ -49,6 +48,34 @@
 
 .ck-waterfront__stroke[data-rowing] {
   animation: ck-waterfront-push var(--row-duration) both;
+}
+
+.ck-waterfront__wake {
+  position: absolute;
+  z-index: -1;
+  inset: auto 8% 4% -28%;
+  height: 21%;
+  border: 2px solid #fffdf5;
+  border-radius: 50%;
+  opacity: 0;
+  transform-origin: 76% center;
+  animation: ck-waterfront-wake var(--row-duration) ease-out both;
+}
+
+@keyframes ck-waterfront-wake {
+  0%,
+  12% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  38% {
+    opacity: 0.8;
+  }
+  95%,
+  100% {
+    opacity: 0;
+    transform: translateX(-13%) scale(1.26);
+  }
 }
 
 .ck-waterfront__oar {
@@ -116,9 +143,10 @@
 .ck-waterfront__angler {
   position: absolute;
   right: 20%;
-  bottom: 33%;
-  width: 45%;
-  height: auto;
+  bottom: 30%;
+  width: auto;
+  max-width: none;
+  height: calc(var(--island-mascot-size) * 1.13);
   transform-origin: center bottom;
   animation: ck-waterfront-breathe 4.8s ease-in-out infinite;
 }
@@ -131,8 +159,8 @@
 
 .ck-waterfront__rod {
   position: absolute;
-  left: 70%;
-  bottom: 53%;
+  left: 72%;
+  bottom: 51%;
   width: 43%;
   height: 19%;
   transform-origin: left bottom;

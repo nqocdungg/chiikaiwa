@@ -1,11 +1,30 @@
 import { Link } from 'react-router';
+import {
+  getAsset,
+  resolveTopicLandmark,
+} from '../../../../shared/asset-library/registry.js';
+import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { Badge } from '../../components/ui/surfaces.jsx';
-import { islandAsset, topicArt } from './topic-art.js';
 
-/** @param {{topic: Pick<import('./library-api.js').Topic, 'title' | 'level' | 'description'>, detail?: boolean}} props */
+/** @param {{landmark: import('../../../../shared/asset-library/registry.js').Asset, className?: string}} props */
+export function TopicArtwork({ landmark, className }) {
+  const companion = getAsset(landmark.companionId);
+  if (companion?.type === 'scene') {
+    return <AssetImage className={className} assetId={companion.id} />;
+  }
+
+  return (
+    <div className={['ck-topic-artwork', className].filter(Boolean).join(' ')}>
+      <AssetImage assetId={landmark.id} />
+      {companion?.type === 'mascot' && <AssetImage assetId={companion.id} />}
+    </div>
+  );
+}
+
+/** @param {{topic: import('./library-api.js').TopicDetail, detail?: boolean}} props */
 export function TopicPresentation({ topic, detail = false }) {
-  const art = topicArt(topic);
+  const landmark = resolveTopicLandmark(topic);
   const Heading = detail ? 'h1' : 'h2';
   return (
     <div
@@ -17,7 +36,7 @@ export function TopicPresentation({ topic, detail = false }) {
     >
       <div className="ck-topic-presentation__heading">
         <span className="ck-topic-presentation__icon">
-          <img src={art.icon} alt="" />
+          <AssetImage assetId={landmark.id} />
         </span>
         <div>
           <div className="ck-topic-presentation__title">
@@ -27,10 +46,9 @@ export function TopicPresentation({ topic, detail = false }) {
           {topic.description && <p>{topic.description}</p>}
         </div>
       </div>
-      <img
+      <TopicArtwork
         className="ck-topic-presentation__scene"
-        src={art.illustration}
-        alt=""
+        landmark={landmark}
       />
     </div>
   );
@@ -59,7 +77,6 @@ export function TopicActions({ detailPath, state, detail }) {
       }
       aria-label="Học theo chủ đề"
     >
-      {!detail && <h3>Nội dung bộ chủ đề</h3>}
       {studyActions.map(({ id, label, description }) => {
         if (
           detail &&
@@ -70,9 +87,8 @@ export function TopicActions({ detailPath, state, detail }) {
         }
         const content = (
           <>
-            <img
-              src={islandAsset('study-' + id)}
-              alt=""
+            <AssetImage
+              assetId={'sticker_study_' + id}
               width="40"
               height="40"
             />
