@@ -1,0 +1,54 @@
+.ck-level-badge {
+  --level-face: #f8cfe1;
+  --level-edge: #e8a0be;
+  --level-ink: #7b3154;
+  display: inline-flex;
+  flex: none;
+  min-width: 2.4em;
+  min-height: 1.8em;
+  align-items: center;
+  justify-content: center;
+  padding: 0.16em 0.62em;
+  border: 1px solid var(--level-edge);
+  border-radius: 999px;
+  background: var(--level-face);
+  color: var(--level-ink);
+  font-size: 0.85rem;
+  font-family: var(--font-body);
+  font-weight: 900;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0;
+  line-height: 1;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ck-level-badge__label {
+  display: block;
+  transform: translateY(0.05em);
+}
+
+.ck-level-badge[data-level='N4'] {
+  --level-face: #e7dcfa;
+  --level-edge: #c8b3eb;
+  --level-ink: #65438a;
+}
+
+.ck-level-badge[data-level='N3'] {
+  --level-face: #ffe1c7;
+  --level-edge: #efc099;
+  --level-ink: #80522d;
+}
+
+.ck-level-badge[data-level='N2'] {
+  --level-face: #d9efdf;
+  --level-edge: #aad1b6;
+  --level-ink: #376449;
+}
+
+.ck-level-badge[data-level='N1'] {
+  --level-face: #d9eafa;
+  --level-edge: #accce8;
+  --level-ink: #345c80;
+}

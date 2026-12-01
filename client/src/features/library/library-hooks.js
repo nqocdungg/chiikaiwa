@@ -11,8 +11,9 @@ import {
 /**
  * @template T
  * @param {(cursor: string|null, signal: AbortSignal) => Promise<import('./library-api.js').Page<T>>} load
+ * @param {boolean} [resetOnLoadChange]
  */
-export function useLibraryPage(load) {
+export function useLibraryPage(load, resetOnLoadChange = false) {
   const auth = useContext(AuthContext);
   const authRef = useRef(auth);
   const [data, setData] = useState(/** @type {T[]|null} */ (null));
@@ -20,6 +21,8 @@ export function useLibraryPage(load) {
   const [error, setError] = useState(/** @type {unknown} */ (null));
   const [pending, setPending] = useState(true);
   const request = useRef(/** @type {AbortController|null} */ (null));
+  const [loadedBy, setLoadedBy] = useState(() => load);
+  const current = !resetOnLoadChange || loadedBy === load;
 
   useEffect(() => {
     authRef.current = auth;
@@ -50,6 +53,7 @@ export function useLibraryPage(load) {
         if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
           return;
         }
+        if (resetOnLoadChange) setLoadedBy(() => load);
         setData((items) =>
           next ? [...(items ?? []), ...page.items] : page.items,
         );
@@ -75,6 +79,7 @@ export function useLibraryPage(load) {
             );
             return;
           }
+          if (resetOnLoadChange) setLoadedBy(() => load);
           if (!next) {
             setData(null);
             setCursor(null);
@@ -90,7 +95,7 @@ export function useLibraryPage(load) {
         }
       }
     },
-    [load],
+    [load, resetOnLoadChange],
   );
 
   useEffect(() => {
@@ -106,11 +111,11 @@ export function useLibraryPage(load) {
   }, [fetchPage]);
 
   return {
-    data,
+    data: current ? data : null,
     setData,
-    error,
-    pending,
-    hasMore: Boolean(cursor),
+    error: current ? error : null,
+    pending: !current || pending,
+    hasMore: current && Boolean(cursor),
     more: () => fetchPage(cursor),
     reload: () => fetchPage(null),
   };
@@ -121,7 +126,8 @@ export function libraryError(error, fallback) {
   return error instanceof ApiError ? error.message : fallback;
 }
 
-export function useLibraryWrite() {
+/** @param {(error: unknown) => boolean} [keepIntent] */
+export function useLibraryWrite(keepIntent) {
   const auth = useContext(AuthContext);
   const authRef = useRef(auth);
   const request = useRef(/** @type {AbortController|null} */ (null));
@@ -182,7 +188,7 @@ export function useLibraryWrite() {
         );
         return;
       }
-      if (err instanceof ApiError && err.isRetryable()) {
+      if ((err instanceof ApiError && err.isRetryable()) || keepIntent?.(err)) {
         retry.current = { intent, key };
         setError('Chưa xác nhận được kết quả. Hãy bấm lại để thử tiếp.');
       } else if (

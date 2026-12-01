@@ -7,6 +7,8 @@ import { LearningLayout } from './components/layout/LearningLayout.jsx';
 import { LibraryLayout } from './features/library/LibraryLayout.jsx';
 import { SavedPage } from './features/library/SavedPage.jsx';
 import { TopicDetailPage } from './features/library/TopicDetailPage.jsx';
+import { TopicFlashcardPage } from './features/library/TopicFlashcardPage.jsx';
+import { TopicQuizPage } from './features/library/TopicQuizPage.jsx';
 import { TopicsPage } from './features/library/TopicsPage.jsx';
 import {
   InvitationRoute,
@@ -14,6 +16,11 @@ import {
   PublicOnlyRoute,
   SessionMemberRoute,
 } from './components/RouteGuards.jsx';
+import {
+  AdminTopicCreate,
+  AdminTopicEdit,
+  AdminTopicList,
+} from './features/admin/AdminTopics.jsx';
 import { AuthProvider } from './features/auth/AuthContext.jsx';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage.jsx';
 import { LoginPage } from './features/auth/LoginPage.jsx';
@@ -212,6 +219,14 @@ export function App({ skipInitialAuthCheck = false } = {}) {
                   path="/topics/:topicVersionId"
                   element={<TopicDetailPage />}
                 />
+                <Route
+                  path="/topics/:topicVersionId/flashcard"
+                  element={<TopicFlashcardPage />}
+                />
+                <Route
+                  path="/topics/:topicVersionId/quiz"
+                  element={<TopicQuizPage />}
+                />
                 <Route path="/saved" element={<SavedPage />} />
               </Route>
               <Route
@@ -243,9 +258,28 @@ export function App({ skipInitialAuthCheck = false } = {}) {
               <Route
                 path="/admin/*"
                 element={
-                  <RouteShell screenId="SC-19" title="Khu vực quản trị" />
+                  <RouteShell screenId="SC-19" title="Khu vực quản trị">
+                    <Link
+                      className="mt-4 inline-block underline"
+                      to="/admin/content/topics"
+                    >
+                      Quản lý chủ đề
+                    </Link>
+                  </RouteShell>
                 }
               />
+              <Route
+                path="/admin/content/topics"
+                element={
+                  <RouteShell screenId="SC-19" title="Quản lý chủ đề">
+                    <Outlet />
+                  </RouteShell>
+                }
+              >
+                <Route index element={<AdminTopicList />} />
+                <Route path="new" element={<AdminTopicCreate />} />
+                <Route path=":topicId" element={<AdminTopicEdit />} />
+              </Route>
             </Route>
 
             {/* SC-20: Expired / Notice */}

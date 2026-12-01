@@ -160,6 +160,13 @@ function renderWithBrowserRouter(/** @type {string} */ initialPath) {
   );
 }
 
+function renderQuizFromTopic() {
+  globalThis.history.replaceState(null, '', '/topics/topic-deck-v1');
+  const entry = '/quiz?deckVersionId=topic-deck-v1';
+  globalThis.history.pushState(null, '', entry);
+  renderWithBrowserRouter(entry);
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -998,14 +1005,9 @@ describe('Quiz features integration tests (FE-018)', () => {
       throw new Error(`Unexpected POST ${path}`);
     });
 
-    // Seed /topics/topic-deck-v1 as prior history entry behind current topic entry
+    // Keep a topic entry behind the standalone quiz entry
     globalThis.history.pushState(null, '', '/home');
-    renderWithBrowserRouter('/topics/topic-deck-v1');
-
-    const startQuizLink = await screen.findByRole('link', {
-      name: 'Luyện quiz',
-    });
-    fireEvent.click(startQuizLink);
+    renderQuizFromTopic();
 
     expect(
       await screen.findByRole('heading', {
@@ -1022,9 +1024,7 @@ describe('Quiz features integration tests (FE-018)', () => {
     await waitFor(() => {
       expect(globalThis.location.pathname).toBe('/topics/topic-deck-v1');
     });
-    expect(
-      await screen.findByRole('link', { name: 'Luyện quiz' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Quiz' })).toBeVisible();
 
     // Press browser Back -> must NOT reopen abandoned /quiz/quiz-active-001
     globalThis.history.back();
@@ -1038,8 +1038,7 @@ describe('Quiz features integration tests (FE-018)', () => {
 
     cleanup();
     // Case B: user types shortAnswer, clears it completely (hasDraft false), then clicks Thoát lượt ôn
-    renderWithBrowserRouter('/topics/topic-deck-v1');
-    fireEvent.click(await screen.findByRole('link', { name: 'Luyện quiz' }));
+    renderQuizFromTopic();
     await screen.findByRole('heading', {
       name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
     });
@@ -1081,8 +1080,7 @@ describe('Quiz features integration tests (FE-018)', () => {
       throw new Error(`Unexpected POST ${path}`);
     });
 
-    renderWithBrowserRouter('/topics/topic-deck-v1');
-    fireEvent.click(await screen.findByRole('link', { name: 'Luyện quiz' }));
+    renderQuizFromTopic();
 
     fireEvent.click(
       await screen.findByLabelText(/ホットコーヒーをお願いします。/),
@@ -1634,9 +1632,8 @@ describe('Quiz features integration tests (FE-018)', () => {
     });
 
     globalThis.history.pushState(null, '', '/home');
-    renderWithBrowserRouter('/topics/topic-deck-v1');
+    renderQuizFromTopic();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Luyện quiz' }));
     expect(
       await screen.findByRole('heading', {
         name: 'Khi muốn gọi món cà phê nóng, bạn nói gì?',
@@ -1660,9 +1657,7 @@ describe('Quiz features integration tests (FE-018)', () => {
     await waitFor(() => {
       expect(globalThis.location.pathname).toBe('/topics/topic-deck-v1');
     });
-    expect(
-      await screen.findByRole('link', { name: 'Luyện quiz' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Quiz' })).toBeVisible();
 
     // Ensure no lingering delayed back pulls the user back onto /quiz/*
     await new Promise((r) => globalThis.setTimeout(r, 80));

@@ -1100,6 +1100,80 @@ describe('BE-003: Admin Content Draft API', () => {
       expect(detailRes.body.data.draftPayload.expression).toBe('〜てください');
     });
 
+    it('returns the published deck payload privately when no draft exists', async () => {
+      const adminCookie = createAuthCookie(adminId, adminSessionId);
+      const learnerCookie = createAuthCookie(learnerId, learnerSessionId);
+      const deckId = new ObjectId();
+      const publishedVersionId = new ObjectId();
+      const foreignDeckId = new ObjectId();
+      const now = new Date();
+      const publishedPayload = {
+        title: 'Đặt phòng',
+        topicKey: 'travel_hotel',
+        level: 'N4',
+        description: 'Hội thoại tại quầy lễ tân.',
+        landmarkAssetId: 'landmark_hotel_001',
+        scenarioVersionIds: [validScenarioVersionId],
+        knowledgeVersionIds: [validKnowledgeVersionId],
+        questionVersionIds: [validQuestionVersionId],
+      };
+      await db.collection('content_items').insertMany(
+        [deckId, foreignDeckId].map((_id) => ({
+          _id,
+          kind: 'deck',
+          status: 'published',
+          version: 1,
+          latestRevision: 1,
+          publishedVersionId,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      );
+      await db.collection('content_versions').insertOne({
+        _id: publishedVersionId,
+        kind: 'deck',
+        contentId: deckId,
+        revision: 1,
+        payload: publishedPayload,
+        createdAt: now,
+      });
+
+      const detailPath = `/api/v1/admin/content/${deckId.toHexString()}`;
+      const detailRes = await request(app)
+        .get(detailPath)
+        .set('Cookie', adminCookie)
+        .expect(200);
+
+      expect(detailRes.body.data).not.toHaveProperty('draftPayload');
+      expect(detailRes.body.data.publishedPayload).toEqual({
+        ...publishedPayload,
+        scenarioVersionIds: [validScenarioVersionId.toHexString()],
+        knowledgeVersionIds: [validKnowledgeVersionId.toHexString()],
+        questionVersionIds: [validQuestionVersionId.toHexString()],
+      });
+      await request(app)
+        .get(detailPath)
+        .set('Cookie', learnerCookie)
+        .expect(403);
+
+      const foreignRes = await request(app)
+        .get(`/api/v1/admin/content/${foreignDeckId.toHexString()}`)
+        .set('Cookie', adminCookie)
+        .expect(200);
+      expect(foreignRes.body.data).not.toHaveProperty('publishedPayload');
+
+      const draftPayload = { title: 'Bản nháp đang chỉnh sửa' };
+      await db
+        .collection('content_items')
+        .updateOne({ _id: deckId }, { $set: { draftPayload } });
+      const draftRes = await request(app)
+        .get(detailPath)
+        .set('Cookie', adminCookie)
+        .expect(200);
+      expect(draftRes.body.data.draftPayload).toEqual(draftPayload);
+      expect(draftRes.body.data).not.toHaveProperty('publishedPayload');
+    });
+
     it('returns 404 RESOURCE_NOT_FOUND when item does not exist', async () => {
       const adminCookie = createAuthCookie(adminId, adminSessionId);
       const fakeId = new ObjectId().toHexString();

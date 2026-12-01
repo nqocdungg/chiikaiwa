@@ -1,7 +1,6 @@
-import { useCallback } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useParams, useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
-import { Badge } from '../../components/ui/surfaces.jsx';
 import {
   collectLibraryItems,
   libraryPath,
@@ -11,11 +10,11 @@ import {
   unsaveKnowledge,
 } from './library-api.js';
 import { useLibraryPage, useLibraryWrite } from './library-hooks.js';
-import {
-  LibraryKnowledge,
-  LibraryMore,
-  LibraryStatus,
-} from './LibraryParts.jsx';
+import { LibraryStatus } from './LibraryParts.jsx';
+import { PillMotion } from '../../components/ui/PillMotion.jsx';
+import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
+import { KnowledgeSaveFlight } from './KnowledgeSaveFlight.jsx';
+import './topic-island.css';
 
 /** @typedef {import('./library-api.js').Knowledge} Knowledge */
 /** @typedef {import('./library-api.js').SavedItem} SavedItem */
@@ -40,83 +39,31 @@ export function TopicDetailPage() {
 /** @param {{versionId: string, knowledgeId: string|null, revision: string|null}} props */
 function TopicDetail({ versionId, knowledgeId, revision }) {
   const path = `/topic-versions/${encodeURIComponent(versionId)}`;
-  const load = useCallback(
-    /** @param {string|null} _cursor @param {AbortSignal} signal */
-    async (_cursor, signal) => ({
-      items: [
-        /** @type {import('./library-api.js').TopicDetail} */ (
-          await readLibrary(path, signal)
-        ),
-      ],
-    }),
-    [path],
-  );
-  const topicPage = useLibraryPage(load);
-  const topic = topicPage.data?.[0];
-
   return (
-    <section data-screen-id="SC-11">
-      <Link className="ck-library-text-link ck-library-back" to="/topics">
-        <span aria-hidden="true">‹</span> Kho chủ đề
-      </Link>
-      <LibraryStatus
-        {...topicPage}
-        empty={!topic}
-        retry={topicPage.reload}
-        emptyText="Không tìm thấy bộ hội thoại."
-      >
-        {topic && (
-          <>
-            <div className="ck-library-detail-heading">
-              <div>
-                <Badge tone="accent">{topic.level}</Badge>
-                <h1>{topic.title}</h1>
-                {topic.description && <p>{topic.description}</p>}
-                <p className="ck-library-count">
-                  {topic.knowledgeCount} mục kiến thức
-                </p>
-              </div>
-              <div className="ck-library-actions">
-                {topic.knowledgeCount > 0 && (
-                  <Link
-                    className="ck-button ck-button--primary"
-                    to={libraryPath('/study', {
-                      scope: 'topic',
-                      topicVersionId: versionId,
-                      mode: 'all',
-                    })}
-                  >
-                    Ôn flashcard
-                  </Link>
-                )}
-                {topic.questionCount > 0 && (
-                  <Link
-                    className="ck-button ck-button--secondary"
-                    to={libraryPath('/quiz', { deckVersionId: versionId })}
-                  >
-                    Luyện quiz
-                  </Link>
-                )}
-              </div>
-            </div>
-            <TopicKnowledge
-              path={path}
-              deckVersionId={versionId}
-              knowledgeId={knowledgeId}
-              revision={revision}
-            />
-          </>
-        )}
-      </LibraryStatus>
+    <section className="ck-knowledge-panel" data-screen-id="SC-11">
+      <TopicKnowledge
+        path={path}
+        deckVersionId={versionId}
+        knowledgeId={knowledgeId}
+        revision={revision}
+      />
     </section>
   );
 }
 
 /** @param {{path: string, deckVersionId: string, knowledgeId: string|null, revision: string|null}} props */
 function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
+  const { hash } = useLocation();
+  const heading = useRef(/** @type {HTMLDivElement | null} */ (null));
+
+  useEffect(() => {
+    if (hash === '#topic-knowledge' && heading.current) {
+      heading.current.focus({ preventScroll: true });
+    }
+  }, [hash]);
   const loadKnowledge = useCallback(
-    /** @param {string|null} cursor @param {AbortSignal} signal */
-    async (cursor, signal) => {
+    /** @param {string|null} _cursor @param {AbortSignal} signal */
+    async (_cursor, signal) => {
       /** @param {string|null} next @param {AbortSignal} abortSignal */
       const readPage = (next, abortSignal) =>
         /** @type {Promise<import('./library-api.js').Page<Knowledge>>} */ (
@@ -125,16 +72,18 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
             abortSignal,
           )
         );
-      if (knowledgeId && revision) {
+      if (revision) {
         return {
           items: await collectLibraryItems(
             readPage,
             signal,
-            (item) => item.id === knowledgeId && item.versionId === revision,
+            (item) =>
+              (!knowledgeId || item.id === knowledgeId) &&
+              item.versionId === revision,
           ),
         };
       }
-      return readPage(cursor, signal);
+      return { items: await collectLibraryItems(readPage, signal) };
     },
     [path, knowledgeId, revision],
   );
@@ -145,6 +94,35 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
     }),
     [],
   );
+  const savedFilter = useRef(/** @type {HTMLButtonElement|null} */ (null));
+  const flightId = useRef(0);
+  const [savingCount, setSavingCount] = useState(0);
+  const trackSave = useCallback((/** @type {boolean} */ active) => {
+    setSavingCount((count) => count + (active ? 1 : -1));
+  }, []);
+  const [flights, setFlights] = useState(
+    /** @type {import('./KnowledgeSaveFlight.jsx').SaveFlight[]} */ ([]),
+  );
+  const finishFlight = useCallback((/** @type {number} */ id) => {
+    setFlights((items) => items.filter((flight) => flight.id !== id));
+  }, []);
+  /** @param {HTMLButtonElement} source */
+  function flyToSaved(source) {
+    const target = savedFilter.current;
+    if (!target) return;
+    const from = source.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    setFlights((items) => [
+      ...items,
+      {
+        id: ++flightId.current,
+        x: from.x + from.width / 2,
+        y: from.y + from.height / 2,
+        targetX: to.x + to.width / 2,
+        targetY: to.y + to.height / 2,
+      },
+    ]);
+  }
   const knowledge = useLibraryPage(loadKnowledge);
   const saved = useLibraryPage(loadSaved);
   const byKnowledge = new Map(
@@ -161,47 +139,113 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
     });
   }
 
+  const [chosenType, setType] = useState(/** @type {string|null} */ (null));
+  const type =
+    chosenType ??
+    (knowledge.data?.some((item) => item.type === 'vocabulary')
+      ? 'vocabulary'
+      : 'grammar');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [page, setPage] = useState(0);
+  const filtered = (knowledge.data ?? []).filter(
+    (item) =>
+      (revision || item.type === type) &&
+      (!savedOnly || byKnowledge.has(item.id)),
+  );
+  const size = type === 'grammar' || revision ? 3 : 6;
+  const total = Math.ceil(filtered.length / size);
+  const current = Math.min(page, Math.max(0, total - 1));
   return (
     <>
-      <div className="ck-library-section-heading">
-        <h2 className="ck-library-section-title">
-          {knowledgeId && revision
-            ? 'Kiến thức ở bản nguồn'
-            : 'Kiến thức trong chủ đề'}
-        </h2>
-        {knowledgeId && revision && (
-          <Link
-            className="ck-library-text-link"
-            to={`/topics/${encodeURIComponent(deckVersionId)}`}
-          >
-            Xem cả chủ đề
-          </Link>
-        )}
-      </div>
-      {saved.error ? (
-        <div className="ck-library-inline-status">
-          <p role="alert">Không tải được trạng thái đã lưu.</p>
-          <Button size="compact" variant="secondary" onClick={saved.reload}>
-            Thử lại
-          </Button>
+      <div className="ck-knowledge-toolbar">
+        <div
+          className="ck-knowledge-tabs ck-motion-group"
+          role="tablist"
+          aria-label="Loại kiến thức"
+        >
+          <PillMotion />
+          {[
+            ['vocabulary', 'Từ vựng'],
+            ['grammar', 'Ngữ pháp'],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              role="tab"
+              id={'tab-' + value}
+              aria-controls="topic-knowledge"
+              aria-selected={type === value}
+              onClick={() => {
+                setType(value);
+                setPage(0);
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      ) : saved.pending ? (
-        <p className="ck-library-count" role="status">
-          Đang kiểm tra mục đã lưu…
-        </p>
-      ) : null}
-      <LibraryStatus
-        {...knowledge}
-        empty={!knowledge.data?.length}
-        retry={knowledge.reload}
-        emptyText={
-          knowledgeId && revision
-            ? 'Không tìm thấy mục kiến thức trong bản nguồn này.'
-            : 'Chủ đề này chưa có mục kiến thức.'
+        <Button
+          buttonRef={savedFilter}
+          className="ck-knowledge-saved-filter"
+          size="compact"
+          aria-pressed={savedOnly}
+          aria-controls="topic-knowledge"
+          disabled={saved.pending || Boolean(saved.error) || savingCount > 0}
+          onClick={() => {
+            setSavedOnly((value) => !value);
+            setPage(0);
+          }}
+          leadingIcon={
+            <svg aria-hidden="true" width="18" height="21" viewBox="0 0 25 29">
+              <path
+                d="M5 2h15a2 2 0 0 1 2 2v22l-9.5-6L3 26V4a2 2 0 0 1 2-2Z"
+                fill={savedOnly ? 'currentColor' : 'none'}
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+            </svg>
+          }
+        >
+          Đã lưu
+        </Button>
+      </div>
+      <div
+        id="topic-knowledge"
+        ref={heading}
+        tabIndex={-1}
+        role="tabpanel"
+        style={{
+          gridTemplateRows: `repeat(${Math.max(1, Math.ceil(Math.min(size, filtered.length) / (type === 'grammar' || revision ? 1 : 2)))},auto)`,
+        }}
+        aria-labelledby={'tab-' + type}
+        className={
+          'ck-knowledge-page ' +
+          (type === 'grammar' || revision ? 'ck-knowledge-page--grammar' : '')
         }
       >
-        <div className="ck-library-grid">
-          {knowledge.data?.map((item) => (
+        {revision && <h2>Kiến thức ở bản nguồn</h2>}
+        {saved.error && !savedOnly ? (
+          <div role="alert">
+            Không tải được trạng thái đã lưu.{' '}
+            <Button onClick={saved.reload}>Thử lại</Button>
+          </div>
+        ) : null}
+        <LibraryStatus
+          {...knowledge}
+          pending={knowledge.pending || (savedOnly && saved.pending)}
+          error={knowledge.error || (savedOnly && saved.error)}
+          empty={!filtered.length}
+          retry={
+            knowledge.error || !savedOnly ? knowledge.reload : saved.reload
+          }
+          emptyText={
+            savedOnly
+              ? 'Chưa có kiến thức đã lưu ở tab này.'
+              : revision
+                ? 'Không tìm thấy mục kiến thức trong bản nguồn này.'
+                : 'Chủ đề này chưa có mục kiến thức ở tab này.'
+          }
+        >
+          {filtered.slice(current * size, (current + 1) * size).map((item) => (
             <TopicKnowledgeCard
               key={item.id}
               item={item}
@@ -210,16 +254,53 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
               ready={Boolean(saved.data && !saved.pending && !saved.error)}
               update={updateSaved}
               refresh={saved.reload}
+              onSave={flyToSaved}
+              trackSave={trackSave}
             />
           ))}
-        </div>
-      </LibraryStatus>
-      <LibraryMore {...knowledge} />
+        </LibraryStatus>
+      </div>
+      {flights.map((flight) => (
+        <KnowledgeSaveFlight
+          key={flight.id}
+          flight={flight}
+          onFinish={finishFlight}
+        />
+      ))}
+      {total > 1 && (
+        <nav className="ck-knowledge-pagination" aria-label="Trang kiến thức">
+          <button
+            disabled={!current}
+            aria-label="Trang trước"
+            onClick={() => setPage(current - 1)}
+          >
+            <span className="ck-chevron-left">
+              <StudyIcon name="chevron" />
+            </span>
+          </button>
+          {Array.from({ length: total }, (_, i) => (
+            <button
+              key={i}
+              className="ck-page-dot"
+              aria-label={'Trang ' + (i + 1)}
+              aria-current={i === current ? 'page' : undefined}
+              onClick={() => setPage(i)}
+            />
+          ))}
+          <button
+            disabled={current === total - 1}
+            aria-label="Trang tiếp theo"
+            onClick={() => setPage(current + 1)}
+          >
+            <StudyIcon name="chevron" />
+          </button>
+        </nav>
+      )}
     </>
   );
 }
 
-/** @param {{item: Knowledge, entry?: SavedItem, deckVersionId: string, ready: boolean, update: (id: string, entry?: SavedItem) => void, refresh: () => void}} props */
+/** @param {{item: Knowledge, entry?: SavedItem, deckVersionId: string, ready: boolean, update: (id: string, entry?: SavedItem) => void, refresh: () => void, onSave: (source: HTMLButtonElement) => void, trackSave: (active: boolean) => void}} props */
 function TopicKnowledgeCard({
   item,
   entry,
@@ -227,38 +308,91 @@ function TopicKnowledgeCard({
   ready,
   update,
   refresh,
+  onSave,
+  trackSave,
 }) {
   const { write, pending, error } = useLibraryWrite();
+  const [optimisticSaved, setOptimisticSaved] = useState(
+    /** @type {boolean|null} */ (null),
+  );
+  const isSaved = optimisticSaved ?? Boolean(entry);
+  const [stretch, setStretch] = useState(false);
   return (
-    <LibraryKnowledge item={item} examples>
-      <div className="ck-library-card-actions">
+    <article className="ck-knowledge-card">
+      <div className="ck-knowledge-card__word">
+        <h2 lang="ja">{item.expression}</h2>
+        {item.reading && <p lang="ja">{item.reading}</p>}
+      </div>
+      <div className="ck-knowledge-card__details">
+        <div>
+          <span>Ý nghĩa</span>
+          <p>{item.meaning}</p>
+        </div>
+        <div>
+          <span>Ví dụ</span>
+          <div>
+            {item.examples.map((example, i) => (
+              <div className="ck-knowledge-example" key={i}>
+                <strong lang="ja">{example.japanese}</strong>
+                <p>{example.vietnamese}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="ck-knowledge-card__save">
         <Button
           variant="secondary"
           size="compact"
           disabled={!ready}
-          loading={pending}
-          aria-label={`${entry ? 'Bỏ lưu' : 'Lưu'} ${item.expression}`}
-          onClick={() => {
+          aria-pressed={isSaved}
+          aria-label={`${isSaved ? 'Bỏ lưu' : 'Lưu'} ${item.expression}`}
+          onClick={(event) => {
+            if (pending) return;
+            setOptimisticSaved(!entry);
+            trackSave(true);
+            if (!entry) {
+              setStretch(true);
+              onSave(event.currentTarget);
+            }
             void write(
               entry
                 ? `remove:${entry.id}:${entry.version}`
                 : `save:${item.versionId}`,
               async (options) => {
-                if (entry) {
-                  await unsaveKnowledge(entry, options);
-                  update(item.id);
-                } else {
-                  update(
-                    item.id,
-                    await saveKnowledge(item, deckVersionId, options),
-                  );
+                try {
+                  if (entry) {
+                    await unsaveKnowledge(entry, options);
+                    update(item.id);
+                  } else {
+                    update(
+                      item.id,
+                      await saveKnowledge(item, deckVersionId, options),
+                    );
+                  }
+                } finally {
+                  setOptimisticSaved(null);
                 }
               },
               refresh,
-            );
+            ).finally(() => trackSave(false));
           }}
         >
-          {entry ? 'Bỏ lưu' : 'Lưu để ôn'}
+          <svg
+            className={stretch ? 'ck-bookmark-pop' : undefined}
+            onAnimationEnd={() => setStretch(false)}
+            aria-hidden="true"
+            width="25"
+            height="29"
+            viewBox="0 0 25 29"
+          >
+            <path
+              d="M5 2h15a2 2 0 0 1 2 2v22l-9.5-6L3 26V4a2 2 0 0 1 2-2Z"
+              fill={isSaved ? 'currentColor' : 'none'}
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+          </svg>
         </Button>
       </div>
       {error && (
@@ -266,6 +400,6 @@ function TopicKnowledgeCard({
           {error}
         </p>
       )}
-    </LibraryKnowledge>
+    </article>
   );
 }

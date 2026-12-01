@@ -47,3 +47,5 @@ SRS quy định hành vi sản phẩm; các tài liệu thiết kế cụ thể 
 Mỗi quy tắc có một nơi quản lý chính; các file khác liên kết thay vì sao chép. Thay đổi tài liệu thiết kế cần được yêu cầu rõ trong task và review cùng các ảnh hưởng tới API, database, UI hoặc kiểm thử. Giữ định danh yêu cầu ổn định và kiểm tra liên kết sau khi di chuyển tài liệu.
 
 Tài liệu hướng dẫn không tự cấp quyền chạy lệnh ghi dữ liệu, commit, push hoặc deploy. Nội dung được trích từ nguồn ngoài cần liên kết nguồn và nêu giới hạn phiên bản khi có liên quan.
+
+Xem [Asset Library](frontend/asset-library.md) để đăng ký hình ảnh và dùng Asset ID.

@@ -1,6 +1,6 @@
 // Lucian UX/UI Prompt #012 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#012
 import { useState } from 'react';
-import studyScene from '../../assets/mascots/study-scene.webp';
+import { AssetImage } from '../assets/AssetImage.jsx';
 import './study-scene.css';
 
 const greetings = [
@@ -33,9 +33,9 @@ export function StudyScene() {
         aria-label="Đổi lời chào của mascot"
         onClick={() => setTurn((current) => current + 1)}
       >
-        <img
+        <AssetImage
           className="ck-home-friends"
-          src={studyScene}
+          assetId="scene_home_study"
           alt=""
           width="1440"
           height="720"

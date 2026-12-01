@@ -185,12 +185,14 @@ Chia sẻ màn hình: claim trước khi publish; chỉ publish khi state/grant 
 
 | Method/path | Quyền | Query | Thành công |
 |---|---|---|---|
-| GET /topics | U | level?,limit?,cursor? | 200 danh sách {id,versionId,title,level,description} đã xuất bản |
-| GET /topic-versions/:id | U/G | — | 200 {id,contentId,title,level,description,knowledgeCount,questionCount} |
+| GET /topics | U | level?,limit?,cursor? | 200 danh sách {id,versionId,title,level,description,topicKey?,landmarkAssetId?} đã xuất bản |
+| GET /topic-versions/:id | U/G | — | 200 {id,contentId,title,level,description,topicKey?,landmarkAssetId?,knowledgeCount,questionCount} |
 | GET /topic-versions/:id/knowledge | U/G | limit?,cursor? | 200 danh sách Knowledge của đúng bản nguồn |
 | GET /knowledge/:id | U/G | versionId? | 200 Knowledge; không có versionId lấy bản xuất bản mới nhất |
 
 Khách chỉ đọc học liệu trong lượt thử. Bản ẩn/lịch sử chỉ đọc nếu có nguồn hợp lệ. Endpoint học liệu chung không trả roleA/roleB hoặc đáp án ngân hàng. Flashcard lấy tập định danh từ bản bộ nhưng dùng nội dung kiến thức mới nhất; endpoint nguồn vẫn trả bản từng gặp.
+
+`topicKey` và `landmarkAssetId` đều lấy từ revision được đọc. Nếu bộ dùng chế độ chọn tự động hoặc revision cũ chưa lưu ID, giao diện dùng `topicKey` khi có để gợi ý công trình.
 
 ## 8. Ghi chú, đã lưu và bộ cá nhân
 
@@ -275,6 +277,10 @@ Nộp lại cùng ý định trả kết quả đã lưu. Lượt đã submitted
 | POST /admin/content/:id/hide | A | {expectedVersion} | 200 ContentItem |
 
 Report gồm id, reporterKey, reportedKey, sessionId, reason, description?, status, resolution?, handledBy?, handledAt?, version, createdAt. reason là văn bản không rỗng; chưa có taxonomy bắt buộc. ContentItem gồm id, kind, status, draftPayload?, publishedVersionId?, latestRevision, version. kind và draftPayload tuân bốn schema tại Database Design mục 7.2; không cho sửa kind sau tạo. Lỗi xuất bản trả 422 CONTENT_INCOMPLETE cùng danh sách field/ref thiếu, không tạo revision nửa chừng.
+
+Nháp `deck` có thể lưu `draftPayload.landmarkAssetId` bằng ID chính xác của một công trình trong Asset Registry, ví dụ `landmark_cafe_001`. Giá trị sai loại hoặc không có trong thư viện trả `422 VALIDATION_FAILED`. Khi cập nhật toàn bộ nháp, bỏ trường này để chuyển về chọn tự động lúc xuất bản revision tiếp theo.
+
+Khi một bộ chủ đề chưa có nháp, `GET /admin/content/:id` trả thêm `publishedPayload` từ revision thuộc chính bộ đó do `publishedVersionId` tham chiếu. Admin có thể dùng payload này để khởi tạo lần chỉnh sửa tiếp theo, gồm các tham chiếu học liệu và Asset ID đã xuất bản.
 
 Chặn có hiệu lực hai chiều khi cấp phòng nhưng chỉ chủ bản chặn được gỡ. Chặn trong phiên kết thúc phiên; báo cáo không tự chặn. Guest chỉ báo cáo/chặn trong phạm vi quyền thử; không cam kết nhận diện lại người thật bằng danh tính mới. Admin không có endpoint đọc note riêng, thẻ thủ công hoặc media của người khác.
 

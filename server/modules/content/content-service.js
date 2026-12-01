@@ -413,7 +413,25 @@ export async function getContentItemDetail({ id }) {
     });
   }
 
-  return toContentItemDto(doc);
+  const item = toContentItemDto(doc);
+  if (
+    item.kind === 'deck' &&
+    item.draftPayload == null &&
+    item.publishedVersionId &&
+    isValidObjectId(item.publishedVersionId)
+  ) {
+    const published = await findContentVersionById(db, item.publishedVersionId);
+    if (
+      published?.kind === 'deck' &&
+      String(published.contentId) === item.id &&
+      published.payload &&
+      typeof published.payload === 'object' &&
+      !Array.isArray(published.payload)
+    ) {
+      item.publishedPayload = published.payload;
+    }
+  }
+  return item;
 }
 
 /**

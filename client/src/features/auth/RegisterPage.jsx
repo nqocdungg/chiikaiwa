@@ -5,7 +5,6 @@ import { Input, PasswordInput } from '../../components/ui/forms.jsx';
 import { AuthSplitLayout } from './AuthSplitLayout.jsx';
 import { mapAuthApiError, validateRegisterForm } from './auth-validation.js';
 import { useAuth } from './use-auth.js';
-import registerScene from './register-scene.webp';
 
 export function RegisterPage() {
   const { register, kind } = useAuth();
@@ -90,7 +89,7 @@ export function RegisterPage() {
       title="Cùng luyện nói nhé!"
       accessibleTitle="Đăng ký"
       subtitle="Tạo tài khoản để lưu kiến thức và bắt đầu luyện tập."
-      illustration={registerScene}
+      illustrationAssetId="scene_auth_register"
       footer={
         <p className="ck-auth-switch">
           <span>Đã có tài khoản? </span>

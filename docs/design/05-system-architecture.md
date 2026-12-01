@@ -100,6 +100,8 @@ Dùng một lớp gọi API bằng Fetch để thống nhất cookie, timeout, m
 
 React Router xử lý điều hướng SPA. Refresh một đường dẫn giao diện trả về ứng dụng; đường dẫn API hoặc asset không tồn tại không được bị rewrite thành HTML của SPA. Không cache dữ liệu cá nhân ở CDN; xóa cache trong bộ nhớ khi đổi tài khoản hoặc lượt khách.
 
+Kho chủ đề và các thành phần minh họa dùng chung sử dụng [Asset Library](../frontend/asset-library.md). Registry được dựng từ manifest dùng chung giữa client và server. Trình quản trị chỉ ghi Asset ID vào nháp. Khi xuất bản, ID đi cùng revision và được API cung cấp cho đúng revision đó. React dùng resolver để chọn hình ưu tiên theo ID, ánh xạ tương thích hoặc metadata. Các tệp ảnh được phục vụ tĩnh cùng build Vite, độc lập với cơ sở dữ liệu học liệu.
+
 ### 4.2. Backend
 
 Luồng xử lý thông thường:
