@@ -90,3 +90,7 @@ Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiề
 Màn tổng kết phiên dùng chung cho lúc vừa kết thúc và khi mở lại từ lịch sử. Phần đầu nhấn vào thành viên và thời lượng; lý do kết thúc, bộ hội thoại, tình huống, mục đã lưu, ghi chú riêng và tự đánh giá vẫn lấy từ summary thật. Phiên kết thúc trước khi bốc tình huống dùng lời dẫn trung tính. Người học có nút quay lại lịch sử ở đầu màn; khách chỉ xem tổng kết trong thời hạn được cấp.
 
 API danh sách hiện chưa hỗ trợ tìm kiếm hoặc lọc theo thời gian trên toàn bộ lịch sử, nên màn này chưa có hai control đó. Danh sách rút gọn cũng chưa trả tên bộ chủ đề hoặc tổng số kết quả quiz; không suy ra các giá trị này từ một trang dữ liệu đã tải.
+
+## Luyện nói
+
+`/match` mở trang hai cột trên desktop: phần giới thiệu và hai cách bắt đầu ở trái, mascot cùng ba bước ngắn ở phải. Các nút tìm bạn và mã mời dùng cùng kiểu với Home. Tiêu chí ghép tự động chỉ hiện khi người học chọn lối này, trong một khung ngay trên trang; nút quay lại giữ các lựa chọn đã nhập. Trạng thái đang kiểm tra điều phối hiển thị trong trang. Khi đã bắt đầu tìm, nhận đề nghị ghép hoặc gặp xung đột luồng, các hộp thoại hiện có tiếp tục hiển thị trạng thái từ server và hành động tương ứng. Trang không tự khởi tạo lượt tìm hoặc yêu cầu quyền micro khi chỉ mở `/match`.

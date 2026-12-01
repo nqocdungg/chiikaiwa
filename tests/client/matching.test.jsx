@@ -147,6 +147,50 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     vi.restoreAllMocks();
   });
 
+  it('shows practice choices before criteria and lets the learner return to them', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/catalogs') return envelope(FALLBACK_CATALOGS);
+      if (path === '/me/coordination')
+        return envelope({ mode: 'idle', version: 1 });
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderMatch();
+    const chooseCriteria = await screen.findByRole('button', {
+      name: 'Chọn tiêu chí tìm bạn',
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Luyện nói cùng bạn' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Bắt đầu tìm bạn' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tạo mã mời' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Nhập mã' })).toBeVisible();
+
+    fireEvent.click(chooseCriteria);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Chọn tiêu chí tìm bạn' }),
+      ).toHaveFocus(),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Bắt đầu tìm bạn' }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại lựa chọn' }));
+    expect(
+      screen.queryByRole('button', { name: 'Bắt đầu tìm bạn' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Chọn tiêu chí tìm bạn' }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo mã mời' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Phòng mã mời' }),
+    ).toBeVisible();
+  });
+
   it('submits required criteria and optional hard filters to POST /matching/searches and transitions to searching', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (path) => {
       if (path === '/catalogs') return envelope(FALLBACK_CATALOGS);
@@ -161,8 +205,11 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     renderMatch({ profile: { goal: 'dailyCommunication' } });
 
     expect(
-      await screen.findByRole('heading', { name: 'Tìm bạn luyện nói' }),
+      await screen.findByRole('heading', { name: 'Luyện nói cùng bạn' }),
     ).toBeVisible();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Chọn tiêu chí tìm bạn' }),
+    );
     // Level not in profile -> start button disabled until user selects a level
     const submitBtn = await screen.findByRole('button', {
       name: 'Bắt đầu tìm bạn',

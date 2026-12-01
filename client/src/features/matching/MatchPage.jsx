@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { chiikawa } from '../../assets/mascots/mascots.js';
+import studyFriends from '../../assets/mascots/study-friends.png';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { Select } from '../../components/ui/forms.jsx';
-import { Avatar, Badge } from '../../components/ui/surfaces.jsx';
+import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
+import { Avatar, Badge, Card } from '../../components/ui/surfaces.jsx';
+import '../../components/ui/study-studio.css';
 import { getCatalogLabel } from './matching-api.js';
 import { useMatchingFlow } from './use-matching-flow.js';
 import './matching.css';
@@ -277,8 +280,8 @@ function OptionalDeviceCheck() {
   );
 }
 
-/** @param {{ flow: ReturnType<typeof useMatchingFlow> }} props */
-function CriteriaView({ flow }) {
+/** @param {{ flow: ReturnType<typeof useMatchingFlow>, onBack: () => void, headingRef: import('react').RefObject<HTMLHeadingElement|null> }} props */
+function CriteriaView({ flow, onBack, headingRef }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const profile = flow.user?.profile;
   const goalLabel = getCatalogLabel(flow.catalogs.goals, profile?.goal);
@@ -312,36 +315,22 @@ function CriteriaView({ flow }) {
   const canSubmit = Boolean(flow.form.level && flow.form.desiredMinutes);
 
   return (
-    <Dialog
-      open
-      friendly
-      size="form"
-      eyebrow="GHÉP CẶP TỰ ĐỘNG"
-      title="Tìm bạn luyện nói"
-      description="Chọn trình độ và thời lượng cho lượt tìm."
-      className="ck-match-dialog ck-match-dialog--criteria"
-      closeLabel="Đóng tìm bạn luyện nói"
-      closeDisabled={isSubmitting}
-      closeOnBackdrop={false}
-      onClose={flow.goHome}
-      footer={
-        <>
-          <Button
-            type="submit"
-            form="match-criteria-form"
-            variant="primary"
-            disabled={!canSubmit}
-            loading={isSubmitting}
-            leadingIcon={<Icon name="search" size={18} />}
-          >
-            Bắt đầu tìm bạn
-          </Button>
-          <Button variant="ghost" onClick={flow.goHome}>
-            Để sau
-          </Button>
-        </>
-      }
+    <section
+      className="ck-match-criteria"
+      aria-labelledby="match-criteria-heading"
     >
+      <header className="ck-match-criteria__header">
+        <div>
+          <p>GHÉP CẶP TỰ ĐỘNG</p>
+          <h2 id="match-criteria-heading" tabIndex={-1} ref={headingRef}>
+            Chọn tiêu chí tìm bạn
+          </h2>
+          <span>Chọn trình độ và thời lượng cho lượt tìm.</span>
+        </div>
+        <Button variant="ghost" disabled={isSubmitting} onClick={onBack}>
+          Quay lại lựa chọn
+        </Button>
+      </header>
       <form
         id="match-criteria-form"
         className="ck-match-criteria-form"
@@ -569,12 +558,24 @@ function CriteriaView({ flow }) {
 
         {flow.notice ? <MatchNoticeBanner notice={flow.notice} /> : null}
       </form>
-    </Dialog>
+      <div className="ck-match-criteria__actions">
+        <Button
+          type="submit"
+          form="match-criteria-form"
+          variant="primary"
+          disabled={!canSubmit}
+          loading={isSubmitting}
+          leadingIcon={<Icon name="search" size={18} />}
+        >
+          Bắt đầu tìm bạn
+        </Button>
+      </div>
+    </section>
   );
 }
 
-/** @param {{ flow: ReturnType<typeof useMatchingFlow> }} props */
-function SearchingView({ flow }) {
+/** @param {{ flow: ReturnType<typeof useMatchingFlow>, onEditCriteria: () => void }} props */
+function SearchingView({ flow, onEditCriteria }) {
   const search = flow.coordination?.search;
   if (!search) return null;
 
@@ -669,7 +670,7 @@ function SearchingView({ flow }) {
                 variant="secondary"
                 size="compact"
                 loading={isCancelling}
-                onClick={() => void flow.editCriteriaFromSearch()}
+                onClick={onEditCriteria}
               >
                 Sửa tiêu chí
               </Button>
@@ -901,8 +902,8 @@ function ProposalView({ flow, formatCommonCriteria }) {
   );
 }
 
-/** @param {{ flow: ReturnType<typeof useMatchingFlow> }} props */
-function EndedView({ flow }) {
+/** @param {{ flow: ReturnType<typeof useMatchingFlow>, onReturnToCriteria: () => void }} props */
+function EndedView({ flow, onReturnToCriteria }) {
   const ending = {
     cancelled: {
       title: 'Đã hủy lượt tìm bạn',
@@ -944,7 +945,7 @@ function EndedView({ flow }) {
       }
       footer={
         <>
-          <Button variant="primary" onClick={flow.returnToCriteria}>
+          <Button variant="primary" onClick={onReturnToCriteria}>
             Thiết lập lượt mới
           </Button>
           <Button variant="ghost" onClick={flow.goHome}>
@@ -1003,8 +1004,108 @@ function BusyOtherView({ flow }) {
   );
 }
 
+/** @param {{ onOpenCriteria: () => void, showOptions: boolean }} props */
+function MatchLanding({ onOpenCriteria, showOptions }) {
+  const navigate = useNavigate();
+  return (
+    <div className="ck-match-landing">
+      <div className="ck-match-landing__main">
+        <header className="ck-match-landing__intro">
+          <p lang="ja">いっしょに話そう！</p>
+          <h1>Luyện nói cùng bạn</h1>
+          <p>
+            Cùng một người bạn luyện những tình huống đời thường bằng tiếng
+            Nhật.
+          </p>
+        </header>
+
+        {showOptions ? (
+          <div className="ck-match-landing__choices">
+            <Card className="ck-match-choice ck-match-choice--find">
+              <div className="ck-match-choice__icon" aria-hidden="true">
+                <StudyIcon name="chat" size={36} />
+              </div>
+              <div>
+                <p className="ck-match-choice__eyebrow">GẶP BẠN MỚI</p>
+                <h2>Tìm bạn tự động</h2>
+                <p>Chọn trình độ, thời lượng rồi tìm người cùng luyện.</p>
+              </div>
+              <Button
+                variant="primary"
+                size="hero"
+                className="ck-home-action ck-home-action--main"
+                leadingIcon={<StudyIcon name="chat" size={28} />}
+                trailingIcon={<StudyIcon name="chevron" size={24} />}
+                onClick={onOpenCriteria}
+              >
+                Chọn tiêu chí tìm bạn
+              </Button>
+            </Card>
+            <Card className="ck-match-choice ck-match-choice--invite">
+              <div className="ck-match-choice__icon" aria-hidden="true">
+                <StudyIcon name="invite" size={36} />
+              </div>
+              <div>
+                <p className="ck-match-choice__eyebrow">LUYỆN CÙNG BẠN BÈ</p>
+                <h2>Dùng mã mời</h2>
+                <p>Tạo mã để mời bạn, hoặc nhập mã đã nhận.</p>
+              </div>
+              <div className="ck-match-choice__links">
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  className="ck-home-action"
+                  leadingIcon={<StudyIcon name="invite" />}
+                  onClick={() => navigate('/invitation?mode=create')}
+                >
+                  Tạo mã mời
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  className="ck-home-action"
+                  leadingIcon={<StudyIcon name="join" />}
+                  onClick={() => navigate('/invitation?mode=join')}
+                >
+                  Nhập mã
+                </Button>
+              </div>
+            </Card>
+          </div>
+        ) : null}
+      </div>
+
+      <aside className="ck-match-landing__aside">
+        <div className="ck-match-landing__art" aria-hidden="true">
+          <span>こんにちは！</span>
+          <img src={studyFriends} alt="" width="300" height="200" />
+        </div>
+        {showOptions ? (
+          <section
+            className="ck-match-landing__steps"
+            aria-label="Một buổi luyện diễn ra thế nào"
+          >
+            <h2>Một buổi luyện diễn ra thế nào?</h2>
+            <ol>
+              <li>
+                <span>01</span> Gặp bạn luyện
+              </li>
+              <li>
+                <span>02</span> Cùng chọn tình huống
+              </li>
+              <li>
+                <span>03</span> Xem lại buổi luyện
+              </li>
+            </ol>
+          </section>
+        ) : null}
+      </aside>
+    </div>
+  );
+}
+
 /**
- * SC-05: Auto-matching screen ("Tìm bạn luyện nói", Figma `Enter Kaiwa` 4-4).
+ * SC-05: Practice entry and auto-matching flow.
  *
  * @param {{
  *   matchingApi?: import('./matching-api.js').MatchingApiAdapter,
@@ -1013,52 +1114,68 @@ function BusyOtherView({ flow }) {
  */
 export function MatchPage({ matchingApi, formatCommonCriteria } = {}) {
   const flow = useMatchingFlow({ matchingApi });
+  const [showCriteria, setShowCriteria] = useState(false);
+  const criteriaHeadingRef = useRef(
+    /** @type {HTMLHeadingElement|null} */ (null),
+  );
+
+  useEffect(() => {
+    if (showCriteria && flow.phase === 'criteria') {
+      criteriaHeadingRef.current?.focus();
+    }
+  }, [flow.phase, showCriteria]);
 
   return (
     <section className="ck-match-page" data-screen-id="SC-05">
-      <h1 className="sr-only">Tìm bạn luyện nói</h1>
+      {flow.phase !== 'criteria' || !showCriteria ? (
+        <MatchLanding
+          showOptions={flow.phase === 'criteria'}
+          onOpenCriteria={() => setShowCriteria(true)}
+        />
+      ) : null}
 
       {flow.phase === 'loading' ? (
-        <Dialog
-          open
-          friendly
-          size="compact"
-          align="center"
-          title="Tìm bạn luyện nói"
-          className="ck-match-dialog ck-match-dialog--compact"
-          footerClassName="ck-match-dialog__footer-center"
-          closeLabel="Về trang chủ"
-          onClose={flow.goHome}
-          footer={
-            <Button variant="ghost" onClick={flow.goHome}>
-              Về trang chủ
-            </Button>
-          }
-        >
-          <div className="ck-match-ended">
-            {!flow.notice ? (
-              <div role="status" aria-live="polite">
-                <p className="ck-match-ended__subtitle">
-                  Đang kiểm tra trạng thái ghép bạn của bạn…
-                </p>
-              </div>
-            ) : null}
-            {flow.notice ? (
-              <div className="w-full text-left">
-                <MatchNoticeBanner notice={flow.notice} />
-              </div>
-            ) : null}
-          </div>
-        </Dialog>
+        <div className="ck-match-landing__status" role="status">
+          {!flow.notice ? (
+            <p>Đang kiểm tra trạng thái ghép bạn của bạn…</p>
+          ) : (
+            <MatchNoticeBanner notice={flow.notice} />
+          )}
+          <Button variant="ghost" onClick={flow.goHome}>
+            Về trang chủ
+          </Button>
+        </div>
       ) : null}
 
       {flow.phase === 'busyOther' ? <BusyOtherView flow={flow} /> : null}
-      {flow.phase === 'criteria' ? <CriteriaView flow={flow} /> : null}
-      {flow.phase === 'searching' ? <SearchingView flow={flow} /> : null}
+      {flow.phase === 'criteria' && showCriteria ? (
+        <CriteriaView
+          flow={flow}
+          onBack={() => setShowCriteria(false)}
+          headingRef={criteriaHeadingRef}
+        />
+      ) : null}
+      {flow.phase === 'searching' ? (
+        <SearchingView
+          flow={flow}
+          onEditCriteria={() => {
+            setShowCriteria(true);
+            void flow.editCriteriaFromSearch();
+          }}
+        />
+      ) : null}
       {flow.phase === 'proposal' ? (
         <ProposalView flow={flow} formatCommonCriteria={formatCommonCriteria} />
       ) : null}
-      {flow.phase === 'ended' ? <EndedView flow={flow} /> : null}
+      {flow.phase === 'ended' ? (
+        <EndedView
+          flow={flow}
+          onReturnToCriteria={() => {
+            setShowCriteria(true);
+            flow.returnToCriteria();
+          }}
+        />
+      ) : null}
     </section>
   );
 }
