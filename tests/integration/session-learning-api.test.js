@@ -338,8 +338,69 @@ describe('BE-021 session summary and history APIs', () => {
       200,
     );
     expect(response.body.data.items).toHaveLength(1);
+    expect(response.body.data.totalCount).toBe(0);
     expect(response.body.data.items[0].id).toBe(String(sessionId));
     expect(response.body.data.items[0]).not.toHaveProperty('currentCard');
     expect(response.body.data.items[0]).not.toHaveProperty('slots');
+  });
+
+  it('counts only the current owner’s ended sessions across cursor pages', async () => {
+    const base = CONTENT_FIXTURES.sessionWithMembers;
+    const firstId = new ObjectId();
+    const secondId = new ObjectId();
+    const guestId = new ObjectId();
+    await db.collection('practice_sessions').insertMany([
+      {
+        ...base,
+        _id: firstId,
+        originId: new ObjectId(),
+        roomName: 'ended-history-one',
+        status: 'ended',
+        startedAt: new Date('2026-11-07T08:00:00.000Z'),
+        endedAt: new Date('2026-11-07T08:05:00.000Z'),
+      },
+      {
+        ...base,
+        _id: secondId,
+        originId: new ObjectId(),
+        roomName: 'ended-history-two',
+        status: 'ended',
+        startedAt: new Date('2026-11-06T08:00:00.000Z'),
+        endedAt: new Date('2026-11-06T08:05:00.000Z'),
+      },
+      {
+        ...base,
+        _id: new ObjectId(),
+        originId: new ObjectId(),
+        roomName: 'ended-history-other-owner',
+        status: 'ended',
+        members: [
+          base.members[1],
+          {
+            actorKey: `guest:${guestId}`,
+            kind: 'guest',
+            guestId,
+          },
+        ],
+        startedAt: new Date('2026-11-08T08:00:00.000Z'),
+        endedAt: new Date('2026-11-08T08:05:00.000Z'),
+      },
+    ]);
+
+    const first = await api('get', '/api/v1/me/sessions?limit=1').expect(200);
+    expect(first.body.data.totalCount).toBe(2);
+    expect(first.body.data.items[0].id).toBe(String(firstId));
+    const second = await api(
+      'get',
+      `/api/v1/me/sessions?limit=1&cursor=${encodeURIComponent(first.body.data.nextCursor)}`,
+    ).expect(200);
+    expect(second.body.data.totalCount).toBe(2);
+    expect(second.body.data.items[0].id).toBe(String(secondId));
+    const otherOwner = await api(
+      'get',
+      '/api/v1/me/sessions?limit=1',
+      'learnerB',
+    ).expect(200);
+    expect(otherOwner.body.data.totalCount).toBe(3);
   });
 });

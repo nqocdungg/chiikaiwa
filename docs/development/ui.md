@@ -82,3 +82,11 @@ Yêu cầu sản phẩm đầy đủ: [UI/UX](../design/04-ui-ux-design.md), [SR
 - Quiz dùng sidebar chứa tiến độ và các số câu có thể chọn trực tiếp. Trước, Câu tiếp theo và Nộp bài luôn nằm ở cuối vùng câu hỏi. Nộp toàn bài một lần theo contract; kết quả cho xem từng câu, đáp án đúng, đáp án đã chọn và giải thích. Không chấm ở trình duyệt. Đáp án nháp và vị trí câu được giữ trong bộ nhớ khi chuyển giữa các tab của cùng bộ chủ đề; tải lại trang không cam kết phục hồi đáp án chưa nộp.
 
 Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiều cao theo nội dung; Flashcard và Quiz dùng phần chiều cao còn lại dưới header, giữ điều hướng trong khung. Header giữ vị trí khi chuyển mục học, dùng landmark trên ô pastel theo trình độ; breadcrumb không lặp badge. Từ vựng/Ngữ pháp dùng một pill switch, các nút chuyển nội dung dùng hồng flat.
+
+## Lịch sử luyện tập
+
+`/history` dành cho người học có tài khoản, hiển thị phiên đã kết thúc từ `GET /me/sessions` và kết quả quiz đã nộp từ `GET /me/quizzes`, gồm cả quiz độc lập. Ô thống kê lấy `totalCount` của phiên ended từ server, không suy ra từ số mục đã tải. Hai danh sách có nút tải thêm và cursor riêng. Một phiên mở lại `/sessions/:sessionId/summary`; kết quả quiz mở `/quiz/:id`. Trạng thái đang tải, rỗng và lỗi được hiển thị riêng cho từng danh sách. Khách không có lịch sử tài khoản.
+
+Màn tổng kết phiên dùng chung cho lúc vừa kết thúc và khi mở lại từ lịch sử. Phần đầu nhấn vào thành viên và thời lượng; lý do kết thúc, bộ hội thoại, tình huống, mục đã lưu, ghi chú riêng và tự đánh giá vẫn lấy từ summary thật. Phiên kết thúc trước khi bốc tình huống dùng lời dẫn trung tính. Người học có nút quay lại lịch sử ở đầu màn; khách chỉ xem tổng kết trong thời hạn được cấp.
+
+API danh sách hiện chưa hỗ trợ tìm kiếm hoặc lọc theo thời gian trên toàn bộ lịch sử, nên màn này chưa có hai control đó. Danh sách rút gọn cũng chưa trả tên bộ chủ đề hoặc tổng số kết quả quiz; không suy ra các giá trị này từ một trang dữ liệu đã tải.
