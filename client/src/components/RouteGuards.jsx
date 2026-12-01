@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useParams } from 'react-router';
 import { resolvePostLoginRedirect } from '../features/auth/auth-validation.js';
 import { useAuth } from '../features/auth/use-auth.js';
+import {
+  isCredentialInvalidError,
+  isGuestExpiryError,
+} from '../features/guest/guest-expiry.js';
 import { api } from '../services/api-client.js';
 import { getIdentityEpoch } from '../services/cache.js';
+import { ApiError } from '../services/errors.js';
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/u;
 
@@ -116,7 +121,16 @@ export function ProtectedRoute({
  * @param {import('react').ReactNode} [props.children]
  */
 export function SessionMemberRoute({ children }) {
-  const { kind, role, status, guest, isLoading, isCheckingAuth } = useAuth();
+  const {
+    kind,
+    role,
+    status,
+    guest,
+    isLoading,
+    isCheckingAuth,
+    expireGuest,
+    invalidateSession,
+  } = useAuth();
   const { sessionId } = useParams();
   const location = useLocation();
   const [verification, setVerification] = useState(
@@ -125,6 +139,11 @@ export function SessionMemberRoute({ children }) {
       status: 'pending',
     }),
   );
+  const authActionsRef = useRef({ kind, expireGuest, invalidateSession });
+
+  useEffect(() => {
+    authActionsRef.current = { kind, expireGuest, invalidateSession };
+  }, [expireGuest, invalidateSession, kind]);
 
   const isAuthBusy = isCheckingAuth || isLoading;
   const hasValidIdentity =
@@ -167,12 +186,22 @@ export function SessionMemberRoute({ children }) {
         if (cancelled || startEpoch !== getIdentityEpoch()) {
           return;
         }
-        const errStatus = /** @type {{ status?: number }} */ (err)?.status;
-        if (errStatus === 401) {
-          setVerification({ sessionId, status: 'unauthenticated' });
-        } else {
+        const {
+          kind: currentKind,
+          expireGuest: expGuest,
+          invalidateSession: invSession,
+        } = authActionsRef.current;
+        if (isGuestExpiryError(err, currentKind)) {
+          expGuest?.(err instanceof ApiError ? err : null);
           setVerification({ sessionId, status: 'denied' });
+          return;
         }
+        if (isCredentialInvalidError(err)) {
+          invSession?.('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+          setVerification({ sessionId, status: 'unauthenticated' });
+          return;
+        }
+        setVerification({ sessionId, status: 'denied' });
       }
     })();
 

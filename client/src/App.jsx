@@ -21,6 +21,7 @@ import { LogoutActionBar } from './features/auth/LogoutActionBar.jsx';
 import { RegisterPage } from './features/auth/RegisterPage.jsx';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage.jsx';
 import { useAuth } from './features/auth/use-auth.js';
+import { ExpiredPage } from './features/guest/ExpiredPage.jsx';
 import { Home } from './features/home/Home.jsx';
 import { InvitationDialog } from './features/invitation/InvitationDialog.jsx';
 import { activeLocationRef } from './features/home/navigation-tracker.js';
@@ -248,21 +249,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             </Route>
 
             {/* SC-20: Expired / Notice */}
-            <Route
-              path="/expired"
-              element={
-                <RouteShell
-                  screenId="SC-20"
-                  title="Phiên làm việc đã kết thúc"
-                  description="Quyền truy cập của bạn đã hết hạn."
-                  showLogout
-                >
-                  <Link className="mt-4 inline-block underline" to="/">
-                    Về trang chủ
-                  </Link>
-                </RouteShell>
-              }
-            />
+            <Route path="/expired" element={<ExpiredPage />} />
 
             {/* 404: Not Found */}
             <Route

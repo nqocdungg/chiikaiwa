@@ -11,11 +11,12 @@ function formatRemaining(seconds) {
  * Displays a server-derived deadline without treating the browser timer as an
  * authorization decision.
  *
- * @param {{expiresAt: string, serverTime?: string, prefix?: string, className?: string, onExpire?: () => void}} props
+ * @param {{expiresAt: string, serverTime?: string, serverTimeOffsetMs?: number, prefix?: string, className?: string, onExpire?: () => void}} props
  */
 export function Countdown({
   expiresAt,
   serverTime,
+  serverTimeOffsetMs,
   prefix = 'Còn',
   className = '',
   onExpire,
@@ -28,9 +29,13 @@ export function Countdown({
   useEffect(() => {
     const expiry = Date.parse(expiresAt);
     const parsedServerTime = serverTime ? Date.parse(serverTime) : Number.NaN;
-    const offset = Number.isFinite(parsedServerTime)
-      ? parsedServerTime - Date.now()
-      : 0;
+    const offset =
+      typeof serverTimeOffsetMs === 'number' &&
+      Number.isFinite(serverTimeOffsetMs)
+        ? serverTimeOffsetMs
+        : Number.isFinite(parsedServerTime)
+          ? parsedServerTime - Date.now()
+          : 0;
     const tick = () => {
       setRemaining(
         Number.isFinite(expiry)
@@ -44,7 +49,7 @@ export function Countdown({
       globalThis.clearTimeout(firstTick);
       globalThis.clearInterval(timer);
     };
-  }, [expiresAt, serverTime]);
+  }, [expiresAt, serverTime, serverTimeOffsetMs]);
 
   useEffect(() => {
     if (

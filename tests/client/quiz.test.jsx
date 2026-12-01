@@ -758,7 +758,7 @@ describe('Quiz features integration tests (FE-018)', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: /Phiên làm việc đã kết thúc/i,
+        name: /Phiên dùng thử đã kết thúc/i,
       }),
     ).toBeVisible();
   });

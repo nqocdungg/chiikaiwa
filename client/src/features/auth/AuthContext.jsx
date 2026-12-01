@@ -3,9 +3,18 @@ import { api } from '../../services/api-client.js';
 import {
   clearPrivateCache,
   getIdentityEpoch,
+  onClearPrivateCache,
   setIdentityKey,
 } from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
+import {
+  clearGuestBrowserDrafts,
+  clearGuestTrialMarker,
+  hasGuestTrialMarker,
+  isGuestExpiryError,
+  isPublicOrAuthPath,
+  markGuestTrialActive,
+} from '../guest/guest-expiry.js';
 import { AuthContext } from './auth-context.js';
 
 /**
@@ -34,23 +43,60 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
   const [isLoading, setIsLoading] = useState(!skipInitialCheck);
   const [isCheckingAuth, setIsCheckingAuth] = useState(!skipInitialCheck);
   const [error, setError] = useState(/** @type {ApiError | null} */ (null));
+  const [serverTimeOffsetMs, setServerTimeOffsetMs] = useState(0);
   const [authNotice, setAuthNotice] = useState(
     /** @type {string | null} */ (null),
   );
   const authRequestSeqRef = useRef(0);
   const loginPendingRef = useRef(false);
+  const kindRef = useRef(
+    /** @type {'user' | 'guest' | 'unauthenticated'} */ ('unauthenticated'),
+  );
+  const statusRef = useRef(
+    /** @type {'active' | 'locked' | 'expired' | null} */ (null),
+  );
   const [isLoginPending, setIsLoginPending] = useState(false);
 
+  useEffect(() => onClearPrivateCache(clearGuestBrowserDrafts), []);
+
   const resetState = useCallback(() => {
+    kindRef.current = 'unauthenticated';
+    statusRef.current = null;
     setUser(null);
     setGuest(null);
     setKind('unauthenticated');
     setRole('anonymous');
     setStatus(null);
+    setServerTimeOffsetMs(0);
     api.setCsrfToken(null);
     setIdentityKey(null);
     clearPrivateCache();
+    clearGuestTrialMarker();
+    clearGuestBrowserDrafts();
   }, []);
+
+  const expireGuest = useCallback(
+    (/** @type {ApiError | null} */ err = null) => {
+      authRequestSeqRef.current += 1;
+      kindRef.current = 'guest';
+      statusRef.current = 'expired';
+      setUser(null);
+      setGuest(null);
+      setKind('guest');
+      setRole('guest');
+      setStatus('expired');
+      setServerTimeOffsetMs(0);
+      setError(err);
+      setIsLoading(false);
+      setIsCheckingAuth(false);
+      api.setCsrfToken(null);
+      setIdentityKey(null);
+      clearPrivateCache();
+      clearGuestTrialMarker();
+      clearGuestBrowserDrafts();
+    },
+    [],
+  );
 
   const clearAuthNotice = useCallback(() => {
     setAuthNotice(null);
@@ -72,39 +118,49 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
     (
       /** @type {{kind?: string, user?: SelfUser, guest?: GuestSession}} */ data,
       /** @type {number | undefined} */ responseEpoch,
+      /** @type {string | undefined} */ serverTime,
     ) => {
       if (responseEpoch !== undefined && responseEpoch !== getIdentityEpoch()) {
         return;
       }
+      const parsedServerTime = serverTime ? Date.parse(serverTime) : Number.NaN;
+      const offsetMs = Number.isFinite(parsedServerTime)
+        ? parsedServerTime - Date.now()
+        : 0;
       if (data?.kind === 'user' && data.user) {
+        clearGuestTrialMarker();
+        const nextStatus = data.user.status ?? 'active';
+        kindRef.current = 'user';
+        statusRef.current = nextStatus;
         setUser(data.user);
         setGuest(null);
         setKind('user');
         setRole(data.user.role ?? 'learner');
-        setStatus(data.user.status ?? 'active');
+        setStatus(nextStatus);
+        setServerTimeOffsetMs(offsetMs);
         setIdentityKey(data.user.id);
       } else if (data?.kind === 'guest' && data.guest) {
         if (data.guest.status === 'expired') {
-          setUser(null);
-          setGuest(data.guest);
-          setKind('guest');
-          setRole('guest');
-          setStatus('expired');
-          setIdentityKey(null);
-          clearPrivateCache();
+          expireGuest(null);
           return;
         }
+        markGuestTrialActive();
+        kindRef.current = 'guest';
+        statusRef.current = 'active';
         setGuest(data.guest);
         setUser(null);
         setKind('guest');
         setRole('guest');
         setStatus('active');
-        setIdentityKey(data.guest.sessionId ?? 'guest');
+        setServerTimeOffsetMs(offsetMs);
+        setIdentityKey(
+          data.guest.sessionId ? `guest:${data.guest.sessionId}` : 'guest',
+        );
       } else {
         resetState();
       }
     },
-    [resetState],
+    [expireGuest, resetState],
   );
 
   const handleMeError = useCallback(
@@ -116,18 +172,16 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
         return;
       }
       if (err instanceof ApiError) {
-        if (err.isAuthRequired()) {
-          resetState();
-        } else if (err.isGuestExpired()) {
-          setUser(null);
-          setGuest(null);
-          setKind('guest');
-          setRole('guest');
-          setStatus('expired');
-          setIdentityKey(null);
-          clearPrivateCache();
-          setError(err);
+        if (err.isGuestExpired()) {
+          expireGuest(err);
+        } else if (err.isCredentialInvalid()) {
+          if (kindRef.current === 'guest' || hasGuestTrialMarker()) {
+            expireGuest(err);
+          } else {
+            resetState();
+          }
         } else if (err.code === 'ACCOUNT_LOCKED') {
+          statusRef.current = 'locked';
           setStatus('locked');
           setError(err);
         } else {
@@ -137,37 +191,56 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
         resetState();
       }
     },
-    [resetState],
+    [expireGuest, resetState],
   );
 
-  const checkAuth = useCallback(async () => {
-    const requestSeq = ++authRequestSeqRef.current;
-    const startEpoch = getIdentityEpoch();
-    setIsLoading(true);
-    setIsCheckingAuth(true);
-    setError(null);
-    try {
-      const res = await api.get('/auth/me');
-      if (requestSeq !== authRequestSeqRef.current) {
+  const checkAuth = useCallback(
+    async ({ silent = false } = {}) => {
+      const requestSeq = ++authRequestSeqRef.current;
+      const startEpoch = getIdentityEpoch();
+      if (!silent) {
+        setIsLoading(true);
+        setIsCheckingAuth(true);
+      }
+      setError(null);
+      try {
+        const res = await api.get('/auth/me');
+        if (requestSeq !== authRequestSeqRef.current) {
+          return;
+        }
+        const data =
+          /** @type {{kind?: string, user?: SelfUser, guest?: GuestSession}} */ (
+            res.data
+          );
+        applyMeResponse(data, res.epoch ?? startEpoch, res.meta?.serverTime);
+      } catch (err) {
+        if (requestSeq !== authRequestSeqRef.current) {
+          return;
+        }
+        handleMeError(err, startEpoch);
+      } finally {
+        if (requestSeq === authRequestSeqRef.current && !silent) {
+          setIsLoading(false);
+          setIsCheckingAuth(false);
+        }
+      }
+    },
+    [applyMeResponse, handleMeError],
+  );
+
+  useEffect(() => {
+    return api.onError(({ path, error: apiErr, epoch }) => {
+      if (epoch !== getIdentityEpoch()) {
         return;
       }
-      const data =
-        /** @type {{kind?: string, user?: SelfUser, guest?: GuestSession}} */ (
-          res.data
-        );
-      applyMeResponse(data, res.epoch ?? startEpoch);
-    } catch (err) {
-      if (requestSeq !== authRequestSeqRef.current) {
+      if (isPublicOrAuthPath(path)) {
         return;
       }
-      handleMeError(err, startEpoch);
-    } finally {
-      if (requestSeq === authRequestSeqRef.current) {
-        setIsLoading(false);
-        setIsCheckingAuth(false);
+      if (isGuestExpiryError(apiErr, kindRef.current)) {
+        expireGuest(apiErr);
       }
-    }
-  }, [applyMeResponse, handleMeError]);
+    });
+  }, [expireGuest]);
 
   useEffect(() => {
     if (skipInitialCheck) {
@@ -184,7 +257,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
           /** @type {{kind?: string, user?: SelfUser, guest?: GuestSession}} */ (
             res.data
           );
-        applyMeResponse(data, res.epoch ?? startEpoch);
+        applyMeResponse(data, res.epoch ?? startEpoch, res.meta?.serverTime);
       })
       .catch((err) => {
         if (!isMounted || requestSeq !== authRequestSeqRef.current) return;
@@ -232,13 +305,20 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
           res.data
         );
         const loggedInUser = data.user;
+        const nextStatus = loggedInUser.status ?? 'active';
         api.setCsrfToken(null);
+        clearGuestTrialMarker();
+        clearGuestBrowserDrafts();
+        clearPrivateCache();
         setIdentityKey(loggedInUser.id);
+        kindRef.current = 'user';
+        statusRef.current = nextStatus;
         setUser(loggedInUser);
         setGuest(null);
         setKind('user');
         setRole(loggedInUser.role ?? 'learner');
-        setStatus(loggedInUser.status ?? 'active');
+        setStatus(nextStatus);
+        setServerTimeOffsetMs(0);
         return loggedInUser;
       } catch (err) {
         const apiErr =
@@ -358,9 +438,11 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
       isCheckingAuth,
       isLoginPending,
       error,
+      serverTimeOffsetMs,
       authNotice,
       clearAuthNotice,
       invalidateSession,
+      expireGuest,
       checkAuth,
       login,
       logout,
@@ -378,9 +460,11 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
       isCheckingAuth,
       isLoginPending,
       error,
+      serverTimeOffsetMs,
       authNotice,
       clearAuthNotice,
       invalidateSession,
+      expireGuest,
       checkAuth,
       login,
       logout,
