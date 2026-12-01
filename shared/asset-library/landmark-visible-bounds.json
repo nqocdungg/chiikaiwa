@@ -1,0 +1,122 @@
+{
+  "landmark_cafe_001": {
+    "x": 0.49902,
+    "y": 0.58496,
+    "width": 0.8418,
+    "height": 0.62305
+  },
+  "landmark_cottage_001": {
+    "x": 0.5,
+    "y": 0.61426,
+    "width": 0.74219,
+    "height": 0.56836
+  },
+  "landmark_station_001": {
+    "x": 0.49902,
+    "y": 0.61035,
+    "width": 0.83398,
+    "height": 0.57617
+  },
+  "landmark_shopping_001": {
+    "x": 0.49902,
+    "y": 0.61035,
+    "width": 0.76367,
+    "height": 0.57617
+  },
+  "landmark_restaurant_001": {
+    "x": 0.50098,
+    "y": 0.6084,
+    "width": 0.79492,
+    "height": 0.58008
+  },
+  "landmark_clinic_001": {
+    "x": 0.5,
+    "y": 0.6123,
+    "width": 0.8125,
+    "height": 0.57227
+  },
+  "landmark_school_001": {
+    "x": 0.50098,
+    "y": 0.56348,
+    "width": 0.82227,
+    "height": 0.66992
+  },
+  "landmark_campsite_001": {
+    "x": 0.49902,
+    "y": 0.59766,
+    "width": 0.81836,
+    "height": 0.59766
+  },
+  "landmark_rental_001": {
+    "x": 0.50293,
+    "y": 0.62598,
+    "width": 0.79492,
+    "height": 0.54492
+  },
+  "landmark_post_office_001": {
+    "x": 0.5,
+    "y": 0.61426,
+    "width": 0.78906,
+    "height": 0.56836
+  },
+  "landmark_workshop_001": {
+    "x": 0.49902,
+    "y": 0.61523,
+    "width": 0.78711,
+    "height": 0.56641
+  },
+  "landmark_office_001": {
+    "x": 0.49805,
+    "y": 0.61426,
+    "width": 0.82031,
+    "height": 0.56836
+  },
+  "landmark_town_hall_001": {
+    "x": 0.5,
+    "y": 0.58105,
+    "width": 0.78516,
+    "height": 0.63477
+  },
+  "landmark_greenhouse_001": {
+    "x": 0.5,
+    "y": 0.61914,
+    "width": 0.78906,
+    "height": 0.55469
+  },
+  "landmark_technology_001": {
+    "x": 0.50098,
+    "y": 0.62207,
+    "width": 0.79492,
+    "height": 0.55273
+  },
+  "landmark_library_001": {
+    "x": 0.49902,
+    "y": 0.61133,
+    "width": 0.81836,
+    "height": 0.57422
+  },
+  "landmark_hotel_001": {
+    "x": 0.49902,
+    "y": 0.59863,
+    "width": 0.81445,
+    "height": 0.59961
+  },
+  "landmark_bakery_001": {
+    "x": 0.49902,
+    "y": 0.60156,
+    "width": 0.76758,
+    "height": 0.59375
+  },
+  "landmark_festival_001": {
+    "x": 0.49805,
+    "y": 0.5791,
+    "width": 0.76953,
+    "height": 0.63867
+  },
+  "landmark_flower_shop_001": {
+    "x": 0.5,
+    "y": 0.59863,
+    "width": 0.85938,
+    "height": 0.5957
+  }
+}

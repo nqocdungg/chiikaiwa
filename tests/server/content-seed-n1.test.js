@@ -19,7 +19,7 @@ describe('DATA-005: N1 Learning Material Seed Dataset (PB-31)', () => {
       for (const scenario of n1Dataset.scenarios) {
         expect(isValidObjectId(scenario.contentId)).toBe(true);
         expect(isValidObjectId(scenario.versionId)).toBe(true);
-        expect(scenario.revision).toBe(1);
+        expect(scenario.revision).toBe(2);
 
         // Required text fields
         expect(scenario.title.trim()).not.toBe('');
@@ -55,7 +55,7 @@ describe('DATA-005: N1 Learning Material Seed Dataset (PB-31)', () => {
       for (const question of n1Dataset.questions) {
         expect(isValidObjectId(question.contentId)).toBe(true);
         expect(isValidObjectId(question.versionId)).toBe(true);
-        expect(question.revision).toBe(1);
+        expect(question.revision).toBe(2);
         expect(validQuestionTypes).toContain(question.type);
 
         expect(question.prompt.trim()).not.toBe('');
@@ -108,7 +108,7 @@ describe('DATA-005: N1 Learning Material Seed Dataset (PB-31)', () => {
 
       expect(isValidObjectId(deck.contentId)).toBe(true);
       expect(isValidObjectId(deck.versionId)).toBe(true);
-      expect(deck.revision).toBe(1);
+      expect(deck.revision).toBe(2);
       expect(deck.level).toBe('N1');
       expect(deck.topicKey).toBe('business_negotiation_n1');
       expect(deck.title.trim()).not.toBe('');

@@ -533,6 +533,9 @@ export async function seedContentDataset(db, dataset, options = {}) {
           topicKey: item.topicKey,
           level: item.level,
           description: item.description,
+          ...(item.landmarkAssetId !== undefined && {
+            landmarkAssetId: item.landmarkAssetId,
+          }),
           scenarioVersionIds: toObjectIdArray(item.scenarioVersionIds),
           knowledgeVersionIds: toObjectIdArray(item.knowledgeVersionIds),
           questionVersionIds: toObjectIdArray(item.questionVersionIds),

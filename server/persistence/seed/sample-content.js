@@ -47,11 +47,10 @@ export const sampleDataset = {
     {
       _id: '672000000000000000000011',
       contentId: '672000000000000000000011',
-      versionId: '6720000000000000000000b1',
-      revision: 1,
+      versionId: 'e4d68748f314681c7ba3890f',
+      revision: 2,
       type: 'multipleChoice',
-      prompt:
-        "Khi muốn hỏi nhân viên 'Món gợi ý của quán là gì?', bạn nói thế nào?",
+      prompt: '店のおすすめを店員に聞くとき、何と言いますか。',
       options: [
         { id: 'opt_1', text: 'おすすめは何ですか。' },
         { id: 'opt_2', text: 'いくらですか。' },
@@ -65,10 +64,10 @@ export const sampleDataset = {
     {
       _id: '672000000000000000000012',
       contentId: '672000000000000000000012',
-      versionId: '6720000000000000000000b2',
-      revision: 1,
+      versionId: '862fbfa391e5c5c87789fe3b',
+      revision: 2,
       type: 'multipleChoice',
-      prompt: 'Khi muốn gọi một ly cà phê nóng, bạn chọn câu nào?',
+      prompt: '温かいコーヒーを一杯注文するとき、何と言いますか。',
       options: [
         { id: 'opt_1', text: 'ホットコーヒーをお願いします。' },
         { id: 'opt_2', text: 'ホットコーヒーはおいしいです。' },
@@ -82,11 +81,11 @@ export const sampleDataset = {
     {
       _id: '672000000000000000000013',
       contentId: '672000000000000000000013',
-      versionId: '6720000000000000000000b3',
-      revision: 1,
+      versionId: '855a1813b78c49d8e82ab13c',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Điền từ còn thiếu vào chỗ trống: 'アイスコーヒー（　）お願いします。'",
+        '（　）に入る助詞を書いてください。アイスコーヒー（　）お願いします。',
       acceptedAnswers: ['を', 'wo'],
       explanation: "Trợ từ 'を' đứng sau đối tượng được gọi món.",
       knowledgeVersionIds: ['6720000000000000000000a2'],
@@ -97,8 +96,8 @@ export const sampleDataset = {
     {
       _id: '672000000000000000000101',
       contentId: '672000000000000000000101',
-      versionId: '6720000000000000000000c1',
-      revision: 1,
+      versionId: '63d96e8136f4c658c01f6bd4',
+      revision: 2,
       title: 'Gọi đồ uống tại quán cà phê',
       context:
         'Bạn đang ở một quán cà phê tại Tokyo và muốn gọi đồ uống phù hợp với sở thích.',
@@ -118,9 +117,9 @@ export const sampleDataset = {
         '6720000000000000000000a2',
       ],
       questionVersionIds: [
-        '6720000000000000000000b1',
-        '6720000000000000000000b2',
-        '6720000000000000000000b3',
+        'e4d68748f314681c7ba3890f',
+        '862fbfa391e5c5c87789fe3b',
+        '855a1813b78c49d8e82ab13c',
       ],
     },
   ],
@@ -129,22 +128,22 @@ export const sampleDataset = {
     {
       _id: '672000000000000000001001',
       contentId: '672000000000000000001001',
-      versionId: '6720000000000000000000d1',
-      revision: 1,
+      versionId: '8575da8d4fb50cf69d0c5a05',
+      revision: 2,
       title: 'Quán cà phê & Nhà hàng',
       topicKey: 'cafe_and_restaurant',
       level: 'N5',
       description:
         'Luyện hội thoại gọi món, hỏi giá và thanh toán cơ bản trong quán cà phê.',
-      scenarioVersionIds: ['6720000000000000000000c1'],
+      scenarioVersionIds: ['63d96e8136f4c658c01f6bd4'],
       knowledgeVersionIds: [
         '6720000000000000000000a1',
         '6720000000000000000000a2',
       ],
       questionVersionIds: [
-        '6720000000000000000000b1',
-        '6720000000000000000000b2',
-        '6720000000000000000000b3',
+        'e4d68748f314681c7ba3890f',
+        '862fbfa391e5c5c87789fe3b',
+        '855a1813b78c49d8e82ab13c',
       ],
     },
   ],

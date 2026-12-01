@@ -12,3 +12,10 @@ commits = ["b8a6dda74d0d8dd5deabbd5cd88e6e21e3ba92aa"]
 paths = ['''^server/persistence/seed/topic-content-v2\.json$''']
 regexTarget = "line"
 regexes = ['''^\s*"seedKey"\s*:\s*"(knowledge/(vocab|grammar)|quiz/knowledge)/[0-9a-f]{24}"\s*,?\s*$''']
+
+[[rules.allowlists]]
+description = "Deterministic knowledge and quiz keys in the v3 topic manifest"
+condition = "AND"
+paths = ['''^server/persistence/seed/topic-content-v3\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"seedKey"\s*:\s*"(knowledge/(vocab|grammar|v3)|quiz/knowledge)/[0-9a-f]{24}"\s*,?\s*$''']

@@ -1,6 +1,26 @@
 import { expect, it } from 'vitest';
 import { assertTopicContentV2Reviewed } from '../../server/persistence/seed/topic-content-v2.js';
 import manifest from '../../server/persistence/seed/topic-content-v2.json' with { type: 'json' };
+import { sampleDataset } from '../../server/persistence/seed/sample-content.js';
+import { n1Dataset } from '../../server/persistence/seed/n1-content.js';
+import { n3Dataset } from '../../server/persistence/seed/n3-content.js';
+
+it('dùng chỉ dẫn tiếng Nhật trong đề quiz của các bộ seed', () => {
+  const questions = [
+    ...sampleDataset.questions,
+    ...n1Dataset.questions,
+    ...n3Dataset.questions,
+    ...manifest.entries
+      .filter(({ kind }) => kind === 'question')
+      .map(({ payload }) => payload),
+  ];
+  const nonJapanese = questions.filter(
+    ({ prompt = '' }) =>
+      !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(prompt) ||
+      /[\p{Script=Latin}]{2,}/u.test(prompt.replace(/「[^」]*」|\bAI\b/gu, '')),
+  );
+  expect(nonJapanese).toHaveLength(0);
+});
 
 it('chỉ cho phép nạp học liệu đã duyệt đúng revision', () => {
   const review = {
@@ -34,7 +54,7 @@ it('chỉ cho phép nạp học liệu đã duyệt đúng revision', () => {
 
 it('giữ bốn phương án cùng dạng trong câu hỏi cách dùng ngữ pháp', () => {
   const questions = manifest.entries.filter(({ payload }) =>
-    payload.prompt?.includes('cách dùng của 「'),
+    /^文「.+」で、「.+」は何を表していますか。$/u.test(payload.prompt ?? ''),
   );
   expect(questions).toHaveLength(50);
   const withFormulas = questions.filter(({ payload }) =>

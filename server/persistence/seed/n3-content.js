@@ -193,11 +193,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b001',
       contentId: '67230000000000000000b001',
-      versionId: '67230000000000000000b101',
-      revision: 1,
+      versionId: 'd5e508136f21fd45e079226f',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Khi muốn nói với đồng nghiệp rằng mình luôn cố gắng kiểm tra kỹ lỗi trước khi nộp tài liệu, câu nào dùng cấu trúc N3 '〜ようにしている' tự nhiên và chính xác nhất?",
+        '資料を出す前に毎回よく確認していることを同僚に伝えます。「〜ようにしている」の使い方が最も自然な文はどれですか。',
       options: [
         {
           id: 'opt_1',
@@ -220,11 +220,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b002',
       contentId: '67230000000000000000b002',
-      versionId: '67230000000000000000b102',
-      revision: 1,
+      versionId: 'c0de72d07a86438ee2217c05',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Từ vựng nào phù hợp nhất để điền vào chỗ trống trong câu: '数値に間違いがないか、もう一度（　）していただけますか。'?",
+        '（　）に入る最も適切な語はどれですか。数値に間違いがないか、もう一度（　）していただけますか。',
       options: [
         { id: 'opt_1', text: '期待（きたい）' },
         { id: 'opt_2', text: '確認（かくにん）' },
@@ -238,11 +238,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b003',
       contentId: '67230000000000000000b003',
-      versionId: '67230000000000000000b103',
-      revision: 1,
+      versionId: '06eec0e47c3381702a20e29e',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Điền dạng thích hợp của động từ '忘れる' (quên) vào chỗ trống để diễn tả 'cố gắng không quên': '締め切りを（　）ようにしています。'",
+        '「忘れる」を適切な形にして、（　）に入れてください。締め切りを（　）ようにしています。',
       acceptedAnswers: ['忘れない', 'わすれない'],
       explanation:
         "Cấu trúc 'cố gắng không làm gì' dùng thể phủ định ngắn V-ない + ようにしている, nên '忘れる' chuyển thành '忘れない'.",
@@ -253,11 +253,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b004',
       contentId: '67230000000000000000b004',
-      versionId: '67230000000000000000b104',
-      revision: 1,
+      versionId: '06a5d842e36ebac01acacf30',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        'Khi gọi điện xin lỗi phòng khám vì có việc đột xuất khiến bạn không thể giữ hẹn, câu nào thể hiện sắc thái tiếc nuối tự nhiên nhất ở trình độ N3?',
+        '急な用事で予約の時間に行けなくなり、病院に電話で謝ります。残念な気持ちを自然に伝える文はどれですか。',
       options: [
         {
           id: 'opt_1',
@@ -280,11 +280,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b005',
       contentId: '67230000000000000000b005',
-      versionId: '67230000000000000000b105',
-      revision: 1,
+      versionId: '8dc933a026b70f8435d4255e',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Trong hội thoại sắp xếp lịch hẹn, cụm từ 'ご都合はいかがでしょうか' có nghĩa là gì?",
+        '予定を決めるときの「ご都合はいかがでしょうか」は、相手に何を聞いていますか。',
       options: [
         { id: 'opt_1', text: 'Sức khỏe của anh/chị dạo này thế nào ạ?' },
         {
@@ -301,11 +301,10 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b006',
       contentId: '67230000000000000000b006',
-      versionId: '67230000000000000000b106',
-      revision: 1,
+      versionId: '320a5a4fb94e5f9c9d3dcc81',
+      revision: 2,
       type: 'shortAnswer',
-      prompt:
-        "Viết cách đọc hiragana của từ '都合' (sự thuận tiện, lịch trình):",
+      prompt: '「都合」の読み方をひらがなで書いてください。',
       acceptedAnswers: ['つごう'],
       explanation: "'都合' đọc là 'つごう'.",
       knowledgeVersionIds: ['67230000000000000000a104'],
@@ -315,11 +314,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b007',
       contentId: '67230000000000000000b007',
-      versionId: '67230000000000000000b107',
-      revision: 1,
+      versionId: 'a018a7aeeb7bd8cb1a58628c',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Nhân viên CSKH muốn nói rằng 'Trong hộp đã được bỏ sẵn phiếu đổi trả rồi', câu nào sử dụng đúng mẫu ngữ pháp N3?",
+        '店の担当者として、箱に交換用の用紙がすでに入っていることを伝えます。最も適切な文はどれですか。',
       options: [
         {
           id: 'opt_1',
@@ -342,11 +341,10 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b008',
       contentId: '67230000000000000000b008',
-      versionId: '67230000000000000000b108',
-      revision: 1,
+      versionId: '32046b911ce3e1b25099ef8f',
+      revision: 2,
       type: 'multipleChoice',
-      prompt:
-        'Khi muốn yêu cầu đổi sản phẩm bị lỗi lấy sản phẩm mới, từ nào sau đây phù hợp nhất?',
+      prompt: '不良品を新しい商品に取り替えてほしいとき、どの語を使いますか。',
       options: [
         { id: 'opt_1', text: '紹介（しょうかい）' },
         { id: 'opt_2', text: '説明（せつめい）' },
@@ -360,11 +358,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b009',
       contentId: '67230000000000000000b009',
-      versionId: '67230000000000000000b109',
-      revision: 1,
+      versionId: 'e781f64c803fa36052bbc5d2',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Điền từ thích hợp (bằng kanji hoặc hiragana) vào chỗ trống: '壊れた商品を新しいものと（　）したいのですが。' (Tôi muốn đổi sản phẩm bị hỏng lấy cái mới).",
+        '取り替えることを表す語を漢字またはひらがなで（　）に入れてください。壊れた商品を新しいものと（　）したいのですが。',
       acceptedAnswers: ['交換', 'こうかん'],
       explanation: "Cụm 'Aと交換する' nghĩa là đổi lấy A.",
       knowledgeVersionIds: ['67230000000000000000a106'],
@@ -374,11 +372,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b010',
       contentId: '67230000000000000000b010',
-      versionId: '67230000000000000000b110',
-      revision: 1,
+      versionId: '5356ea1d40c0cf6fdf12f8bb',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        'Khi cả nhóm đã bàn bạc và quyết định sẽ ăn trưa gần nhà ga trước khi lên núi, câu nào diễn đạt đúng quyết định đó?',
+        '山に登る前に駅の近くで昼ご飯を食べることに、みんなで決めました。その決定を伝える文はどれですか。',
       options: [
         {
           id: 'opt_1',
@@ -401,11 +399,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b011',
       contentId: '67230000000000000000b011',
-      versionId: '67230000000000000000b111',
-      revision: 1,
+      versionId: '35c11d6b70411773fe11f975',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Trong câu '雨が降ったら、予定を変更しましょう', từ '予定' có nghĩa là gì?",
+        '「雨が降ったら、予定を変更しましょう」の「予定」は何を表していますか。',
       options: [
         { id: 'opt_1', text: 'Kế hoạch, lịch trình dự kiến' },
         { id: 'opt_2', text: 'Chi phí dự kiến' },
@@ -418,11 +416,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b012',
       contentId: '67230000000000000000b012',
-      versionId: '67230000000000000000b112',
-      revision: 1,
+      versionId: '46702bb413181058bce4f4ad',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Hoàn thành câu sau bằng cấu trúc N3 'quyết định không làm gì': '疲れているので、今日は出かけ（　）ことにしました。'",
+        '出かけないと決めたことを表すように、（　）に入る語を書いてください。疲れているので、今日は出かけ（　）ことにしました。',
       acceptedAnswers: ['ない'],
       explanation:
         "Cấu trúc 'quyết định không làm gì' là V-ない + ことにする. Động từ '出かける' chia thể ない là '出かけない', nên phần cần điền là 'ない'.",
@@ -433,11 +431,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b013',
       contentId: '67230000000000000000b013',
-      versionId: '67230000000000000000b113',
-      revision: 1,
+      versionId: '093e3c4b2c53187f30b6f4fc',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Câu nào dùng cấu trúc N3 '〜場合' đúng để dặn dò: 'Trong trường hợp không liên lạc được qua email, hãy gọi điện thoại'?",
+        'メールで連絡がつかないときは電話するように伝えます。「〜場合」を正しく使った文はどれですか。',
       options: [
         {
           id: 'opt_1',
@@ -460,11 +458,11 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b014',
       contentId: '67230000000000000000b014',
-      versionId: '67230000000000000000b114',
-      revision: 1,
+      versionId: '4ac14614ba9ceeec46d555eb',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Khi muốn nói 'Tôi xin lỗi vì đã liên lạc gấp vào buổi sáng', từ nào điền vào chỗ trống là tự nhiên nhất: '朝早くに急な（　）をしてしまい、申し訳ありません。'?",
+        '（　）に入る最も自然な語はどれですか。朝早くに急な（　）をしてしまい、申し訳ありません。',
       options: [
         { id: 'opt_1', text: '練習（れんしゅう）' },
         { id: 'opt_2', text: '連絡（れんらく）' },
@@ -478,10 +476,10 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000b015',
       contentId: '67230000000000000000b015',
-      versionId: '67230000000000000000b115',
-      revision: 1,
+      versionId: '24d1033ab5cd585960592739',
+      revision: 2,
       type: 'shortAnswer',
-      prompt: "Viết cách đọc hiragana của từ '連絡' (liên lạc):",
+      prompt: '「連絡」の読み方をひらがなで書いてください。',
       acceptedAnswers: ['れんらく'],
       explanation: "'連絡' đọc là 'れんらく'.",
       knowledgeVersionIds: ['67230000000000000000a110'],
@@ -492,8 +490,8 @@ export const n3Dataset = {
     {
       _id: '67230000000000000000c001',
       contentId: '67230000000000000000c001',
-      versionId: '67230000000000000000c101',
-      revision: 1,
+      versionId: '0fcc360bb935d5d6d273e0aa',
+      revision: 2,
       title: 'Nhờ đồng nghiệp hỗ trợ kiểm tra tài liệu trước giờ họp',
       context:
         'Cuộc họp với khách hàng sẽ diễn ra vào lúc 14 giờ chiều nay. Bạn vừa hoàn thành bản đề xuất nhưng lo ngại còn lỗi diễn đạt tiếng Nhật nên muốn nhờ đồng nghiệp người Nhật xem qua giúp trong 15 phút.',
@@ -514,16 +512,16 @@ export const n3Dataset = {
         '67230000000000000000a102',
       ],
       questionVersionIds: [
-        '67230000000000000000b101',
-        '67230000000000000000b102',
-        '67230000000000000000b103',
+        'd5e508136f21fd45e079226f',
+        'c0de72d07a86438ee2217c05',
+        '06eec0e47c3381702a20e29e',
       ],
     },
     {
       _id: '67230000000000000000c002',
       contentId: '67230000000000000000c002',
-      versionId: '67230000000000000000c102',
-      revision: 1,
+      versionId: '13d3ac3ac58ad1d1cd713aef',
+      revision: 2,
       title: 'Gọi điện xin đổi lịch hẹn khám nha khoa',
       context:
         'Bạn đã đặt lịch khám răng vào sáng thứ Bảy tuần này, nhưng đột xuất có lịch công tác nên không thể đến đúng hẹn. Bạn gọi điện tới phòng khám để xin dời sang tuần sau.',
@@ -544,16 +542,16 @@ export const n3Dataset = {
         '67230000000000000000a104',
       ],
       questionVersionIds: [
-        '67230000000000000000b104',
-        '67230000000000000000b105',
-        '67230000000000000000b106',
+        '06a5d842e36ebac01acacf30',
+        '8dc933a026b70f8435d4255e',
+        '320a5a4fb94e5f9c9d3dcc81',
       ],
     },
     {
       _id: '67230000000000000000c003',
       contentId: '67230000000000000000c003',
-      versionId: '67230000000000000000c103',
-      revision: 1,
+      versionId: 'fc220f6f4186c2f2150e6051',
+      revision: 2,
       title: 'Liên hệ cửa hàng xử lý sản phẩm giao bị hỏng',
       context:
         'Bạn đặt mua một chiếc ấm đun nước trực tuyến. Khi mở hộp kiểm tra, bạn phát hiện nắp ấm bị nứt và không đóng kín được. Bạn gọi tới bộ phận chăm sóc khách hàng để yêu cầu đổi sản phẩm mới.',
@@ -574,16 +572,16 @@ export const n3Dataset = {
         '67230000000000000000a106',
       ],
       questionVersionIds: [
-        '67230000000000000000b107',
-        '67230000000000000000b108',
-        '67230000000000000000b109',
+        'a018a7aeeb7bd8cb1a58628c',
+        '32046b911ce3e1b25099ef8f',
+        'e781f64c803fa36052bbc5d2',
       ],
     },
     {
       _id: '67230000000000000000c004',
       contentId: '67230000000000000000c004',
-      versionId: '67230000000000000000c104',
-      revision: 1,
+      versionId: 'd51a4f765b6e569ad43fba60',
+      revision: 2,
       title: 'Thảo luận lịch trình và góp ý kế hoạch dã ngoại cuối tuần',
       context:
         'Nhóm bạn thân dự định đi chơi Hakone vào Chủ nhật tuần sau. Bạn thấy lịch trình hiện tại đi quá nhiều điểm trong một ngày nên muốn góp ý rút gọn lại để mọi người có thời gian nghỉ ngơi.',
@@ -603,16 +601,16 @@ export const n3Dataset = {
         '67230000000000000000a108',
       ],
       questionVersionIds: [
-        '67230000000000000000b110',
-        '67230000000000000000b111',
-        '67230000000000000000b112',
+        '5356ea1d40c0cf6fdf12f8bb',
+        '35c11d6b70411773fe11f975',
+        '46702bb413181058bce4f4ad',
       ],
     },
     {
       _id: '67230000000000000000c005',
       contentId: '67230000000000000000c005',
-      versionId: '67230000000000000000c105',
-      revision: 1,
+      versionId: '09c8961dd6395164361a977e',
+      revision: 2,
       title: 'Nhắn tin hoặc gọi điện xin nghỉ ốm và bàn giao việc trong ngày',
       context:
         'Sáng nay thức dậy bạn bị sốt nhẹ và đau họng nên không thể lên công ty. Bạn liên hệ với trưởng nhóm để xin nghỉ phép một ngày và nhờ đồng nghiệp theo dõi giúp email phản hồi từ khách hàng B.',
@@ -633,9 +631,9 @@ export const n3Dataset = {
         '67230000000000000000a110',
       ],
       questionVersionIds: [
-        '67230000000000000000b113',
-        '67230000000000000000b114',
-        '67230000000000000000b115',
+        '093e3c4b2c53187f30b6f4fc',
+        '4ac14614ba9ceeec46d555eb',
+        '24d1033ab5cd585960592739',
       ],
     },
   ],
@@ -644,19 +642,19 @@ export const n3Dataset = {
     {
       _id: '672300000000000000001001',
       contentId: '672300000000000000001001',
-      versionId: '67230000000000000000d101',
-      revision: 1,
+      versionId: 'fc3babe2efb1941c7e32f641',
+      revision: 2,
       title: 'Giao tiếp Đời sống & Công sở Trung cấp',
       topicKey: 'daily_work_and_life_n3',
       level: 'N3',
       description:
         'Luyện hội thoại tiếng Nhật trình độ N3 trong các tình huống đời sống và công sở thường gặp: nhờ kiểm tra tài liệu, đổi lịch hẹn, đổi trả hàng lỗi, góp ý kế hoạch và xin nghỉ phép bàn giao việc.',
       scenarioVersionIds: [
-        '67230000000000000000c101',
-        '67230000000000000000c102',
-        '67230000000000000000c103',
-        '67230000000000000000c104',
-        '67230000000000000000c105',
+        '0fcc360bb935d5d6d273e0aa',
+        '13d3ac3ac58ad1d1cd713aef',
+        'fc220f6f4186c2f2150e6051',
+        'd51a4f765b6e569ad43fba60',
+        '09c8961dd6395164361a977e',
       ],
       knowledgeVersionIds: [
         '67230000000000000000a101',
@@ -671,21 +669,21 @@ export const n3Dataset = {
         '67230000000000000000a110',
       ],
       questionVersionIds: [
-        '67230000000000000000b101',
-        '67230000000000000000b102',
-        '67230000000000000000b103',
-        '67230000000000000000b104',
-        '67230000000000000000b105',
-        '67230000000000000000b106',
-        '67230000000000000000b107',
-        '67230000000000000000b108',
-        '67230000000000000000b109',
-        '67230000000000000000b110',
-        '67230000000000000000b111',
-        '67230000000000000000b112',
-        '67230000000000000000b113',
-        '67230000000000000000b114',
-        '67230000000000000000b115',
+        'd5e508136f21fd45e079226f',
+        'c0de72d07a86438ee2217c05',
+        '06eec0e47c3381702a20e29e',
+        '06a5d842e36ebac01acacf30',
+        '8dc933a026b70f8435d4255e',
+        '320a5a4fb94e5f9c9d3dcc81',
+        'a018a7aeeb7bd8cb1a58628c',
+        '32046b911ce3e1b25099ef8f',
+        'e781f64c803fa36052bbc5d2',
+        '5356ea1d40c0cf6fdf12f8bb',
+        '35c11d6b70411773fe11f975',
+        '46702bb413181058bce4f4ad',
+        '093e3c4b2c53187f30b6f4fc',
+        '4ac14614ba9ceeec46d555eb',
+        '24d1033ab5cd585960592739',
       ],
     },
   ],

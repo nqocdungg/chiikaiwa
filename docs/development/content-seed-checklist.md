@@ -71,40 +71,40 @@ Tài liệu này xác định các tiêu chí bắt buộc khi biên soạn dữ
 4. **Nghiệm thu & Seed:**
    - Sau khi review đạt, dữ liệu được chuyển giao cho script seed `DATA-002` để nạp an toàn vào cơ sở dữ liệu.
 
-## 4. Bộ học liệu N5–N1 v2
+## 4. Bộ học liệu N5–N1 v3
 
-[Manifest v2](../../server/persistence/seed/topic-content-v2.json) gồm 20 bộ, 60 tình huống, 306 mục kiến thức và 367 câu quiz. Phiếu review theo từng `seedKey` nằm trong `metadata.scenarioReviewBySeedKey`. Người duyệt khác tác giả cần xác nhận tiếng Nhật, bản dịch, cấp độ, ngữ vực, gợi ý, phương án nhiễu và nguồn trước khi xuất bản.
+[Manifest v3](../../server/persistence/seed/topic-content-v3.json) gồm 20 bộ, 60 tình huống, 323 từ vựng, 80 mẫu ngữ pháp và 501 câu quiz. Phiếu nguồn và review nằm trong `metadata.scenarioReviewBySeedKey`. Trạng thái phát hành là draft và cần duyệt độc lập về tiếng Nhật, bản dịch, cấp độ, gợi ý và phương án nhiễu trước khi xuất bản chính thức.
 
-### Kiểm tra seed trên replica set tạm
+### Kiểm kê và nạp bản demo local
 
-```sh
-npx vitest run --project integration tests/integration/topic-content-v2.integration.test.js
-```
-
-Ca kiểm thử trỏ tới replica set tạm độc lập với `.env`. Nó dùng cùng bộ chuyển manifest với lệnh seed v2, chạy seed hai lần rồi đối chiếu bộ theo cấp, kiến thức và số tình huống mỗi bộ. Dữ liệu xuất bản trong ca kiểm thử phục vụ kiểm tra luồng đọc.
-
-### Nạp bản đã duyệt
-
-Sau khi hoàn tất review độc lập, ghi `humanReviewer` và `reviewStatus: "approved"` vào phiếu của từng tình huống, khớp với `scenarioVersionId` được duyệt. Đặt `reviewStatus` của manifest thành `"approved"` khi đã duyệt đủ. Dùng `npm run db:status` để xác nhận database đích đã có các migration theo [hướng dẫn thiết lập](local.md).
+1. Trỏ cấu hình tới replica set local một node, chạy `npm run db:migrate`, rồi kiểm tra `npm run db:status`. Cần sẵn Admin hoạt động. Có thể tạo tài khoản mẫu local bằng `npm run db:seed -- --fixtures-only`. Đặt mật khẩu trong cấu hình local theo `.env.example`.
+2. Chạy `npm run db:seed -- chiikaiwa_dev` với đúng tên trong `MONGODB_DB_NAME`. Báo cáo JSON cho biết số mục đang xuất bản, số revision, các tham chiếu và hành động theo ID. Dừng để đối chiếu các bản ghi `conflict` và `preserve`.
+3. Với database demo local đã kiểm tra, dùng lệnh dưới đây và thay tên backup bằng đường dẫn mới trong thư mục có sẵn, nằm ngoài repository. `db:seed:topics` nhận cùng tham số.
 
 ```sh
-npm run db:seed:topics -- chiikaiwa_dev
+npm run db:seed -- chiikaiwa_dev --apply-demo --backup ../tmp/chiikaiwa-before-v3.ejson
 ```
 
-Chạy với URI của môi trường đích và tên database trùng `MONGODB_DB_NAME`. Lệnh hỗ trợ dev, demo và test. Nó yêu cầu sẵn một Admin đang hoạt động và kiểm tra trạng thái duyệt trước khi kết nối. Sau khi xác nhận bộ mới xuất hiện đúng cấp và dữ liệu đọc được, dùng thao tác **Ẩn** của Admin với đúng các bộ cũ đã được đối chiếu bên dưới. Bản đã dùng trong lịch sử vẫn truy được qua revision đã lưu.
+Backup dùng MongoDB Extended JSON để giữ kiểu BSON. Giữ file ở nơi chỉ người vận hành có quyền đọc vì có thể chứa học liệu riêng, ghi chú và dữ liệu học. Khi kiểm tra phục hồi, dùng một database riêng có migration, nhập `items` vào `content_items`, `versions` vào `content_versions`, `localizations` vào `scenario_translations` và `related` vào collection tương ứng. Hai mục `custom_content_items` và `custom_content_versions` thuộc các collection học liệu tương ứng. Đối chiếu revision, con trỏ và tham chiếu trước khi dùng bản phục hồi.
 
-### Đối chiếu trước khi thay dữ liệu đã xuất bản
+Lệnh giữ tất cả revision cũ. Với các ID có trong v3, lệnh tạo revision kế tiếp theo dữ liệu đang có và đổi con trỏ trong cùng transaction. Với seed đời trước có định danh riêng, lệnh chỉ ẩn bản ghi có con trỏ và version được xác nhận thuộc seed. Bản nháp của Admin được bảo toàn. Bản dịch nằm ở `scenario_translations`, dùng `_id` chính là ObjectId của revision tình huống. Kiểm thử [reseed v3](../../tests/integration/topic-content-v3.integration.test.js) chạy trên replica set tạm, thử rollback, restore và nạp lại.
 
-Các mục dưới đây là ứng viên đối chiếu từ source seed hiện tại. Xác nhận lại với database đích, vì phiên bản đang xuất bản và bản đã lưu trong lịch sử có thể khác source.
+### Đối chiếu lịch sử trước khi duyệt phát hành
 
-| Bộ trong seed hiện tại                      | contentId hiện tại         | Bộ v2 cần đối chiếu                                                                      |
-| ------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------- |
-| Quán cà phê & Nhà hàng · N5                 | `672000000000000000001001` | Quán cà phê · `b56b39e30e8337dcc5f4be53`                                                 |
-| Giao tiếp Đời sống & Công sở Trung cấp · N3 | `672300000000000000001001` | Đối chiếu theo tình huống với Việc làm thêm, Thuê nhà và sinh hoạt, Dịch vụ và khiếu nại |
-| Thương thảo & Quản trị Doanh nghiệp · N1    | `672500000000000000001001` | Đàm phán và quản trị · `6f8abc023397ff2ad10ea559`                                        |
+Hai bảng migration trong manifest mô tả các bản phát hành v1 → v2 → v3. [Manifest v2 của repo](../../server/persistence/seed/topic-content-v2.json) và [bảng ID legacy](../../server/persistence/seed/legacy-seed-version-ids.json) bổ sung bằng chứng cho các revision trong nhánh ứng dụng và importer cũ. Việc xác định ID dùng cả contentId, versionId và kind. Các mục seed cũ có định danh riêng giữ ID nguồn lịch sử, kể cả khi cách viết từ vựng trùng với mục v3.
 
-Các từ có cùng cách viết và loại trong hai nguồn gồm `確認`, `都合`, `交換`, `予定` và `見通し`. Xác nhận nghĩa và cách dùng trước khi tái sử dụng ID. Khi đã xác nhận cùng mục kiến thức, giữ `contentId` hiện tại để người học tiếp tục dùng tiến độ FSRS và thêm revision nếu nội dung thay đổi.
+### Nạp v3 lên Atlas development
 
-`metadata.revisionMigrationBySeedKey` đối chiếu với manifest v1. Ca seed thử bắt đầu từ database trống. Nếu môi trường đích từng nạp bản v2 trước khi chỉnh, đối chiếu thêm các revision đã có của bản đó để xác định số revision tiếp theo.
+Dùng `--apply-atlas-dev` cho replica set Atlas của nhóm với `MONGODB_DB_NAME=chiikaiwa_dev`, `NODE_ENV=development` và URI Atlas dạng `mongodb+srv://`. Xác nhận môi trường và rà kế hoạch trước khi ghi.
 
-Khi chuyển dữ liệu đã có trong project, lập ánh xạ từ ID thực tế, xác nhận các tham chiếu từ mục đã lưu, phiên, quiz và tiến độ rồi chọn bộ cũ cần ẩn. Giữ các revision mà lịch sử đã tham chiếu. Ghi lại danh mục trước và sau khi chuyển, kết quả chạy seed lần hai, và bằng chứng AT-13 theo QA-026.
+```sh
+npm run db:seed -- chiikaiwa_dev --backup ../tmp/chiikaiwa-atlas-dev-before-v3.ejson
+```
+
+Phục hồi thử file backup vào database local cách ly theo hướng dẫn trên. Sau khi đối chiếu dữ liệu phục hồi, chạy lệnh sau với cùng file.
+
+```sh
+npm run db:seed -- chiikaiwa_dev --apply-atlas-dev --backup ../tmp/chiikaiwa-atlas-dev-before-v3.ejson
+```
+
+Lệnh đối chiếu SRV hostname, tên replica set và dữ liệu với backup trước khi ghi. Transaction dừng nếu phát hiện thay đổi đồng thời. Nếu gặp trường hợp này, kiểm kê lại và tạo bản backup mới. Sau commit, chạy lại dry-run để đối chiếu số lượng, revision và tham chiếu. Atlas development dùng v3 để kiểm thử. Xuất bản chính thức cần duyệt học liệu độc lập và quy trình phát hành riêng.

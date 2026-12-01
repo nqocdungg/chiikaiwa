@@ -54,6 +54,7 @@ export function Icon({ name, size = 20, className }) {
  * @param {{
  * children?: import('react').ReactNode,
  * onClick?: import('react').MouseEventHandler<HTMLButtonElement>,
+ * onFocus?: import('react').FocusEventHandler<HTMLButtonElement>,
  * variant?: 'primary'|'secondary'|'ghost'|'danger',
  * appearance?: 'default'|'sticker',
  * size?: 'compact'|'default'|'hero',
@@ -67,6 +68,7 @@ export function Icon({ name, size = 20, className }) {
  * className?: string,
  * 'aria-label'?: string,
  * 'aria-pressed'?: boolean,
+ * 'aria-expanded'?: boolean,
  * 'aria-controls'?: string,
  * buttonRef?: import('react').Ref<HTMLButtonElement>,
  * }} props
@@ -74,6 +76,7 @@ export function Icon({ name, size = 20, className }) {
 export function Button({
   children,
   onClick,
+  onFocus,
   variant = 'secondary',
   appearance = 'default',
   size = 'default',
@@ -87,6 +90,7 @@ export function Button({
   className = '',
   'aria-label': ariaLabel,
   'aria-pressed': ariaPressed,
+  'aria-expanded': ariaExpanded,
   'aria-controls': ariaControls,
   buttonRef,
 }) {
@@ -108,11 +112,13 @@ export function Button({
       form={form}
       className={classes}
       onClick={onClick}
+      onFocus={onFocus}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       aria-label={ariaLabel}
       title={ariaLabel}
       aria-pressed={ariaPressed}
+      aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
       data-loading={loading || undefined}
     >

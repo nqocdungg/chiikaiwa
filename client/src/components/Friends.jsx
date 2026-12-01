@@ -1,11 +1,10 @@
-const friends = new URL('../assets/mascots/study-friends.png', import.meta.url)
-  .href;
+import { AssetImage } from './assets/AssetImage.jsx';
 
 export function Friends() {
   return (
-    <img
+    <AssetImage
       className="ck-friends"
-      src={friends}
+      assetId="scene_study_friends"
       alt=""
       width="1536"
       height="1024"

@@ -284,13 +284,14 @@ describe('DATA-002 / DB-T18: Idempotent Seed Integration Test', () => {
     const targetDeck = await itemsColl.findOne({ kind: 'deck' });
     expect(targetDeck).not.toBeNull();
 
+    const nextRevision = (targetDeck?.latestRevision ?? 0) + 1;
     const version2Id = new ObjectId();
     const now = new Date();
     await versionsColl.insertOne({
       _id: version2Id,
       contentId: targetDeck?._id,
       kind: 'deck',
-      revision: 2,
+      revision: nextRevision,
       payload: {
         title: 'Tiêu đề deck bản revision 2 do Admin xuất bản',
         level: targetDeck?.level || 'N5',
@@ -304,7 +305,7 @@ describe('DATA-002 / DB-T18: Idempotent Seed Integration Test', () => {
       { _id: targetDeck?._id },
       {
         $set: {
-          latestRevision: 2,
+          latestRevision: nextRevision,
           publishedVersionId: version2Id,
           title: 'Tiêu đề deck bản revision 2 do Admin xuất bản',
           updatedAt: now,
@@ -330,7 +331,7 @@ describe('DATA-002 / DB-T18: Idempotent Seed Integration Test', () => {
     // b) Học liệu có revision mới: latestRevision VẪN PHẢI LÀ 2, publishedVersionId trỏ tới version2Id
     const deckDocAfter = await itemsColl.findOne({ _id: targetDeck?._id });
     expect(deckDocAfter).not.toBeNull();
-    expect(deckDocAfter?.latestRevision).toBe(2);
+    expect(deckDocAfter?.latestRevision).toBe(nextRevision);
     expect(deckDocAfter?.publishedVersionId.toHexString()).toBe(
       version2Id.toHexString(),
     );
@@ -373,7 +374,7 @@ describe('DATA-002 / DB-T18: Idempotent Seed Integration Test', () => {
     expect(recoveredScenario).not.toBeNull();
     expect(recoveredScenario?.kind).toBe('scenario');
     expect(recoveredScenario?.status).toBe('published');
-    expect(recoveredScenario?.latestRevision).toBe(1);
+    expect(recoveredScenario?.latestRevision).toBe(versionDocBefore?.revision);
     expect(recoveredScenario?.publishedVersionId.toHexString()).toBe(
       versionId.toHexString(),
     );
@@ -399,10 +400,10 @@ describe('DATA-002 / DB-T18: Idempotent Seed Integration Test', () => {
       { $set: { draftPayload: customKnowledgeDraft } },
     );
 
-    // 2. Admin sửa nháp cho 1 deck item có latestRevision: 1 (F3: tránh deck đã bị nâng lên revision 2 ở test trước)
+    // Dùng bộ seed khác với bộ Admin đã xuất bản ở ca trước.
     const targetDeck = await itemsColl.findOne({
       kind: 'deck',
-      latestRevision: 1,
+      title: { $ne: 'Tiêu đề deck bản revision 2 do Admin xuất bản' },
     });
     expect(targetDeck).not.toBeNull();
     const customDeckDraft = {

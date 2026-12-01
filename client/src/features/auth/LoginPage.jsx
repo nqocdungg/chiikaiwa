@@ -9,7 +9,6 @@ import {
   validateLoginForm,
 } from './auth-validation.js';
 import { useAuth } from './use-auth.js';
-import loginScene from './login-scene.webp';
 
 export function LoginPage() {
   const { login, isLoginPending, authNotice, clearAuthNotice } = useAuth();
@@ -99,7 +98,7 @@ export function LoginPage() {
       title="Chào mừng trở lại!"
       accessibleTitle="Đăng nhập"
       subtitle="Đăng nhập để tiếp tục những cuộc hội thoại của bạn."
-      illustration={loginScene}
+      illustrationAssetId="scene_auth_login"
       footer={
         <p className="ck-auth-switch">
           <span>Chưa có tài khoản? </span>

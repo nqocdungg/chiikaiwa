@@ -22,6 +22,8 @@ import {
   disconnectDatabase,
 } from '../../server/persistence/database.js';
 import { up as applyDesignIndexes } from '../../server/persistence/migrations/20261103000100-add-design-indexes.js';
+import { sampleDataset } from '../../server/persistence/seed/sample-content.js';
+import { seedContentDataset } from '../../server/persistence/seed/seed-content.js';
 
 /** @type {MongoMemoryReplSet} */
 let replicaSet;
@@ -157,6 +159,38 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       updatedAt: new Date(),
       expiresAt: new Date(Date.now() + 3600_000),
     });
+  });
+
+  it('validates and retains an optional landmark ID when seeding a deck', async () => {
+    const [deck, ...otherDecks] = sampleDataset.decks;
+    const makeDataset = (/** @type {string} */ landmarkAssetId) => ({
+      ...sampleDataset,
+      decks: [{ ...deck, landmarkAssetId }, ...otherDecks],
+    });
+    const invalid = await seedContentDataset(
+      db,
+      makeDataset('mascot_chiikawa_visitor'),
+      { adminId },
+    );
+    expect(invalid.success).toBe(false);
+    expect(invalid.errors).toContainEqual({
+      message: expect.stringContaining('landmarkAssetId'),
+    });
+    expect(await db.collection('content_versions').countDocuments()).toBe(0);
+
+    const landmarkAssetId = 'landmark_cafe_001';
+    const seeded = await seedContentDataset(db, makeDataset(landmarkAssetId), {
+      adminId,
+    });
+    expect(seeded.success).toBe(true);
+    const revision = await db
+      .collection('content_versions')
+      .findOne({ _id: new ObjectId(deck.versionId) });
+    expect(revision?.payload.landmarkAssetId).toBe(landmarkAssetId);
+    const item = await db
+      .collection('content_items')
+      .findOne({ _id: new ObjectId(deck.contentId) });
+    expect(item?.draftPayload.landmarkAssetId).toBe(landmarkAssetId);
   });
 
   describe('POST /admin/content/:id/publish', () => {
@@ -376,7 +410,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       expect(res.body.error.code).toBe('VERSION_CONFLICT');
     });
 
-    it('merges knowledge and question references from scenario into deck manifest on publish (06 §7.2)', async () => {
+    it('publishes a deck with its landmark ID and merged learning references', async () => {
       const adminCookie = createAuthCookie(adminId, adminSessionId);
       const { cookie: csrfCookie, token: csrfToken } = await fetchCsrfToken();
 
@@ -471,32 +505,53 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         },
       });
 
-      // 4. Tạo deck nháp CHỈ KHAI BÁO scenarioVersionIds (không có knowledgeVersionIds hay questionVersionIds)
-      const deckItemId = new ObjectId();
-      await db.collection('content_items').insertOne({
-        _id: deckItemId,
-        kind: 'deck',
-        status: 'draft',
-        latestRevision: 0,
-        version: 0,
-        createdBy: adminId,
-        draftPayload: {
-          title: 'Bộ du lịch hợp nhất',
-          topicKey: 'travel_merged',
-          level: 'N4',
-          description: 'Học liệu du lịch hợp nhất tự động',
-          scenarioVersionIds: [scenarioVersionId.toHexString()],
-        },
-      });
+      const draftPayload = {
+        title: 'Bộ du lịch hợp nhất',
+        topicKey: 'travel_merged',
+        level: 'N4',
+        description: 'Học liệu du lịch hợp nhất tự động',
+        scenarioVersionIds: [scenarioVersionId.toHexString()],
+        landmarkAssetId: 'landmark_hotel_001',
+      };
+      const adminHeaders = {
+        Origin: TEST_ORIGIN,
+        'X-CSRF-Token': csrfToken,
+        Cookie: [adminCookie, ...csrfCookie].join('; '),
+      };
+      const created = await request(app)
+        .post('/api/v1/admin/content')
+        .set(adminHeaders)
+        .set('Idempotency-Key', randomUUID())
+        .send({ kind: 'deck', draftPayload });
+      expect(created.status).toBe(201);
+      expect(created.body.data.draftPayload).toEqual(draftPayload);
+      const deckPath = `/api/v1/admin/content/${created.body.data.id}`;
+
+      const invalidDraft = await request(app)
+        .patch(deckPath)
+        .set(adminHeaders)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          expectedVersion: created.body.data.version,
+          draftPayload: {
+            ...draftPayload,
+            landmarkAssetId: 'mascot_chiikawa_visitor',
+          },
+        });
+      expect(invalidDraft.status).toBe(422);
+      expect(invalidDraft.body.error.details.fields).toContainEqual(
+        expect.objectContaining({
+          path: 'draftPayload.landmarkAssetId',
+          code: 'INVALID_REFERENCE',
+        }),
+      );
 
       // 5. Xuất bản deck
       const resPublish = await request(app)
-        .post(`/api/v1/admin/content/${deckItemId.toHexString()}/publish`)
-        .set('Origin', TEST_ORIGIN)
-        .set('X-CSRF-Token', csrfToken)
-        .set('Cookie', [adminCookie, ...csrfCookie])
+        .post(`${deckPath}/publish`)
+        .set(adminHeaders)
         .set('Idempotency-Key', randomUUID())
-        .send({ expectedVersion: 0 });
+        .send({ expectedVersion: created.body.data.version });
 
       expect(resPublish.status).toBe(200);
       const publishedDeckVersionId = resPublish.body.data.publishedVersionId;
@@ -511,6 +566,23 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         savedVersion?.payload.knowledgeVersionIds[0].equals(kVersionId),
       ).toBe(true);
       expect(savedVersion?.payload.questionVersionIds).toHaveLength(3);
+      expect(savedVersion?.payload.landmarkAssetId).toBe('landmark_hotel_001');
+
+      const edited = await request(app)
+        .patch(deckPath)
+        .set(adminHeaders)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          expectedVersion: resPublish.body.data.version,
+          draftPayload: {
+            ...draftPayload,
+            landmarkAssetId: 'landmark_cafe_001',
+          },
+        });
+      expect(edited.status).toBe(200);
+      expect(edited.body.data.draftPayload.landmarkAssetId).toBe(
+        'landmark_cafe_001',
+      );
 
       // 7. Khi gọi GET /topic-versions/:id, counts phải phản ánh chính xác (1 knowledge, 3 questions, 1 scenario)
       const learnerCookie = createAuthCookie(learnerId, learnerSessionId);
@@ -521,6 +593,19 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       expect(resDetail.status).toBe(200);
       expect(resDetail.body.data.knowledgeCount).toBe(1);
       expect(resDetail.body.data.questionCount).toBe(3);
+      expect(resDetail.body.data.landmarkAssetId).toBe('landmark_hotel_001');
+
+      const publishedTopics = await request(app)
+        .get('/api/v1/topics')
+        .set('Cookie', learnerCookie);
+      expect(publishedTopics.status).toBe(200);
+      expect(publishedTopics.body.data.items).toEqual([
+        expect.objectContaining({
+          id: created.body.data.id,
+          versionId: publishedDeckVersionId,
+          landmarkAssetId: 'landmark_hotel_001',
+        }),
+      ]);
     });
 
     it('rejects publishing deck containing two revisions of the same contentId with 422 CONTENT_INCOMPLETE (06 §7.2)', async () => {
@@ -955,6 +1040,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         id: publishedDeckId.toHexString(),
         versionId: publishedDeckVersionId.toHexString(),
         title: 'Khách sạn & Du lịch',
+        topicKey: 'travel_hotel',
         level: 'N4',
         description: 'Học cách giao tiếp cơ bản khi đi du lịch và ở khách sạn.',
       });
@@ -1060,6 +1146,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         id: targetDeckId.toHexString(),
         versionId: publishedVersionId.toHexString(),
         title: 'Giao tiếp công sở',
+        topicKey: 'office_communication',
         level: 'N3',
         description: 'Mô tả bản xuất bản A',
       });
@@ -1071,6 +1158,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       expect(detail.status).toBe(200);
       expect(topicN3).toMatchObject({
         title: detail.body.data.title,
+        topicKey: detail.body.data.topicKey,
         level: detail.body.data.level,
         description: detail.body.data.description,
         versionId: detail.body.data.id,
@@ -1128,6 +1216,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       ).toMatchObject({
         versionId: publishedVersionId.toHexString(),
         title: 'Giao tiếp công sở',
+        topicKey: 'office_communication',
         level: 'N3',
         description: 'Mô tả bản xuất bản A',
       });
@@ -1171,6 +1260,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         id: targetDeckId.toHexString(),
         versionId: newPublishedVersionId,
         title: 'Hội thoại nâng cao',
+        topicKey: 'advanced_conversation',
         level: 'N1',
         description: 'Mô tả bản nháp B',
       });
@@ -1362,6 +1452,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         id: publishedDeckVersionId.toHexString(),
         contentId: publishedDeckId.toHexString(),
         title: 'Khách sạn & Du lịch',
+        topicKey: 'travel_hotel',
         level: 'N4',
         description: 'Học cách giao tiếp cơ bản khi đi du lịch và ở khách sạn.',
         knowledgeCount: 1,
