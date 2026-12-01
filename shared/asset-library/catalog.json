@@ -334,5 +334,53 @@
     "styleVersion": "chiikaiwa",
     "width": 632,
     "height": 801
+  },
+  {
+    "id": "mascot_chiikawa_quiz_study",
+    "type": "mascot",
+    "category": "study",
+    "label": "Chiikawa làm bài Quiz",
+    "path": "mascots/quiz-chiikawa-study.webp",
+    "tags": ["quiz", "học tập"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1536,
+    "height": 1024
+  },
+  {
+    "id": "mascot_hachiware_quiz_result",
+    "type": "mascot",
+    "category": "study",
+    "label": "Hachiware xem kết quả Quiz",
+    "path": "mascots/quiz-hachiware-result.webp",
+    "tags": ["quiz", "học tập"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1536,
+    "height": 1024
+  },
+  {
+    "id": "mascot_flashcard_greeting",
+    "type": "mascot",
+    "category": "study",
+    "label": "Chiikawa vẫy tay",
+    "path": "mascots/flashcard-chiikawa-greeting-v2.webp",
+    "tags": ["flashcard", "chiikawa"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "id": "mascot_flashcard_rating",
+    "type": "mascot",
+    "category": "study",
+    "label": "Khuôn mặt Chiikawa",
+    "path": "mascots/flashcard-chiikawa-face.webp",
+    "tags": ["flashcard", "chiikawa"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1254,
+    "height": 1254
   }
 ]
