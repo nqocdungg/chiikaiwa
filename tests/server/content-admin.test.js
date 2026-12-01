@@ -16,6 +16,43 @@ import mongoose from 'mongoose';
 const { ObjectId } = mongoose.Types;
 
 describe('content-validator draft validation (BE-003)', () => {
+  const topicDraft = {
+    title: 'Quán cà phê',
+    topicKey: 'cafe',
+    level: 'N5',
+    description: 'Luyện gọi món.',
+  };
+
+  it('accepts a registered landmark ID or an automatic assignment', () => {
+    for (const draftPayload of [
+      topicDraft,
+      { ...topicDraft, landmarkAssetId: 'landmark_cafe_001' },
+    ]) {
+      expect(
+        validateContentItemDraftInput({ kind: 'deck', draftPayload }),
+      ).toEqual([]);
+    }
+  });
+
+  it.each([
+    [null, 'INVALID_TYPE'],
+    [123, 'INVALID_TYPE'],
+    ['', 'INVALID_REFERENCE'],
+    [' landmark_cafe_001 ', 'INVALID_REFERENCE'],
+    ['landmark_unknown_001', 'INVALID_REFERENCE'],
+    ['mascot_chiikawa_visitor', 'INVALID_REFERENCE'],
+    ['https://example.test/building.png', 'INVALID_REFERENCE'],
+  ])('rejects an invalid landmark reference %j', (landmarkAssetId, code) => {
+    expect(
+      validateContentItemDraftInput({
+        kind: 'deck',
+        draftPayload: { ...topicDraft, landmarkAssetId },
+      }),
+    ).toEqual([
+      expect.objectContaining({ path: 'draftPayload.landmarkAssetId', code }),
+    ]);
+  });
+
   it('rejects invalid kind or empty draftPayload', () => {
     const invalidKindErrors = validateContentItemDraftInput({
       kind: 'invalid_kind',

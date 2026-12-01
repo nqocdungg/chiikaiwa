@@ -72,3 +72,13 @@ Dùng lại component hiện có trước khi tạo mới. Component nhận dữ
 Chỉ bộ cà phê có ba tình huống tương tác. Chat, ghép bạn, mã mời, học liệu và thiết bị chưa kết nối dịch vụ. Ghi chú/kiến thức lưu trong bộ nhớ, reload sẽ mất. Hình minh họa là asset demo; cần xác nhận quyền sử dụng trước phát hành sản phẩm.
 
 Yêu cầu sản phẩm đầy đủ: [UI/UX](../design/04-ui-ux-design.md), [SRS](../design/02-srs.md), [API](../design/07-api-specification.md).
+
+## Học theo chủ đề
+
+`/topics/:topicVersionId` mở thẳng Kiến thức. Ba lối Kiến thức, Flashcard và Quiz dùng chung breadcrumb, tiêu đề, badge và các sticker trong Asset Library. Tab dùng `PillMotion` để giữ hiệu ứng bong bóng và chế độ giảm chuyển động.
+
+- Kiến thức tách Từ vựng/Ngữ pháp, phân trang trong khung desktop. Mỗi card giữ cách đọc, nghĩa, toàn bộ ví dụ song ngữ và trạng thái lưu. Bookmark tô màu và co giãn ngay khi bấm, không hiện spinner; bóng sáng bay theo vòng cung về nút Đã lưu, để lại đuôi chấm. Lỗi lưu hoàn lại trạng thái; thao tác đang gửi không tạo yêu cầu trùng. Chế độ giảm chuyển động bỏ các hiệu ứng này. Nút Đã lưu ở góc phải lọc theo trạng thái lưu trong tab đang chọn; bỏ lưu sẽ loại mục khỏi danh sách đang lọc. Liên kết nguồn vẫn đọc đúng revision.
+- Flashcard bấm trực tiếp để lật 3D theo trục dọc, hai mặt dùng chung kích thước; reduced motion chuyển mặt tức thời. Ba số hiển thị thẻ mới, đang học/học lại và thẻ review đã đến hạn trong tập chủ đề. Mở đáp án và đánh giá tiếp tục dùng vé và lịch do server cấp; chỉ đánh giá mới ghi tiến độ. Again/Hard/Good nằm ngoài thẻ, với mô tả và hạn ôn trong tên truy cập.
+- Quiz dùng sidebar chứa tiến độ và các số câu có thể chọn trực tiếp. Trước, Câu tiếp theo và Nộp bài luôn nằm ở cuối vùng câu hỏi. Nộp toàn bài một lần theo contract; kết quả cho xem từng câu, đáp án đúng, đáp án đã chọn và giải thích. Không chấm ở trình duyệt. Đáp án nháp và vị trí câu được giữ trong bộ nhớ khi chuyển giữa các tab của cùng bộ chủ đề; tải lại trang không cam kết phục hồi đáp án chưa nộp.
+
+Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiều cao theo nội dung; Flashcard và Quiz dùng phần chiều cao còn lại dưới header, giữ điều hướng trong khung. Header giữ vị trí khi chuyển mục học, dùng landmark trên ô pastel theo trình độ; breadcrumb không lặp badge. Từ vựng/Ngữ pháp dùng một pill switch, các nút chuyển nội dung dùng hồng flat.

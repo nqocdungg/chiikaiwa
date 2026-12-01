@@ -25,6 +25,8 @@ const expectedPaths = [
   '/auth/password-change',
   '/auth/password-reset-requests',
   '/auth/password-resets',
+  '/admin/content',
+  '/admin/content/{id}',
   '/admin/content/{id}/publish',
   '/admin/content/{id}/hide',
   '/topics',
@@ -71,6 +73,8 @@ const writeOperations = [
   ['/invitation-requests/{requestId}', 'delete'],
   ['/invitation-requests/{requestId}/responses', 'post'],
   ['/guest-trials', 'post'],
+  ['/admin/content', 'post'],
+  ['/admin/content/{id}', 'patch'],
   ['/admin/content/{id}/publish', 'post'],
   ['/admin/content/{id}/hide', 'post'],
   ['/me/saved-items', 'post'],
@@ -199,6 +203,8 @@ describe('OpenAPI contract', () => {
 
   it('documents RateLimited (429) on admin content and invitation mutations', () => {
     for (const [path, method] of [
+      ['/admin/content', 'post'],
+      ['/admin/content/{id}', 'patch'],
       ['/admin/content/{id}/publish', 'post'],
       ['/admin/content/{id}/hide', 'post'],
       ['/invitations/{invitationId}', 'delete'],
@@ -209,6 +215,33 @@ describe('OpenAPI contract', () => {
         $ref: '#/components/responses/RateLimited',
       });
     }
+  });
+
+  it('documents optional landmark IDs for admin drafts and published topics', () => {
+    const { schemas } = document.components;
+    const idSchema = { $ref: '#/components/schemas/LandmarkAssetId' };
+    for (const schema of [
+      schemas.ContentDraftPayload,
+      schemas.TopicSummary,
+      schemas.TopicVersionDetail,
+    ]) {
+      expect(schema.properties.landmarkAssetId).toMatchObject(idSchema);
+      expect(schema.required ?? []).not.toContain('landmarkAssetId');
+    }
+    expect(schemas.LandmarkAssetId.type).toBe('string');
+  });
+
+  it('documents the optional published topic key and private admin fallback', () => {
+    const { schemas } = document.components;
+    for (const schema of [schemas.TopicSummary, schemas.TopicVersionDetail]) {
+      expect(schema.properties.topicKey).toMatchObject({ type: 'string' });
+      expect(schema.required).not.toContain('topicKey');
+      expect(schema.properties).not.toHaveProperty('publishedPayload');
+    }
+    expect(schemas.ContentItem.properties.publishedPayload).toMatchObject({
+      $ref: '#/components/schemas/ContentDraftPayload',
+    });
+    expect(schemas.ContentItem.required).not.toContain('publishedPayload');
   });
 
   it('documents safety block and report endpoints per 07 §10', () => {

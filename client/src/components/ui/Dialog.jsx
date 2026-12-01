@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
-import chiikawaPeek from '../../assets/mascots/chiikawa-peek.webp';
+import { AssetImage } from '../assets/AssetImage.jsx';
 import { IconButton } from './controls.jsx';
 
 const focusableSelector = [
@@ -151,9 +151,9 @@ export function Dialog({
       onKeyDown={handleKeyDown}
     >
       {appearance === 'sticker' ? (
-        <img
+        <AssetImage
           className="ck-dialog__sticker-top"
-          src={chiikawaPeek}
+          assetId="mascot_chiikawa_peek"
           alt=""
           width="82"
           height="82"

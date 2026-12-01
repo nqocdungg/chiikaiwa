@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   configure,
   fireEvent,
@@ -80,33 +81,177 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('switches the catalog filter without reusing the previous cursor', async () => {
+it('greets from the clicked topic, including the initially selected topic', async () => {
+  const second = { ...topic, id: 'second', title: 'Mua sắm' };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topics') return response({ items: [topic, second] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  open('/topics');
+  const firstButton = await screen.findByRole('button', {
+    name: topic.title + ', N5',
+  });
+  const secondButton = screen.getByRole('button', { name: 'Mua sắm, N5' });
+  const greeting = () =>
+    globalThis.document.querySelectorAll(
+      '.ck-topic-greeting[data-open="true"]',
+    );
+  expect(greeting()).toHaveLength(0);
+  fireEvent.click(firstButton);
+  expect(greeting()).toHaveLength(1);
+  expect(firstButton.parentElement?.contains(greeting()[0] ?? null)).toBe(true);
+  expect(greeting()[0]?.querySelector('img')).toHaveAttribute(
+    'data-asset-id',
+    'mascot_chiikawa_peek',
+  );
+  fireEvent.click(secondButton);
+  expect(greeting()).toHaveLength(1);
+  expect(secondButton.parentElement?.contains(greeting()[0] ?? null)).toBe(
+    true,
+  );
+  const previous = greeting()[0];
+  fireEvent.click(secondButton);
+  expect(greeting()).toHaveLength(1);
+  expect(greeting()[0]).not.toBe(previous);
+  expect(secondButton).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('shows up to five topics per island and resets pagination when the level changes', async () => {
+  const topics = Array.from({ length: 6 }, (_, index) => ({
+    ...topic,
+    id: 'topic-' + index,
+    versionId: 'version-' + index,
+    title: topic.title + ' ' + (index + 1),
+  }));
+  const filteredTopic = {
+    ...topic,
+    title: 'Tìm đường đến nhà ga',
+    level: 'N4',
+  };
   const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me') return response(user);
     if (path === '/topics')
-      return response({ items: [topic], nextCursor: 'page-two' });
+      return response({ items: topics.slice(0, 5), nextCursor: 'page-two' });
+    if (path === '/topics?cursor=page-two')
+      return response({ items: topics.slice(5) });
     if (path === '/topics?level=N4')
-      return response({
-        items: [{ ...topic, title: 'Tìm đường đến nhà ga', level: 'N4' }],
-      });
-    throw new Error(`Unexpected GET ${path}`);
+      return response({ items: [filteredTopic] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  open('/topics');
+  expect(
+    await screen.findByRole('heading', { name: topics[0]?.title }),
+  ).toBeVisible();
+  const map = screen.getByRole('list', { name: 'Bộ chủ đề trên đảo' });
+  expect(within(map).getAllByRole('button')).toHaveLength(5);
+  fireEvent.click(
+    within(map).getByRole('button', {
+      name: new RegExp(topics[2]?.title ?? ''),
+    }),
+  );
+  expect(screen.getByRole('heading', { name: topics[2]?.title })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Bắt đầu học' })).toHaveAttribute(
+    'href',
+    '/topics/version-2',
+  );
+  const terrain = globalThis.document.querySelector('.ck-topic-map__terrain');
+  expect(screen.queryByTestId('island-catch')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Trang đảo tiếp theo' }));
+  const catchOnNext = screen.getByTestId('island-catch');
+  expect(within(map).getAllByRole('button')).toHaveLength(1);
+  expect(screen.getByText('Đảo 2', { exact: true })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Bắt đầu học' })).toHaveAttribute(
+    'href',
+    '/topics/version-5',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Trang đảo 2' }));
+  expect(screen.getByText('Đảo 2', { exact: true })).toBeVisible();
+  expect(screen.getByTestId('island-catch')).toBe(catchOnNext);
+  fireEvent.click(screen.getByRole('button', { name: 'Trang đảo 1' }));
+  expect(screen.getByTestId('island-catch')).not.toBe(catchOnNext);
+  expect(screen.getByText('Đảo 1', { exact: true })).toBeVisible();
+  expect(globalThis.document.querySelector('.ck-topic-map__terrain')).toBe(
+    terrain,
+  );
+
+  const filters = screen.getByRole('group', { name: 'Trình độ' });
+  expect(within(filters).getAllByRole('button')).toHaveLength(6);
+  const n4 = within(filters).getByRole('button', { name: 'N4' });
+  fireEvent.click(n4);
+  expect(n4).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    await screen.findByRole('heading', { name: filteredTopic.title }),
+  ).toBeVisible();
+  expect(screen.getByText('Đảo 1', { exact: true })).toBeVisible();
+  expect(screen.queryByTestId('island-catch')).toBeNull();
+  expect(globalThis.document.querySelector('.ck-topic-map__terrain')).toBe(
+    terrain,
+  );
+  expect(get.mock.calls.map(([path]) => path)).toContain('/topics?level=N4');
+  expect(screen.getByRole('link', { name: 'Bắt đầu học' })).toHaveAttribute(
+    'href',
+    '/topics/deck-version',
+  );
+});
+
+it('opens search inline and restores focus when it closes', async () => {
+  const secondTopic = {
+    ...topic,
+    id: 'travel',
+    title: 'Đi du lịch',
+    landmarkAssetId: 'landmark_hotel_001',
+  };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topics') return response({ items: [topic, secondTopic] });
+    throw new Error('Unexpected GET ' + path);
   });
   open('/topics');
   expect(
     await screen.findByRole('heading', { name: topic.title }),
   ).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Xem thêm' })).toBeEnabled();
-  fireEvent.change(screen.getByLabelText('Trình độ'), {
-    target: { value: 'N4' },
-  });
+
   expect(
-    await screen.findByRole('heading', { name: 'Tìm đường đến nhà ga' }),
+    screen.getByRole('button', { name: 'Đi du lịch, N5' }).querySelector('img'),
+  ).toHaveAttribute('data-asset-id', 'landmark_hotel_001');
+  expect(
+    screen
+      .getByRole('button', { name: topic.title + ', N5' })
+      .querySelector('img'),
+  ).toHaveAttribute('data-asset-id', 'landmark_cafe_001');
+
+  const search = screen.getByRole('button', { name: 'Tìm bộ chủ đề' });
+  expect(search).toHaveTextContent(/^$/u);
+  fireEvent.click(search);
+  const field = screen.getByRole('searchbox', { name: 'Từ khóa' });
+  expect(field).toHaveFocus();
+  fireEvent.change(field, { target: { value: 'du lịch' } });
+  fireEvent.keyDown(field, { key: 'Escape' });
+  expect(search).toHaveAttribute('aria-expanded', 'false');
+  expect(search).toHaveFocus();
+
+  fireEvent.click(search);
+  const reopened = screen.getByRole('searchbox', { name: 'Từ khóa' });
+  expect(reopened).toHaveValue('');
+  fireEvent.change(reopened, { target: { value: 'du lịch' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+  expect(
+    await screen.findByRole('heading', { name: secondTopic.title }),
   ).toBeVisible();
-  expect(screen.queryByRole('heading', { name: topic.title })).toBeNull();
-  expect(get.mock.calls.map(([path]) => path)).toContain('/topics?level=N4');
-  expect(
-    screen.getByRole('link', { name: 'Xem học liệu: Tìm đường đến nhà ga' }),
-  ).toHaveAttribute('href', '/topics/deck-version');
+  expect(search).toHaveAttribute('aria-expanded', 'false');
+  expect(search).toHaveFocus();
+
+  fireEvent.click(search);
+  expect(screen.getByRole('searchbox', { name: 'Từ khóa' })).toHaveValue(
+    'du lịch',
+  );
+  expect(screen.getByRole('button', { name: 'N4' })).toBeVisible();
+  fireEvent.pointerDown(
+    screen.getByRole('heading', { name: secondTopic.title }),
+  );
+  expect(search).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('keeps one learner header mounted when navigating from home to library and history', async () => {
@@ -196,10 +341,63 @@ it('opens only the deck of the guest trial from the catalog', async () => {
   expect(screen.queryByLabelText('Trình độ')).toBeNull();
 });
 
+it.each([true, false])(
+  'updates the bookmark immediately without a spinner while save succeeds=%s',
+  async (succeeds) => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return response(user);
+      if (path === '/topic-versions/deck-version') return response(detail);
+      if (path === '/topic-versions/deck-version/knowledge')
+        return response({ items: [word] });
+      if (path === '/me/saved-items') return response({ items: [] });
+      throw new Error('Unexpected GET ' + path);
+    });
+    let finish = () => {};
+    const gate = new Promise((resolve) => {
+      finish = () => resolve(null);
+    });
+    const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+      await gate;
+      if (!succeeds)
+        throw new ApiError({ code: 'TIMEOUT', status: 0, message: 'Timeout' });
+      return response(saved);
+    });
+    open('/topics/deck-version');
+    const bookmark = await screen.findByRole('button', {
+      name: 'Lưu ' + word.expression,
+    });
+    await waitFor(() => expect(bookmark).toBeEnabled());
+    fireEvent.click(bookmark);
+    expect(bookmark).toHaveAttribute('aria-pressed', 'true');
+    expect(bookmark).toHaveAccessibleName('Bỏ lưu ' + word.expression);
+    expect(bookmark).not.toHaveAttribute('aria-busy');
+    expect(bookmark.querySelector('.ck-button__spinner')).toBeNull();
+    expect(bookmark.querySelector('path')).toHaveAttribute(
+      'fill',
+      'currentColor',
+    );
+    fireEvent.click(bookmark);
+    expect(post).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Đã lưu' })).toBeDisabled();
+    await act(async () => {
+      finish();
+      await gate;
+    });
+    expect(screen.getByRole('button', { name: 'Đã lưu' })).toBeEnabled();
+    expect(bookmark).toHaveAttribute('aria-pressed', String(succeeds));
+    if (!succeeds)
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Chưa xác nhận được kết quả',
+      );
+  },
+);
+
 it('retries an uncertain save with the same key and unsaves using the saved-item version', async () => {
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me') return response(user);
     if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/knowledge/knowledge?versionId=word-old')
+      return response(word);
     if (path === '/topic-versions/deck-version/knowledge')
       return response({ items: [word] });
     if (path === '/me/saved-items') return response({ items: [] });
@@ -395,6 +593,8 @@ it('paginates sources and opens a knowledge item from the original revision', as
         ],
       });
     if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/knowledge/knowledge?versionId=word-old')
+      return response(word);
     if (path === '/topic-versions/deck-version/knowledge')
       return response({ items: [word] });
     throw new Error(`Unexpected GET ${path}`);
@@ -426,4 +626,404 @@ it('paginates sources and opens a knowledge item from the original revision', as
   expect(get.mock.calls.map(([path]) => path)).toContain(
     '/topic-versions/deck-version/knowledge',
   );
+});
+
+it('shows Japanese quiz questions and answers, then Vietnamese explanations after submitting', async () => {
+  const question = {
+    questionVersionId: 'question-v3',
+    type: 'multipleChoice',
+    prompt: '値段を聞くとき、何と言いますか。',
+    options: [
+      { id: 'a', text: 'いくらですか。' },
+      { id: 'b', text: 'どこですか。' },
+    ],
+  };
+  const explanation = 'Dùng いくらですか để hỏi giá.';
+  const attempt = {
+    id: 'attempt',
+    deckVersionId: topic.versionId,
+    status: 'inProgress',
+    version: 0,
+    questions: [question],
+    total: 1,
+  };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/quizzes/attempt') return response(attempt);
+    throw new Error('Unexpected GET ' + path);
+  });
+  const submit = vi.spyOn(api, 'post').mockResolvedValue(
+    response({
+      ...attempt,
+      status: 'submitted',
+      score: 1,
+      answers: [
+        { questionVersionId: question.questionVersionId, optionId: 'a' },
+      ],
+      results: [
+        {
+          questionVersionId: question.questionVersionId,
+          isCorrect: true,
+          correctOptionId: 'a',
+          explanation,
+          knowledgeVersionIds: [],
+        },
+      ],
+    }),
+  );
+  open('/topics/' + topic.versionId + '/quiz?attempt=attempt');
+
+  expect(await screen.findByText(question.prompt)).toHaveAttribute(
+    'lang',
+    'ja',
+  );
+  expect(screen.getByText(question.options[0].text)).toHaveAttribute(
+    'lang',
+    'ja',
+  );
+  expect(screen.queryByText(explanation)).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole('radio', { name: question.options[0].text }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+  expect(await screen.findByText(explanation)).toHaveAttribute('lang', 'vi');
+  expect(
+    screen
+      .getAllByText(question.options[0].text)
+      .every((node) => node.lang === 'ja'),
+  ).toBe(true);
+  expect(submit).toHaveBeenCalledOnce();
+});
+
+it('separates vocabulary and grammar without mixing their cards', async () => {
+  const vocabulary = {
+    ...word,
+    id: 'station',
+    versionId: 'station-v1',
+    type: 'vocabulary',
+    expression: '駅',
+    reading: 'えき',
+  };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/topic-versions/deck-version/knowledge')
+      return response({ items: [vocabulary, word] });
+    if (path === '/me/saved-items') return response({ items: [] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  open('/topics/deck-version');
+  expect(await screen.findByText('駅')).toBeVisible();
+  expect(
+    globalThis.document.querySelector('.ck-classroom__landmark img'),
+  ).toHaveAttribute(
+    'src',
+    expect.stringContaining('/assets/chiikaiwa/pastel-v1/'),
+  );
+  expect(screen.queryByText(word.expression)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Ngữ pháp' }));
+  expect(screen.getByText(word.expression)).toBeVisible();
+  expect(screen.queryByText('駅')).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Flashcard' })).toHaveAttribute(
+    'href',
+    '/topics/deck-version/flashcard',
+  );
+});
+
+it('filters saved knowledge within the selected tab and updates after unsaving', async () => {
+  const vocabulary = {
+    ...word,
+    id: 'station',
+    versionId: 'station-v1',
+    type: 'vocabulary',
+    expression: '駅',
+    reading: 'えき',
+  };
+  const unsaved = { ...vocabulary, id: 'train', expression: '電車' };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/topic-versions/deck-version/knowledge')
+      return response({ items: [vocabulary, unsaved, word] });
+    if (path === '/me/saved-items')
+      return response({
+        items: [
+          saved,
+          { ...saved, id: 'saved-station', knowledge: vocabulary },
+        ],
+      });
+    throw new Error('Unexpected GET ' + path);
+  });
+  vi.spyOn(api, 'delete').mockResolvedValue(response(null));
+  open('/topics/deck-version');
+  expect(await screen.findByText('電車')).toBeVisible();
+  const filter = screen.getByRole('button', { name: 'Đã lưu' });
+  await waitFor(() => expect(filter).toBeEnabled());
+  fireEvent.click(filter);
+  expect(filter).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('駅')).toBeVisible();
+  expect(screen.queryByText('電車')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Ngữ pháp' }));
+  expect(filter).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText(word.expression)).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Bỏ lưu ' + word.expression }),
+  );
+  expect(
+    await screen.findByText('Chưa có kiến thức đã lưu ở tab này.'),
+  ).toBeVisible();
+  expect(screen.queryByText(word.expression)).not.toBeInTheDocument();
+  fireEvent.click(filter);
+  expect(screen.getByText(word.expression)).toBeVisible();
+  expect(filter).toHaveAttribute('aria-pressed', 'false');
+});
+
+it('flips a topic card only after reveal and sends the server review ticket unchanged', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/knowledge/knowledge?versionId=word-old')
+      return response(word);
+    if (path === '/topic-versions/deck-version/knowledge')
+      return response({ items: [word] });
+    if (path === '/me/saved-items') return response({ items: [] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  const post = vi.spyOn(api, 'post').mockImplementation(async (path, body) => {
+    if (path === '/study/cards/query')
+      return response({
+        items: [
+          {
+            cardKey: 'knowledge:' + word.id,
+            front: word.expression,
+            contentVersionId: word.versionId,
+            progress: { state: 'new' },
+          },
+        ],
+      });
+    if (path === '/study/cards/reveal')
+      return response({
+        back: 'Nghĩa và ví dụ đã xác nhận',
+        reviewTicket: 'signed-ticket',
+        preview: [1, 2, 3].map((rating) => ({
+          rating,
+          dueAt: '2026-12-02T00:00:00Z',
+        })),
+      });
+    if (path === '/study/reviews')
+      return response({
+        progress: { state: 'learning', dueAt: '2026-12-02T00:00:00Z' },
+      });
+    throw new Error('Unexpected POST ' + path + JSON.stringify(body));
+  });
+  open('/topics/deck-version/flashcard');
+  expect(await screen.findByLabelText('Mới: 1')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /^Again/ }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Mở đáp án' }));
+  expect(await screen.findByText('Nghĩa và ví dụ đã xác nhận')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^Good/ }));
+  await waitFor(() =>
+    expect(
+      post.mock.calls.some(
+        ([path, body]) =>
+          path === '/study/reviews' &&
+          typeof body === 'object' &&
+          body !== null &&
+          'reviewTicket' in body &&
+          body.reviewTicket === 'signed-ticket' &&
+          'rating' in body &&
+          body.rating === 3,
+      ),
+    ).toBe(true),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Xem mặt trước' }));
+  expect(await screen.findByLabelText('Đang học: 1')).toBeVisible();
+});
+
+it('preserves the current quiz draft across topic study tabs without submitting', async () => {
+  const quiz = {
+    id: 'draft-quiz',
+    deckVersionId: 'deck-version',
+    status: 'inProgress',
+    version: 0,
+    total: 2,
+    questions: [0, 1].map((i) => ({
+      questionVersionId: 'q' + i,
+      type: 'multipleChoice',
+      prompt: '質問' + i,
+      options: [
+        { id: 'a', text: '駅' },
+        { id: 'b', text: '電車' },
+      ],
+    })),
+  };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/quizzes/draft-quiz') return response(quiz);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/knowledge/knowledge?versionId=word-old')
+      return response(word);
+    if (path === '/topic-versions/deck-version/knowledge')
+      return response({ items: [word] });
+    if (path === '/me/saved-items') return response({ items: [] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  const post = vi.spyOn(api, 'post');
+  open('/topics/deck-version/quiz?attempt=draft-quiz');
+  fireEvent.click(await screen.findByRole('radio', { name: '駅' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Câu 2, chưa trả lời' }));
+  fireEvent.click(screen.getByRole('radio', { name: '電車' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Kiến thức' }));
+  await screen.findByText(word.expression);
+  fireEvent.click(screen.getByRole('link', { name: 'Quiz' }));
+  expect(await screen.findByRole('radio', { name: '電車' })).toBeChecked();
+  expect(
+    screen.getByRole('button', { name: 'Câu 1, đã trả lời' }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Câu 2, đã trả lời' }),
+  ).toBeVisible();
+  expect(post).not.toHaveBeenCalled();
+});
+
+it('keeps an uncertain quiz submission frozen and retries it with the original key', async () => {
+  const quiz = {
+    id: 'uncertain',
+    deckVersionId: 'deck-version',
+    status: 'inProgress',
+    version: 4,
+    total: 1,
+    questions: [
+      { questionVersionId: 'q', type: 'shortAnswer', prompt: '駅の読み方は？' },
+    ],
+  };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/quizzes/uncertain') return response(quiz);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    throw new Error('Unexpected GET ' + path);
+  });
+  const post = vi
+    .spyOn(api, 'post')
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'TIMEOUT', status: 0, message: 'Timeout' }),
+    )
+    .mockResolvedValueOnce(
+      response({
+        ...quiz,
+        status: 'submitted',
+        score: 1,
+        answers: [{ questionVersionId: 'q', text: 'えき' }],
+        results: [
+          {
+            questionVersionId: 'q',
+            isCorrect: true,
+            acceptedAnswers: ['えき'],
+            explanation: '駅 đọc là えき.',
+            knowledgeVersionIds: [],
+          },
+        ],
+      }),
+    );
+  open('/topics/deck-version/quiz?attempt=uncertain');
+  fireEvent.change(await screen.findByRole('textbox'), {
+    target: { value: 'えき' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+  const retry = await screen.findByRole('button', { name: 'Thử nộp lại' });
+  expect(screen.getByRole('textbox')).toBeDisabled();
+  fireEvent.click(screen.getByRole('link', { name: 'Flashcard' }));
+  expect(screen.getByRole('textbox')).toBeInTheDocument();
+  fireEvent.click(retry);
+  expect(await screen.findByText('駅 đọc là えき.')).toBeVisible();
+  expect(post.mock.calls).toHaveLength(2);
+  expect(post.mock.calls[1]?.[1]).toEqual(post.mock.calls[0]?.[1]);
+  expect(post.mock.calls[1]?.[2]?.idempotencyKey).toBe(
+    post.mock.calls[0]?.[2]?.idempotencyKey,
+  );
+});
+
+it('bookmarks the deck source revision while displaying the latest study revision', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/topic-versions/deck-version/knowledge')
+      return response({ items: [word] });
+    if (path === '/knowledge/knowledge?versionId=word-new')
+      return response({ ...word, versionId: 'word-new' });
+    if (path === '/me/saved-items') return response({ items: [] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  const post = vi.spyOn(api, 'post').mockImplementation(async (path) => {
+    if (path === '/study/cards/query')
+      return response({
+        items: [
+          {
+            cardKey: 'knowledge:knowledge',
+            front: word.expression,
+            contentVersionId: 'word-new',
+            progress: { state: 'new' },
+          },
+        ],
+      });
+    if (path === '/me/saved-items') return response(saved);
+    throw new Error('Unexpected POST ' + path);
+  });
+  open('/topics/deck-version/flashcard');
+  const save = await screen.findByRole('button', {
+    name: 'Lưu ' + word.expression,
+  });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(
+      post.mock.calls.find(([path]) => path === '/me/saved-items')?.[1],
+    ).toEqual({
+      knowledgeVersionId: 'word-old',
+      deckVersionId: 'deck-version',
+    }),
+  );
+});
+
+it('keeps reading from the revealed answer when metadata cannot be loaded', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/topic-versions/deck-version/knowledge')
+      return response({ items: [word] });
+    if (path.startsWith('/knowledge/'))
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN',
+        message: 'Không đọc được metadata.',
+      });
+    if (path === '/me/saved-items') return response({ items: [] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  vi.spyOn(api, 'post').mockImplementation(async (path) => {
+    if (path === '/study/cards/query')
+      return response({
+        items: [
+          {
+            cardKey: 'knowledge:knowledge',
+            front: word.expression,
+            contentVersionId: 'word-new',
+            progress: { state: 'new' },
+          },
+        ],
+      });
+    if (path === '/study/cards/reveal')
+      return response({
+        back: 'Nghĩa\n\nCách đọc: えき',
+        reviewTicket: 'ticket',
+        preview: [],
+      });
+    throw new Error('Unexpected POST ' + path);
+  });
+  open('/topics/deck-version/flashcard');
+  await screen.findByRole('alert');
+  fireEvent.click(await screen.findByRole('button', { name: 'Mở đáp án' }));
+  expect(await screen.findByText('Cách đọc: えき')).toBeVisible();
 });

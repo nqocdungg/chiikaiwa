@@ -1,0 +1,262 @@
+[
+  {
+    "id": "landmark_cafe_001",
+    "type": "landmark",
+    "category": "cafe",
+    "file": "landmark_cafe_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_cottage_001",
+    "type": "landmark",
+    "category": "cottage",
+    "file": "landmark_cottage_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_station_001",
+    "type": "landmark",
+    "category": "station",
+    "file": "landmark_station_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_shopping_001",
+    "type": "landmark",
+    "category": "shopping",
+    "file": "landmark_shopping_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_restaurant_001",
+    "type": "landmark",
+    "category": "restaurant",
+    "file": "landmark_restaurant_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_clinic_001",
+    "type": "landmark",
+    "category": "clinic",
+    "file": "landmark_clinic_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_school_001",
+    "type": "landmark",
+    "category": "school",
+    "file": "landmark_school_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_campsite_001",
+    "type": "landmark",
+    "category": "campsite",
+    "file": "landmark_campsite_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_rental_001",
+    "type": "landmark",
+    "category": "rental",
+    "file": "landmark_rental_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_post_office_001",
+    "type": "landmark",
+    "category": "post_office",
+    "file": "landmark_post_office_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_workshop_001",
+    "type": "landmark",
+    "category": "workshop",
+    "file": "landmark_workshop_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_office_001",
+    "type": "landmark",
+    "category": "office",
+    "file": "landmark_office_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_town_hall_001",
+    "type": "landmark",
+    "category": "town_hall",
+    "file": "landmark_town_hall_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_greenhouse_001",
+    "type": "landmark",
+    "category": "greenhouse",
+    "file": "landmark_greenhouse_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_technology_001",
+    "type": "landmark",
+    "category": "technology",
+    "file": "landmark_technology_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_library_001",
+    "type": "landmark",
+    "category": "library",
+    "file": "landmark_library_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_hotel_001",
+    "type": "landmark",
+    "category": "hotel",
+    "file": "landmark_hotel_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_bakery_001",
+    "type": "landmark",
+    "category": "bakery",
+    "file": "landmark_bakery_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_festival_001",
+    "type": "landmark",
+    "category": "festival",
+    "file": "landmark_festival_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  },
+  {
+    "id": "landmark_flower_shop_001",
+    "type": "landmark",
+    "category": "flower_shop",
+    "file": "landmark_flower_shop_001.png",
+    "styleVersion": "pastel-v1",
+    "width": 512,
+    "height": 512,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.8984375
+    }
+  }
+]
