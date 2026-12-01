@@ -2,10 +2,11 @@ import approvedLandmarks from './landmarks-pastel-v1.json' with { type: 'json' }
 import approvedMetadata from './landmark-metadata.json' with { type: 'json' };
 import legacyAssignments from './legacy-topic-landmarks.json' with { type: 'json' };
 import catalog from './catalog.json' with { type: 'json' };
+import sceneLibrary from './scenes-pastel-v1.json' with { type: 'json' };
 import islandTemplates from './island-templates.json' with { type: 'json' };
 
 /** @typedef {'landmark'|'mascot'|'environment'|'prop'|'sticker'|'scene'|'island-template'} AssetType */
-/** @typedef {{id: string, type: AssetType, category: string, label: string, path: string, tags: string[], status: 'active'|'deprecated', styleVersion: string, width?: number, height?: number, anchor?: {x: number, y: number}, companionId?: string}} Asset */
+/** @typedef {{id: string, type: AssetType, category: string, label: string, path: string, tags: string[], status: 'active'|'deprecated', styleVersion: string, width?: number, height?: number, anchor?: {x: number, y: number}, companionId?: string, landmarkId?: string}} Asset */
 /** @typedef {{id?: string, contentId?: string, topicKey?: string, title?: string, description?: string, landmarkAssetId?: string}} TopicAssetInput */
 
 const metadata =
@@ -14,6 +15,9 @@ const metadata =
   );
 const legacy = /** @type {Record<string, string>} */ (legacyAssignments);
 const fallbackLandmarkId = 'landmark_cottage_001';
+const sceneForLandmark = new Map(
+  sceneLibrary.map((scene) => [scene.landmarkId, scene.id]),
+);
 
 /** @type {Array<Omit<Asset, 'path' | 'label' | 'tags' | 'type' | 'status'> & {file: string, type: string, label?: string, tags?: string[], status?: Asset['status']}>} */
 const landmarkEntries = approvedLandmarks;
@@ -25,11 +29,12 @@ export const assets = [
     type: /** @type {const} */ ('landmark'),
     label: entry.label ?? metadata[entry.category]?.label ?? entry.category,
     tags: entry.tags ?? metadata[entry.category]?.tags ?? [],
-    companionId: entry.companionId ?? metadata[entry.category]?.companionId,
+    companionId: entry.companionId,
     path: '/assets/chiikaiwa/pastel-v1/' + entry.file,
     status: entry.status ?? 'active',
   })),
   .../** @type {Asset[]} */ (catalog),
+  .../** @type {Asset[]} */ (sceneLibrary),
   ...islandTemplates.map(
     ({ id, label, category, tags, status, styleVersion }) => ({
       id,
@@ -42,7 +47,17 @@ export const assets = [
       path: 'shared/asset-library/island-templates.json',
     }),
   ),
-];
+].map((asset) =>
+  asset.type === 'landmark'
+    ? {
+        ...asset,
+        companionId:
+          asset.companionId ??
+          sceneForLandmark.get(asset.id) ??
+          metadata[asset.category]?.companionId,
+      }
+    : asset,
+);
 
 const byId = new Map(assets.map((asset) => [asset.id, asset]));
 if (byId.size !== assets.length) throw new Error('Asset IDs must be unique');

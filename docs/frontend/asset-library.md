@@ -8,7 +8,8 @@ Asset Library cho phép nhiều màn hình dùng một hình minh họa qua mộ
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Registry](../../shared/asset-library/registry.js)                        | Tra cứu theo ID, lọc theo loại và category, tìm theo tên hoặc tag, phân giải landmark phù hợp cho một chủ đề.                                                                                  |
 | [Manifest pastel-v1](../../shared/asset-library/landmarks-pastel-v1.json) | Lưu 20 ID đã duyệt, tên tệp, kích thước gốc, nhóm minh họa, phiên bản phong cách và điểm neo. Các PNG gốc nằm trong [thư mục tĩnh pastel-v1](../../client/public/assets/chiikaiwa/pastel-v1/). |
-| [Metadata landmark](../../shared/asset-library/landmark-metadata.json)    | Bổ sung nhãn tiếng Việt, tag gợi ý và minh họa đi kèm theo category.                                                                                                                           |
+| [Metadata landmark](../../shared/asset-library/landmark-metadata.json)    | Bổ sung nhãn tiếng Việt và tag gợi ý theo category.                                                                                                                                            |
+| [Scene pastel-v1](../../shared/asset-library/scenes-pastel-v1.json)       | Đăng ký 20 scene riêng cho 20 landmark bằng `landmarkId`, cùng Asset ID, kích thước và đường dẫn WebP.                                                                                         |
 | [Danh mục dùng chung](../../shared/asset-library/catalog.json)            | Đăng ký các asset bổ sung cho các màn hình và giữ metadata của asset đã có.                                                                                                                    |
 | [Island Template](../../shared/asset-library/island-templates.json)       | Lưu điểm neo, đường đi, địa hình và tham chiếu các hình ven bờ. Số điểm neo quyết định sức chứa của một trang.                                                                                 |
 | [AssetImage](../../client/src/components/assets/AssetImage.jsx)           | Hiển thị tài nguyên từ registry trên React, cùng kích thước gốc nếu manifest đã cung cấp.                                                                                                      |
@@ -16,6 +17,8 @@ Asset Library cho phép nhiều màn hình dùng một hình minh họa qua mộ
 Một bản ghi gồm `id`, `type`, `category`, `label`, `path`, `tags`, `status` và `styleVersion`. Kích thước, điểm neo và Asset ID của minh họa đi kèm là tùy chọn. Registry hỗ trợ `landmark`, `mascot`, `environment`, `prop`, `sticker`, `scene` và `island-template`. ID của template dẫn đến dữ liệu bố cục. Component ảnh dùng cho sáu nhóm còn lại. Trang chủ, trang giới thiệu, trang xác thực và các mascot đang dùng ở thanh điều hướng cũng tham chiếu danh mục này.
 
 Các PNG của bộ pastel-v1 được chép nguyên từ ZIP. Điểm neo của manifest cho biết phần chân công trình nằm ở đâu trong khung ảnh trong suốt. Kho chủ đề dùng điểm đó để căn hình trên đảo và làm gốc chuyển động.
+
+Scene dùng trong đảo và panel nằm tại `client/src/assets/library/island/scenes/`, cùng nhánh với địa hình, cảnh ven bờ và các tài nguyên của đảo. Các bộ công trình PNG đã duyệt tiếp tục nằm trong `client/public/assets/chiikaiwa/pastel-v1/` theo manifest gốc. Asset ID và quan hệ landmark–scene độc lập với cách lưu tệp.
 
 ## Chọn hình cho bộ chủ đề
 
@@ -62,8 +65,12 @@ Thêm tệp và bản ghi manifest là đủ để tài nguyên xuất hiện sa
 
 Ở Kho chủ đề, `resolveTopicLandmark(topic)` trả về bản ghi cho công trình và component ảnh hiển thị theo `id`. Tệp công trình, địa hình, mascot, biển tên và trạng thái tương tác có các thành phần riêng. Island Template quyết định điểm neo, còn Pop & Bloom áp dụng ở lớp công trình theo trang.
 
-Minh họa trong panel đi theo `companionId` của landmark đã phân giải, không theo ID hay thứ tự bộ chủ đề seed. Với bộ pastel-v1, giá trị này lấy từ bản ghi landmark hoặc metadata của category trong `landmark-metadata.json`. Companion loại `scene` hiển thị nguyên cảnh; loại `mascot` được ghép cạnh công trình. Khi chưa có companion hợp lệ, panel chỉ hiển thị công trình. Một số landmark dùng chung scene hoặc mascot hiện có.
+Minh họa trong panel đi theo `companionId` của landmark đã phân giải, không theo ID, tên hay thứ tự bộ chủ đề seed. Bộ Scene pastel-v1 có một scene riêng cho mỗi landmark. Registry dùng `landmarkId` trong manifest scene để gắn `companionId` cho nhà tương ứng. Các Asset ID scene đã có được giữ ổn định khi chuyển sang thư mục tài nguyên mới.
 
-Khi admin đổi landmark, minh họa trong panel cũng đổi theo sau khi xuất bản revision mới. Chủ đề seed mới có thể chọn một landmark hiện có mà không sửa frontend. Khi bổ sung một landmark mới, đăng ký `companionId` nếu có hình đi kèm; nếu bỏ trống, hình công trình vẫn hiển thị được. Các ảnh trong panel giữ tỷ lệ gốc và nằm trọn trong khung, gồm cả cảnh ghép.
+Khi admin đổi landmark, minh họa trong panel cũng đổi theo sau khi xuất bản revision mới. Chủ đề seed mới chỉ cần chọn `landmarkAssetId` hiện có; không cần sửa frontend hoặc thêm mapping theo dữ liệu học liệu. Nếu một landmark mới chưa đăng ký scene, panel vẫn hiển thị hình công trình dự phòng.
+
+Để bổ sung scene, đặt tệp vào `client/src/assets/library/island/scenes/`, thêm bản ghi trong manifest scene với `type: scene`, Asset ID mới, `landmarkId` của nhà, `path`, `width`, `height`, category, tags và trạng thái. Mỗi nhà trong bộ hiện tại có một quan hệ riêng, được kiểm thử cùng khả năng tái sử dụng với các chủ đề chưa có trong seed.
+
+Bộ scene dùng nét nâu mềm, màu pastel và nhân vật Chiikawa theo ảnh tham chiếu. Scene nhà sinh hoạt giữ hình mẫu gốc; 19 scene còn lại có bố cục riêng phù hợp từng landmark. Website dùng WebP lossless giữ nguyên pixel so với bản gốc. Ảnh trong panel giữ tỷ lệ gốc và nằm trọn trong khung. Các scene được tổ chức trực tiếp dưới nhánh island/scenes; resolver nạp thư mục con qua Vite và xuất URL có hash khi build.
 
 `visitorId` của Đảo Chiikaiwa dùng `mascot_chiikawa_peek`, cùng hình với nút bắt đầu trên Home. Khi bấm một chủ đề, nhân vật nhô lên từ góc phải nút rồi vẫy tay. Hai lớp ảnh dùng chung nguồn, cắt phần tay bằng CSS để chuyển động riêng mà không sửa tệp gốc. Bấm lại phát lại lời chào; đổi chủ đề thu nhân vật cũ xuống. Đổi trang hoặc bộ lọc xóa trạng thái chào. Chế độ giảm chuyển động hiển thị tư thế tĩnh. Công trình vẫn căn giữa độc lập với mascot.

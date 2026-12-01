@@ -9,6 +9,38 @@ import {
 } from '../../shared/asset-library/registry.js';
 
 describe('asset registry', () => {
+  it('binds each approved landmark to its own reusable scene independently of topic data', () => {
+    const landmarks = searchAssets({ type: 'landmark' }).filter(
+      (asset) => asset.styleVersion === 'pastel-v1',
+    );
+    const sceneIds = new Set();
+    for (const landmark of landmarks) {
+      const scene = getAsset(landmark.companionId);
+      expect(scene).toMatchObject({ type: 'scene', landmarkId: landmark.id });
+      const first = resolveTopicLandmark({
+        id: 'new-seeded-topic',
+        title: 'Một nội dung hoàn toàn mới',
+        landmarkAssetId: landmark.id,
+      });
+      const second = resolveTopicLandmark({
+        id: 'another-topic',
+        title: 'Nội dung và mã khác',
+        topicKey: 'unrelated-key',
+        landmarkAssetId: landmark.id,
+      });
+      expect(first.companionId).toBe(scene?.id);
+      expect(second.companionId).toBe(scene?.id);
+      sceneIds.add(scene?.id);
+      expect(scene?.path).toMatch(/^library\/island\/scenes\//u);
+      expect(
+        readFileSync(
+          new URL('../../client/src/assets/' + scene?.path, import.meta.url),
+        ).length,
+      ).toBeGreaterThan(0);
+    }
+    expect(sceneIds.size).toBe(landmarks.length);
+  });
+
   it('registers all approved landmarks once with their original dimensions and anchors', () => {
     const landmarks = searchAssets({
       type: 'landmark',

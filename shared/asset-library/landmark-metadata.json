@@ -1,13 +1,11 @@
 {
   "cafe": {
     "label": "Quán cà phê",
-    "tags": ["quán cà phê", "tiệm trà", "đồ uống", "coffee"],
-    "companionId": "scene_cafe"
+    "tags": ["quán cà phê", "tiệm trà", "đồ uống", "coffee"]
   },
   "cottage": {
     "label": "Nhà sinh hoạt",
-    "tags": ["làm quen", "sở thích", "nhà ở", "sinh hoạt", "housing", "daily"],
-    "companionId": "scene_daily"
+    "tags": ["làm quen", "sở thích", "nhà ở", "sinh hoạt", "housing", "daily"]
   },
   "station": {
     "label": "Ga tàu",
@@ -18,38 +16,31 @@
       "giao thông",
       "tàu điện",
       "đồ thất lạc"
-    ],
-    "companionId": "scene_travel"
+    ]
   },
   "shopping": {
     "label": "Cửa hàng",
-    "tags": ["mua sắm", "siêu thị", "cửa hàng", "bán lẻ", "việc làm thêm"],
-    "companionId": "scene_market"
+    "tags": ["mua sắm", "siêu thị", "cửa hàng", "bán lẻ", "việc làm thêm"]
   },
   "restaurant": {
     "label": "Nhà hàng",
-    "tags": ["ăn uống", "nhà hàng", "gọi món", "ẩm thực"],
-    "companionId": "scene_market"
+    "tags": ["ăn uống", "nhà hàng", "gọi món", "ẩm thực"]
   },
   "clinic": {
     "label": "Phòng khám",
-    "tags": ["khám bệnh", "phòng khám", "bệnh viện", "y tế", "health"],
-    "companionId": "mascot_travel"
+    "tags": ["khám bệnh", "phòng khám", "bệnh viện", "y tế", "health"]
   },
   "school": {
     "label": "Trường học",
-    "tags": ["đại học", "trường học", "lớp học", "học tập"],
-    "companionId": "scene_study"
+    "tags": ["đại học", "trường học", "lớp học", "học tập"]
   },
   "campsite": {
     "label": "Khu cắm trại",
-    "tags": ["cắm trại", "dã ngoại", "chuyến đi cuối tuần", "picnic"],
-    "companionId": "mascot_travel"
+    "tags": ["cắm trại", "dã ngoại", "chuyến đi cuối tuần", "picnic"]
   },
   "rental": {
     "label": "Nhà cho thuê",
-    "tags": ["thuê nhà", "cho thuê", "căn hộ", "rental"],
-    "companionId": "mascot_reading"
+    "tags": ["thuê nhà", "cho thuê", "căn hộ", "rental"]
   },
   "post_office": {
     "label": "Bưu điện",
@@ -60,35 +51,23 @@
       "khiếu nại",
       "dịch vụ",
       "services"
-    ],
-    "companionId": "mascot_reading"
+    ]
   },
   "workshop": {
     "label": "Xưởng thủ công",
-    "tags": ["xưởng", "thủ công", "sửa chữa", "workshop"],
-    "companionId": "mascot_work"
+    "tags": ["xưởng", "thủ công", "sửa chữa", "workshop"]
   },
   "office": {
     "label": "Văn phòng",
-    "tags": [
-      "công sở",
-      "văn phòng",
-      "đàm phán",
-      "quản trị",
-      "hợp đồng",
-      "work"
-    ],
-    "companionId": "scene_business"
+    "tags": ["công sở", "văn phòng", "đàm phán", "quản trị", "hợp đồng", "work"]
   },
   "town_hall": {
     "label": "Tòa thị chính",
-    "tags": ["chính sách", "nguồn lực", "hành chính", "funding"],
-    "companionId": "mascot_reading"
+    "tags": ["chính sách", "nguồn lực", "hành chính", "funding"]
   },
   "greenhouse": {
     "label": "Nhà kính",
-    "tags": ["môi trường", "nhà kính", "cây xanh", "environment"],
-    "companionId": "mascot_travel"
+    "tags": ["môi trường", "nhà kính", "cây xanh", "environment"]
   },
   "technology": {
     "label": "Trung tâm công nghệ",
@@ -98,32 +77,26 @@
       "truyền thông",
       "thông tin",
       "media"
-    ],
-    "companionId": "mascot_work"
+    ]
   },
   "library": {
     "label": "Thư viện",
-    "tags": ["thư viện", "đọc sách", "sách", "library"],
-    "companionId": "scene_study"
+    "tags": ["thư viện", "đọc sách", "sách", "library"]
   },
   "hotel": {
     "label": "Khách sạn",
-    "tags": ["khách sạn", "đặt phòng", "lưu trú", "hotel"],
-    "companionId": "scene_travel"
+    "tags": ["khách sạn", "đặt phòng", "lưu trú", "hotel"]
   },
   "bakery": {
     "label": "Tiệm bánh",
-    "tags": ["tiệm bánh", "bánh mì", "bakery"],
-    "companionId": "mascot_ramen"
+    "tags": ["tiệm bánh", "bánh mì", "bakery"]
   },
   "festival": {
     "label": "Gian lễ hội",
-    "tags": ["lễ hội", "xã hội", "giá trị sống", "society"],
-    "companionId": "scene_daily"
+    "tags": ["lễ hội", "xã hội", "giá trị sống", "society"]
   },
   "flower_shop": {
     "label": "Tiệm hoa",
-    "tags": ["tiệm hoa", "hoa tươi", "cửa hàng hoa", "florist"],
-    "companionId": "mascot_shopping"
+    "tags": ["tiệm hoa", "hoa tươi", "cửa hàng hoa", "florist"]
   }
 }
