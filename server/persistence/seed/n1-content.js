@@ -203,11 +203,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b001',
       contentId: '67250000000000000000b001',
-      versionId: '67250000000000000000b101',
-      revision: 1,
+      versionId: '0723c0ecd413b04a67247175',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        'Khi muốn giải thích một cách trang trọng với đối tác rằng vì hoàn cảnh bất khả kháng nên công ty buộc phải thay đổi chính sách giá, mẫu câu nào sau đây là phù hợp nhất ở trình độ N1?',
+        'やむを得ない事情で価格方針の変更を迫られたことを、取引先に改まった表現で伝えるには、どの文が最も適切ですか。',
       options: [
         {
           id: 'opt_1',
@@ -230,11 +230,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b002',
       contentId: '67250000000000000000b002',
-      versionId: '67250000000000000000b102',
-      revision: 1,
+      versionId: '90be919172aca9829c0147c9',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Từ nào sau đây mang ý nghĩa 'đàm phán, thương thảo dàn xếp giữa hai bên có xung đột lợi ích để đi đến thỏa thuận chung'?",
+        '利害の異なる当事者が合意に向けて話し合うことを表す語はどれですか。',
       options: [
         { id: 'opt_1', text: '折衝（せっしょう）' },
         { id: 'opt_2', text: '雑談（ざつだん）' },
@@ -248,11 +248,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b003',
       contentId: '67250000000000000000b003',
-      versionId: '67250000000000000000b103',
-      revision: 1,
+      versionId: '56d1095964aaf5119bd20d29',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Điền trợ từ thích hợp vào chỗ trống trong mẫu câu N1: '輸送コストの高騰が、採算悪化（　）余儀なくさせた。'",
+        '（　）に入る助詞を書いてください。輸送コストの高騰が、採算悪化（　）余儀なくさせた。',
       acceptedAnswers: ['を', 'wo'],
       explanation:
         "Mẫu thể chủ động là 'Aが Bを余儀なくさせる' (A khiến cho B buộc phải xảy ra), trợ từ cần điền là 'を'.",
@@ -263,11 +263,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b004',
       contentId: '67250000000000000000b004',
-      versionId: '67250000000000000000b104',
-      revision: 1,
+      versionId: '119ef7cb9d08b09a2056ba62',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Khi đại diện đối tác muốn bày tỏ thái độ phẫn nộ và không hài lòng tột cùng trước cách phản hồi thiếu trách nhiệm của đối phương, câu nào dùng cấu trúc '〜極まりない' chính xác?",
+        '取引先の無責任な対応に強い憤りを示すには、「〜極まりない」を使ったどの文が適切ですか。',
       options: [
         {
           id: 'opt_1',
@@ -290,11 +290,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b005',
       contentId: '67250000000000000000b005',
-      versionId: '67250000000000000000b105',
-      revision: 1,
+      versionId: '214c6961f40c28a535152626',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Trong thư tạ lỗi gửi khách hàng sau sự cố, từ nào dùng để khiêm nhường chỉ 'sơ suất, thiếu sót do kỹ năng xử lý chưa chu đáo của phía mình'?",
+        '事故後のおわび状で、自社の手際の悪さや不手際をへりくだって表す語はどれですか。',
       options: [
         { id: 'opt_1', text: '不手際（ふてぎわ）' },
         { id: 'opt_2', text: '手柄（てがら）' },
@@ -308,11 +308,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b006',
       contentId: '67250000000000000000b006',
-      versionId: '67250000000000000000b106',
-      revision: 1,
+      versionId: '861eed5a23631eedf1465401',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Hoàn thành từ còn thiếu trong câu khiêm nhường tạ lỗi thương mại: '当方の不（　）により、多大なるご迷惑をおかけいたしました。'",
+        '（　）に入る語を書いてください。当方の不（　）により、多大なるご迷惑をおかけいたしました。',
       acceptedAnswers: ['手際', 'てぎわ'],
       explanation: "Từ ghép hoàn chỉnh là '不手際' (ふてぎわ).",
       knowledgeVersionIds: ['67250000000000000000a104'],
@@ -322,11 +322,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b007',
       contentId: '67250000000000000000b007',
-      versionId: '67250000000000000000b107',
-      revision: 1,
+      versionId: '04e316362441dd9db0e08d1f',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        'Trong cuộc họp chiến lược, khi muốn nêu bật một trường hợp đối thủ điển hình đã bứt phá ngoạn mục để cảnh báo nguy cơ tụt hậu của công ty, cấu trúc nào dưới đây được sử dụng phù hợp nhất?',
+        '戦略会議で、ある競合他社が大きく成長した例を挙げ、自社が後れを取るおそれを伝えるには、どの表現が最も適切ですか。',
       options: [
         {
           id: 'opt_1',
@@ -349,11 +349,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b008',
       contentId: '67250000000000000000b008',
-      versionId: '67250000000000000000b108',
-      revision: 1,
+      versionId: 'a6f1b29df5e8464a7c9e4eb5',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Cụm từ nào thường đi cùng '見通し' khi báo cáo ban giám đốc rằng 'chưa có căn cứ rõ ràng để dự báo kết quả'?",
+        '経営陣に、今後の結果がまだ予測できないと報告するとき、「見通し」と組み合わせる表現はどれですか。',
       options: [
         { id: 'opt_1', text: '見通しが立たない' },
         { id: 'opt_2', text: '見通しを脱ぐ' },
@@ -367,11 +367,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b009',
       contentId: '67250000000000000000b009',
-      versionId: '67250000000000000000b109',
-      revision: 1,
+      versionId: '0b8b17087381d15686345e11',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Điền từ còn thiếu vào thành ngữ thương mại: '今後の収益（　　　）について慎重に精査する必要があります。' (từ mang nghĩa triển vọng/dự báo tương lai)",
+        '今後の収益の予測を表す語を（　）に入れてください。今後の収益（　）について慎重に精査する必要があります。',
       acceptedAnswers: ['見通し', 'みとおし'],
       explanation:
         "Từ cần điền là '見通し' (triển vọng / dự phóng kinh doanh).",
@@ -382,11 +382,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b010',
       contentId: '67250000000000000000b010',
-      versionId: '67250000000000000000b110',
-      revision: 1,
+      versionId: '3163bcba544e0fdb001896c2',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Khi trình bày kế hoạch bàn giao theo từng phần để khách hàng yên tâm về tiến độ tổng thể, câu nào sử dụng đúng ngữ pháp '〜を皮切りに'?",
+        '段階的な納品計画を顧客に説明します。「〜を皮切りに」を正しく使った文はどれですか。',
       options: [
         {
           id: 'opt_1',
@@ -409,11 +409,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b011',
       contentId: '67250000000000000000b011',
-      versionId: '67250000000000000000b111',
-      revision: 1,
+      versionId: 'abb31418ce3b8ec7e81bd292',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Từ nào mang nghĩa 'đẩy sớm lịch trình hoặc tiến độ của một công việc so với kế hoạch ban đầu'?",
+        '予定していた日程や作業を当初より早めることを表す語はどれですか。',
       options: [
         { id: 'opt_1', text: '前倒し（まえだおし）' },
         { id: 'opt_2', text: '先送り（さきおくり）' },
@@ -427,11 +427,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b012',
       contentId: '67250000000000000000b012',
-      versionId: '67250000000000000000b112',
-      revision: 1,
+      versionId: 'c5caa5f588097ab0658f9096',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Nhập từ đối nghĩa với '先送り' trong quản lý tiến độ dự án (nghĩa là đẩy sớm tiến độ):",
+        '進行管理で、予定を後に延ばす「先送り」の反対を表す語を書いてください。',
       acceptedAnswers: ['前倒し', 'まえだおし'],
       explanation:
         "'前倒し' (まえだおし) có nghĩa là đẩy sớm tiến độ trước kế hoạch.",
@@ -442,11 +442,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b013',
       contentId: '67250000000000000000b013',
-      versionId: '67250000000000000000b113',
-      revision: 1,
+      versionId: '442efaadac256f9afa344d04',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Trong thư kết thúc đàm phán hợp tác, khi muốn khen ngợi sự linh hoạt và hỗ trợ tận tâm mà 'chỉ có đối tác lâu năm như quý công ty mới làm được', câu nào diễn đạt chuẩn N1?",
+        '交渉を終えた取引先への手紙で、長年の取引先である相手ならではの柔軟で丁寧な対応をたたえるには、どの文が最も適切ですか。',
       options: [
         {
           id: 'opt_1',
@@ -469,11 +469,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b014',
       contentId: '67250000000000000000b014',
-      versionId: '67250000000000000000b114',
-      revision: 1,
+      versionId: 'b46fec4abbad77e75d5353d3',
+      revision: 2,
       type: 'multipleChoice',
       prompt:
-        "Cụm từ nào mang nghĩa 'tháo gỡ bất đồng và giải quyết vấn đề một cách êm đẹp, hòa hảo đôi bên cùng hài lòng'?",
+        '対立を解消し、双方が納得する形で問題を穏やかに解決することを表す表現はどれですか。',
       options: [
         { id: 'opt_1', text: '円満に解決する' },
         { id: 'opt_2', text: '強引に打ち切る' },
@@ -487,11 +487,11 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000b015',
       contentId: '67250000000000000000b015',
-      versionId: '67250000000000000000b115',
-      revision: 1,
+      versionId: 'e3a044655ee4338845d84be3',
+      revision: 2,
       type: 'shortAnswer',
       prompt:
-        "Điền từ còn thiếu vào chỗ trống: '双方が納得し、（　　）な関係を維持したまま契約を更新いたしました。' (từ mang nghĩa êm đẹp, trọn vẹn)",
+        'もめ事がなく穏やかな様子を表す語を（　）に入れてください。双方が納得し、（　）な関係を維持したまま契約を更新いたしました。',
       acceptedAnswers: ['円満', 'えんまん'],
       explanation: "Từ cần điền là '円満' (えんまん).",
       knowledgeVersionIds: ['67250000000000000000a110'],
@@ -502,8 +502,8 @@ export const n1Dataset = {
     {
       _id: '67250000000000000000c001',
       contentId: '67250000000000000000c001',
-      versionId: '67250000000000000000c101',
-      revision: 1,
+      versionId: 'd092c8f95c40f18cb26226af',
+      revision: 2,
       title: 'Đàm phán tăng giá và điều khoản hợp đồng',
       context:
         'Do chi phí nguyên vật liệu và vận chuyển quốc tế biến động mạnh, công ty cung ứng cần đề xuất tăng giá 10% cho đợt giao hàng tiếp theo với đối tác chiến lược lâu năm.',
@@ -523,16 +523,16 @@ export const n1Dataset = {
         '67250000000000000000a102',
       ],
       questionVersionIds: [
-        '67250000000000000000b101',
-        '67250000000000000000b102',
-        '67250000000000000000b103',
+        '0723c0ecd413b04a67247175',
+        '90be919172aca9829c0147c9',
+        '56d1095964aaf5119bd20d29',
       ],
     },
     {
       _id: '67250000000000000000c002',
       contentId: '67250000000000000000c002',
-      versionId: '67250000000000000000c102',
-      revision: 1,
+      versionId: '294c0bc28a19d805225a17cf',
+      revision: 2,
       title: 'Xử lý sự cố gián đoạn dịch vụ và khiếu nại của khách hàng',
       context:
         'Hệ thống hạ tầng đám mây của nhà cung cấp gặp trục trặc kỹ thuật bất ngờ trong đợt cao điểm mua sắm, làm tê liệt cổng thanh toán của khách hàng doanh nghiệp trong hai giờ.',
@@ -552,16 +552,16 @@ export const n1Dataset = {
         '67250000000000000000a104',
       ],
       questionVersionIds: [
-        '67250000000000000000b104',
-        '67250000000000000000b105',
-        '67250000000000000000b106',
+        '119ef7cb9d08b09a2056ba62',
+        '214c6961f40c28a535152626',
+        '861eed5a23631eedf1465401',
       ],
     },
     {
       _id: '67250000000000000000c003',
       contentId: '67250000000000000000c003',
-      versionId: '67250000000000000000c103',
-      revision: 1,
+      versionId: '0383832ccce0bf48c283a736',
+      revision: 2,
       title: 'Tranh biện định hướng chiến lược trong cuộc họp ban điều hành',
       context:
         'Ban điều hành họp khẩn để thống nhất việc phân bổ ngân sách: đẩy mạnh nghiên cứu phát triển công nghệ trí tuệ nhân tạo mới hay ưu tiên củng cố dòng tiền an toàn trước suy thoái.',
@@ -581,16 +581,16 @@ export const n1Dataset = {
         '67250000000000000000a106',
       ],
       questionVersionIds: [
-        '67250000000000000000b107',
-        '67250000000000000000b108',
-        '67250000000000000000b109',
+        '04e316362441dd9db0e08d1f',
+        'a6f1b29df5e8464a7c9e4eb5',
+        '0b8b17087381d15686345e11',
       ],
     },
     {
       _id: '67250000000000000000c004',
       contentId: '67250000000000000000c004',
-      versionId: '67250000000000000000c104',
-      revision: 1,
+      versionId: 'fdff313c5e213ea43acd5e9b',
+      revision: 2,
       title: 'Giải trình chậm tiến độ dự án và thỏa thuận gia hạn nghiệm thu',
       context:
         'Do bên thứ ba chậm bàn giao API tích hợp bảo mật, dự án phát triển ứng dụng di động đứng trước nguy cơ trễ hạn bàn giao hai tuần so với hợp đồng cam kết ban đầu.',
@@ -610,16 +610,16 @@ export const n1Dataset = {
         '67250000000000000000a108',
       ],
       questionVersionIds: [
-        '67250000000000000000b110',
-        '67250000000000000000b111',
-        '67250000000000000000b112',
+        '3163bcba544e0fdb001896c2',
+        'abb31418ce3b8ec7e81bd292',
+        'c5caa5f588097ab0658f9096',
       ],
     },
     {
       _id: '67250000000000000000c005',
       contentId: '67250000000000000000c005',
-      versionId: '67250000000000000000c105',
-      revision: 1,
+      versionId: '313d5ff9ab0ecf746c357e81',
+      revision: 2,
       title: 'Tái cơ cấu thỏa thuận liên minh và duy trì quan hệ đối tác',
       context:
         'Hai doanh nghiệp đối tác lâu năm cần điều chỉnh lại phạm vi liên kết kinh doanh do thay đổi định hướng ngành, chuyển từ hợp tác phân phối độc quyền sang đối tác đại lý thông thường.',
@@ -639,9 +639,9 @@ export const n1Dataset = {
         '67250000000000000000a110',
       ],
       questionVersionIds: [
-        '67250000000000000000b113',
-        '67250000000000000000b114',
-        '67250000000000000000b115',
+        '442efaadac256f9afa344d04',
+        'b46fec4abbad77e75d5353d3',
+        'e3a044655ee4338845d84be3',
       ],
     },
   ],
@@ -650,19 +650,19 @@ export const n1Dataset = {
     {
       _id: '672500000000000000001001',
       contentId: '672500000000000000001001',
-      versionId: '67250000000000000000d101',
-      revision: 1,
+      versionId: '75d0cc725b2473ad097b63ac',
+      revision: 2,
       title: 'Thương thảo & Quản trị Doanh nghiệp',
       topicKey: 'business_negotiation_n1',
       level: 'N1',
       description:
         'Luyện hội thoại đàm phán hợp đồng, xử lý khủng hoảng sự cố, tranh biện chiến lược điều hành và thỏa thuận hợp tác thương mại cao cấp.',
       scenarioVersionIds: [
-        '67250000000000000000c101',
-        '67250000000000000000c102',
-        '67250000000000000000c103',
-        '67250000000000000000c104',
-        '67250000000000000000c105',
+        'd092c8f95c40f18cb26226af',
+        '294c0bc28a19d805225a17cf',
+        '0383832ccce0bf48c283a736',
+        'fdff313c5e213ea43acd5e9b',
+        '313d5ff9ab0ecf746c357e81',
       ],
       knowledgeVersionIds: [
         '67250000000000000000a101',
@@ -677,21 +677,21 @@ export const n1Dataset = {
         '67250000000000000000a110',
       ],
       questionVersionIds: [
-        '67250000000000000000b101',
-        '67250000000000000000b102',
-        '67250000000000000000b103',
-        '67250000000000000000b104',
-        '67250000000000000000b105',
-        '67250000000000000000b106',
-        '67250000000000000000b107',
-        '67250000000000000000b108',
-        '67250000000000000000b109',
-        '67250000000000000000b110',
-        '67250000000000000000b111',
-        '67250000000000000000b112',
-        '67250000000000000000b113',
-        '67250000000000000000b114',
-        '67250000000000000000b115',
+        '0723c0ecd413b04a67247175',
+        '90be919172aca9829c0147c9',
+        '56d1095964aaf5119bd20d29',
+        '119ef7cb9d08b09a2056ba62',
+        '214c6961f40c28a535152626',
+        '861eed5a23631eedf1465401',
+        '04e316362441dd9db0e08d1f',
+        'a6f1b29df5e8464a7c9e4eb5',
+        '0b8b17087381d15686345e11',
+        '3163bcba544e0fdb001896c2',
+        'abb31418ce3b8ec7e81bd292',
+        'c5caa5f588097ab0658f9096',
+        '442efaadac256f9afa344d04',
+        'b46fec4abbad77e75d5353d3',
+        'e3a044655ee4338845d84be3',
       ],
     },
   ],

@@ -24,6 +24,25 @@ describe('BE-013: Unit validation and projections for content publishing', () =>
   });
 
   describe('validatePublishCompleteness', () => {
+    it('rejects an unregistered landmark in a pre-existing draft at publish time', async () => {
+      const errors = await validatePublishCompleteness(dummyDb, {
+        kind: 'deck',
+        draftPayload: {
+          title: 'Nhà ga',
+          topicKey: 'station',
+          level: 'N4',
+          description: 'Hỏi đường.',
+          landmarkAssetId: 'landmark_unknown_001',
+        },
+      });
+      expect(errors).toContainEqual(
+        expect.objectContaining({
+          path: 'draftPayload.landmarkAssetId',
+          code: 'INVALID_REFERENCE',
+        }),
+      );
+    });
+
     it('rejects item without draftPayload with 422 REQUIRED', async () => {
       const item = { kind: 'deck', draftPayload: null };
       const errors = await validatePublishCompleteness(dummyDb, item);
@@ -141,6 +160,7 @@ describe('BE-013: Unit validation and projections for content publishing', () =>
       const id2 = new ObjectId().toHexString();
       const raw = {
         title: 'Chủ đề',
+        landmarkAssetId: 'landmark_cafe_001',
         scenarioVersionIds: [id1, id1, id2],
         knowledgeVersionIds: [id1, id2, id1],
         questionVersionIds: [id2, id2],
@@ -149,6 +169,7 @@ describe('BE-013: Unit validation and projections for content publishing', () =>
       const normalized = normalizePublishPayload('deck', raw);
       expect(normalized.scenarioVersionIds).toHaveLength(2);
       expect(normalized.scenarioVersionIds[0]).toBeInstanceOf(ObjectId);
+      expect(normalized.landmarkAssetId).toBe('landmark_cafe_001');
       expect(normalized.knowledgeVersionIds).toHaveLength(2);
       expect(normalized.questionVersionIds).toHaveLength(1);
     });
@@ -159,11 +180,14 @@ describe('BE-013: Unit validation and projections for content publishing', () =>
       const itemDoc = {
         _id: new ObjectId(),
         publishedVersionId: new ObjectId(),
-        title: 'Mua sắm',
-        level: 'N5',
+        title: 'Bản nháp không được lộ',
+        level: 'N1',
       };
       const versionDoc = {
+        _id: itemDoc.publishedVersionId,
         payload: {
+          title: 'Mua sắm',
+          level: 'N5',
           description: 'Hội thoại mua đồ tại cửa hàng tiện lợi',
           scenarioVersionIds: [new ObjectId()],
           questionVersionIds: [new ObjectId()],
@@ -183,6 +207,42 @@ describe('BE-013: Unit validation and projections for content publishing', () =>
       expect(dto).not.toHaveProperty('roleB');
     });
 
+    it('uses metadata and version ID only from the published revision', () => {
+      const itemDoc = {
+        _id: new ObjectId(),
+        publishedVersionId: new ObjectId(),
+        title: 'Bản nháp',
+        level: 'N1',
+        draftPayload: {
+          title: 'Bản nháp',
+          topicKey: 'library',
+          level: 'N1',
+          description: 'Mô tả nháp',
+          landmarkAssetId: 'landmark_library_001',
+        },
+      };
+      const versionDoc = {
+        _id: new ObjectId(),
+        payload: {
+          title: 'Bản xuất bản',
+          topicKey: 'hotel',
+          level: 'N3',
+          description: 'Mô tả đã xuất bản',
+          landmarkAssetId: 'landmark_hotel_001',
+        },
+      };
+
+      expect(toTopicSummaryDto(itemDoc, versionDoc)).toEqual({
+        id: itemDoc._id.toHexString(),
+        versionId: versionDoc._id.toHexString(),
+        title: 'Bản xuất bản',
+        topicKey: 'hotel',
+        level: 'N3',
+        description: 'Mô tả đã xuất bản',
+        landmarkAssetId: 'landmark_hotel_001',
+      });
+    });
+
     it('projects topic version detail with counts only', () => {
       const q1 = new ObjectId();
       const q2 = new ObjectId();
@@ -192,8 +252,10 @@ describe('BE-013: Unit validation and projections for content publishing', () =>
         contentId: new ObjectId(),
         payload: {
           title: 'Khách sạn',
+          topicKey: 'travel_hotel',
           level: 'N4',
           description: 'Mô tả',
+          landmarkAssetId: 'landmark_hotel_001',
           knowledgeVersionIds: [k1],
           questionVersionIds: [q1, q2],
           roleA: 'Secret Role A',
@@ -206,8 +268,10 @@ describe('BE-013: Unit validation and projections for content publishing', () =>
         id: versionDoc._id.toHexString(),
         contentId: versionDoc.contentId.toHexString(),
         title: 'Khách sạn',
+        topicKey: 'travel_hotel',
         level: 'N4',
         description: 'Mô tả',
+        landmarkAssetId: 'landmark_hotel_001',
         knowledgeCount: 1,
         questionCount: 2,
       });

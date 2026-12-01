@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { isValidObjectId } from './content-validator.js';
+import { isLandmarkAssetId, isValidObjectId } from './content-validator.js';
 
 const { ObjectId } = mongoose.Types;
 
@@ -12,6 +12,7 @@ const { ObjectId } = mongoose.Types;
  * @property {number} version
  * @property {string | null} publishedVersionId
  * @property {Record<string, any>} [draftPayload]
+ * @property {Record<string, any>} [publishedPayload]
  * @property {string} [level]
  * @property {string} [title]
  * @property {string} [createdAt]
@@ -160,23 +161,31 @@ export function decodeContentCursor(cursor, expectedFilters = {}) {
  * Chuyển đổi topic summary thành TopicSummaryDto (07 §7).
  *
  * @param {Record<string, any>} itemDoc
- * @param {Record<string, any>} [versionDoc]
- * @returns {{ id: string, versionId: string, title: string, level: string, description: string }}
+ * @param {Record<string, any>} versionDoc
+ * @returns {{ id: string, versionId: string, title: string, level: string, description: string, topicKey?: string, landmarkAssetId?: string }}
  */
 export function toTopicSummaryDto(itemDoc, versionDoc) {
-  const payload = versionDoc?.payload ?? itemDoc.draftPayload ?? {};
+  if (!versionDoc?.payload) {
+    throw new Error('A published topic revision is required for its summary');
+  }
+  const payload = versionDoc.payload;
   return {
     id:
       itemDoc._id instanceof ObjectId
         ? itemDoc._id.toHexString()
         : String(itemDoc._id),
     versionId:
-      itemDoc.publishedVersionId instanceof ObjectId
-        ? itemDoc.publishedVersionId.toHexString()
-        : String(itemDoc.publishedVersionId),
-    title: itemDoc.title ?? payload.title ?? '',
-    level: itemDoc.level ?? payload.level ?? 'N5',
-    description: payload.description ?? '',
+      versionDoc._id instanceof ObjectId
+        ? versionDoc._id.toHexString()
+        : String(versionDoc._id),
+    title: payload.title,
+    level: payload.level,
+    description: payload.description,
+    ...(typeof payload.topicKey === 'string' &&
+      payload.topicKey.trim() && { topicKey: payload.topicKey }),
+    ...(isLandmarkAssetId(payload.landmarkAssetId) && {
+      landmarkAssetId: payload.landmarkAssetId,
+    }),
   };
 }
 
@@ -184,7 +193,7 @@ export function toTopicSummaryDto(itemDoc, versionDoc) {
  * Chuyển đổi topic version thành TopicVersionDetailDto (07 §7).
  *
  * @param {Record<string, any>} versionDoc
- * @returns {{ id: string, contentId: string, title: string, level: string, description: string, knowledgeCount: number, questionCount: number }}
+ * @returns {{ id: string, contentId: string, title: string, level: string, description: string, topicKey?: string, landmarkAssetId?: string, knowledgeCount: number, questionCount: number }}
  */
 export function toTopicVersionDetailDto(versionDoc) {
   const payload = versionDoc.payload ?? {};
@@ -207,6 +216,11 @@ export function toTopicVersionDetailDto(versionDoc) {
     title: payload.title ?? '',
     level: payload.level ?? 'N5',
     description: payload.description ?? '',
+    ...(typeof payload.topicKey === 'string' &&
+      payload.topicKey.trim() && { topicKey: payload.topicKey }),
+    ...(isLandmarkAssetId(payload.landmarkAssetId) && {
+      landmarkAssetId: payload.landmarkAssetId,
+    }),
     knowledgeCount,
     questionCount,
   };

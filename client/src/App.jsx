@@ -7,6 +7,8 @@ import { LearningLayout } from './components/layout/LearningLayout.jsx';
 import { LibraryLayout } from './features/library/LibraryLayout.jsx';
 import { SavedPage } from './features/library/SavedPage.jsx';
 import { TopicDetailPage } from './features/library/TopicDetailPage.jsx';
+import { TopicFlashcardPage } from './features/library/TopicFlashcardPage.jsx';
+import { TopicQuizPage } from './features/library/TopicQuizPage.jsx';
 import { TopicsPage } from './features/library/TopicsPage.jsx';
 import {
   InvitationRoute,
@@ -14,6 +16,11 @@ import {
   PublicOnlyRoute,
   SessionMemberRoute,
 } from './components/RouteGuards.jsx';
+import {
+  AdminTopicCreate,
+  AdminTopicEdit,
+  AdminTopicList,
+} from './features/admin/AdminTopics.jsx';
 import { AuthProvider } from './features/auth/AuthContext.jsx';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage.jsx';
 import { LoginPage } from './features/auth/LoginPage.jsx';
@@ -25,7 +32,12 @@ import { Home } from './features/home/Home.jsx';
 import { InvitationDialog } from './features/invitation/InvitationDialog.jsx';
 import { activeLocationRef } from './features/home/navigation-tracker.js';
 import { Landing } from './features/landing/Landing.jsx';
+import { MatchPage } from './features/matching/MatchPage.jsx';
 import { ProfilePage } from './features/profile/ProfilePage.jsx';
+import { BlockListPage } from './features/safety/BlockListPage.jsx';
+import { SessionSummaryPage } from './features/session-summary/SessionSummaryPage.jsx';
+import { QuizEntryPage } from './features/quiz/QuizEntryPage.jsx';
+import { QuizPage } from './features/quiz/QuizPage.jsx';
 
 const ComponentPreview = import.meta.env.DEV
   ? lazy(() =>
@@ -39,6 +51,14 @@ const RoomPreview = import.meta.env.DEV
   ? lazy(() =>
       import('./demo/RoomPreview.jsx').then((module) => ({
         default: module.RoomPreview,
+      })),
+    )
+  : null;
+
+const MatchPreview = import.meta.env.DEV
+  ? lazy(() =>
+      import('./demo/MatchPreview.jsx').then((module) => ({
+        default: module.MatchPreview,
       })),
     )
   : null;
@@ -99,6 +119,16 @@ export function App({ skipInitialAuthCheck = false } = {}) {
     );
   }
 
+  if (MatchPreview && pathname === '/__dev/match') {
+    return (
+      <div className="ck-app">
+        <Suspense fallback={null}>
+          <MatchPreview />
+        </Suspense>
+      </div>
+    );
+  }
+
   return (
     <AuthProvider skipInitialCheck={skipInitialAuthCheck}>
       <div className={`ck-app ${isRoom ? 'ck-app--room ck-room-view' : ''}`}>
@@ -141,6 +171,12 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             />
           </Route>
 
+          {/* SC-15: Quiz flow (U, G) — standalone focused layout */}
+          <Route element={<ProtectedRoute allowedRoles={['U', 'G']} />}>
+            <Route path="/quiz" element={<QuizEntryPage />} />
+            <Route path="/quiz/:id" element={<QuizPage />} />
+          </Route>
+
           <Route element={<LearningLayout />}>
             {/* SC-03: Learner Home */}
             <Route
@@ -155,12 +191,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             {/* SC-04, SC-05, SC-13, SC-16, SC-18: User-only routes (U) */}
             <Route element={<ProtectedRoute allowedRoles={['U']} />}>
               <Route path="/profile" element={<ProfilePage />} />
-              <Route
-                path="/match"
-                element={
-                  <RouteShell screenId="SC-05" title="Tìm bạn Tomodachi" />
-                }
-              />
+              <Route path="/match" element={<MatchPage />} />
               <Route
                 path="/decks"
                 element={<RouteShell screenId="SC-13" title="Bộ thẻ cá nhân" />}
@@ -171,10 +202,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
                   <RouteShell screenId="SC-16" title="Lịch sử luyện tập" />
                 }
               />
-              <Route
-                path="/blocks"
-                element={<RouteShell screenId="SC-18" title="Danh sách chặn" />}
-              />
+              <Route path="/blocks" element={<BlockListPage />} />
             </Route>
 
             {/* SC-06: Invitation room — accessible to anonymous visitors (for POST /guest-trials), learners (U), and guests (G) */}
@@ -190,6 +218,14 @@ export function App({ skipInitialAuthCheck = false } = {}) {
                   path="/topics/:topicVersionId"
                   element={<TopicDetailPage />}
                 />
+                <Route
+                  path="/topics/:topicVersionId/flashcard"
+                  element={<TopicFlashcardPage />}
+                />
+                <Route
+                  path="/topics/:topicVersionId/quiz"
+                  element={<TopicQuizPage />}
+                />
                 <Route path="/saved" element={<SavedPage />} />
               </Route>
               <Route
@@ -198,17 +234,13 @@ export function App({ skipInitialAuthCheck = false } = {}) {
                   <RouteShell screenId="SC-14" title="Ôn tập Flashcard" />
                 }
               />
-              <Route
-                path="/quiz"
-                element={<RouteShell screenId="SC-15" title="Luyện tập Quiz" />}
-              />
             </Route>
 
             {/* SC-07, SC-08, SC-10: Session Member routes (M) — verified with backend */}
             <Route element={<SessionMemberRoute />}>
               <Route
                 path="/sessions/:sessionId/summary"
-                element={<RouteShell screenId="SC-10" title="Tổng kết phiên" />}
+                element={<SessionSummaryPage />}
               />
             </Route>
           </Route>
@@ -225,9 +257,28 @@ export function App({ skipInitialAuthCheck = false } = {}) {
               <Route
                 path="/admin/*"
                 element={
-                  <RouteShell screenId="SC-19" title="Khu vực quản trị" />
+                  <RouteShell screenId="SC-19" title="Khu vực quản trị">
+                    <Link
+                      className="mt-4 inline-block underline"
+                      to="/admin/content/topics"
+                    >
+                      Quản lý chủ đề
+                    </Link>
+                  </RouteShell>
                 }
               />
+              <Route
+                path="/admin/content/topics"
+                element={
+                  <RouteShell screenId="SC-19" title="Quản lý chủ đề">
+                    <Outlet />
+                  </RouteShell>
+                }
+              >
+                <Route index element={<AdminTopicList />} />
+                <Route path="new" element={<AdminTopicCreate />} />
+                <Route path=":topicId" element={<AdminTopicEdit />} />
+              </Route>
             </Route>
 
             {/* SC-20: Expired / Notice */}

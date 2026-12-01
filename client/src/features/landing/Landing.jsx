@@ -1,8 +1,6 @@
+import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { Link } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
-import chiikawaPeek from '../../assets/mascots/chiikawa-peek.webp';
-import hachiwareFace from '../../assets/mascots/hachiware-face.webp';
-import usagiFace from '../../assets/mascots/usagi-face.webp';
 import { chiikawa } from '../../assets/mascots/mascots.js';
 import { Mascot } from '../../components/Mascot.jsx';
 import { Icon } from '../../components/ui/controls.jsx';
@@ -75,9 +73,9 @@ export function Landing() {
                   <StudyIcon name="chevron" size={24} />
                 </span>
               </Link>
-              <img
+              <AssetImage
                 className="ck-home-start-mascot"
-                src={chiikawaPeek}
+                assetId="mascot_chiikawa_peek"
                 alt=""
                 width="60"
                 height="60"
@@ -105,7 +103,12 @@ export function Landing() {
         >
           <div className="ck-home-shortcut">
             <span className="ck-home-shortcut-icon">
-              <img src={hachiwareFace} alt="" width="52" height="52" />
+              <AssetImage
+                assetId="mascot_hachiware_face"
+                alt=""
+                width="52"
+                height="52"
+              />
             </span>
             <span>
               <strong>Luyện theo tình huống</strong>
@@ -116,7 +119,12 @@ export function Landing() {
           </div>
           <div className="ck-home-shortcut">
             <span className="ck-home-shortcut-icon">
-              <img src={usagiFace} alt="" width="52" height="52" />
+              <AssetImage
+                assetId="mascot_usagi_face"
+                alt=""
+                width="52"
+                height="52"
+              />
             </span>
             <span>
               <strong>Ôn lại sau buổi luyện</strong>

@@ -70,3 +70,41 @@ Tài liệu này xác định các tiêu chí bắt buộc khi biên soạn dữ
    - Người review chuyên môn kiểm tra tính tự nhiên của câu thoại, độ chính xác của ngữ pháp và từ vựng, mức độ phân loại phù hợp với cấp độ JLPT (N5–N1).
 4. **Nghiệm thu & Seed:**
    - Sau khi review đạt, dữ liệu được chuyển giao cho script seed `DATA-002` để nạp an toàn vào cơ sở dữ liệu.
+
+## 4. Bộ học liệu N5–N1 v3
+
+[Manifest v3](../../server/persistence/seed/topic-content-v3.json) gồm 20 bộ, 60 tình huống, 323 từ vựng, 80 mẫu ngữ pháp và 501 câu quiz. Phiếu nguồn và review nằm trong `metadata.scenarioReviewBySeedKey`. Trạng thái phát hành là draft và cần duyệt độc lập về tiếng Nhật, bản dịch, cấp độ, gợi ý và phương án nhiễu trước khi xuất bản chính thức.
+
+### Kiểm kê và nạp bản demo local
+
+1. Trỏ cấu hình tới replica set local một node, chạy `npm run db:migrate`, rồi kiểm tra `npm run db:status`. Cần sẵn Admin hoạt động. Có thể tạo tài khoản mẫu local bằng `npm run db:seed -- --fixtures-only`. Đặt mật khẩu trong cấu hình local theo `.env.example`.
+2. Chạy `npm run db:seed -- chiikaiwa_dev` với đúng tên trong `MONGODB_DB_NAME`. Báo cáo JSON cho biết số mục đang xuất bản, số revision, các tham chiếu và hành động theo ID. Dừng để đối chiếu các bản ghi `conflict` và `preserve`.
+3. Với database demo local đã kiểm tra, dùng lệnh dưới đây và thay tên backup bằng đường dẫn mới trong thư mục có sẵn, nằm ngoài repository. `db:seed:topics` nhận cùng tham số.
+
+```sh
+npm run db:seed -- chiikaiwa_dev --apply-demo --backup ../tmp/chiikaiwa-before-v3.ejson
+```
+
+Backup dùng MongoDB Extended JSON để giữ kiểu BSON. Giữ file ở nơi chỉ người vận hành có quyền đọc vì có thể chứa học liệu riêng, ghi chú và dữ liệu học. Khi kiểm tra phục hồi, dùng một database riêng có migration, nhập `items` vào `content_items`, `versions` vào `content_versions`, `localizations` vào `scenario_translations` và `related` vào collection tương ứng. Hai mục `custom_content_items` và `custom_content_versions` thuộc các collection học liệu tương ứng. Đối chiếu revision, con trỏ và tham chiếu trước khi dùng bản phục hồi.
+
+Lệnh giữ tất cả revision cũ. Với các ID có trong v3, lệnh tạo revision kế tiếp theo dữ liệu đang có và đổi con trỏ trong cùng transaction. Với seed đời trước có định danh riêng, lệnh chỉ ẩn bản ghi có con trỏ và version được xác nhận thuộc seed. Bản nháp của Admin được bảo toàn. Bản dịch nằm ở `scenario_translations`, dùng `_id` chính là ObjectId của revision tình huống. Kiểm thử [reseed v3](../../tests/integration/topic-content-v3.integration.test.js) chạy trên replica set tạm, thử rollback, restore và nạp lại.
+
+### Đối chiếu lịch sử trước khi duyệt phát hành
+
+Hai bảng migration trong manifest mô tả các bản phát hành v1 → v2 → v3. [Manifest v2 của repo](../../server/persistence/seed/topic-content-v2.json) và [bảng ID legacy](../../server/persistence/seed/legacy-seed-version-ids.json) bổ sung bằng chứng cho các revision trong nhánh ứng dụng và importer cũ. Việc xác định ID dùng cả contentId, versionId và kind. Các mục seed cũ có định danh riêng giữ ID nguồn lịch sử, kể cả khi cách viết từ vựng trùng với mục v3.
+
+### Nạp v3 lên Atlas development
+
+Dùng `--apply-atlas-dev` cho replica set Atlas của nhóm với `MONGODB_DB_NAME=chiikaiwa_dev`, `NODE_ENV=development` và URI Atlas dạng `mongodb+srv://`. Xác nhận môi trường và rà kế hoạch trước khi ghi.
+
+```sh
+npm run db:seed -- chiikaiwa_dev --backup ../tmp/chiikaiwa-atlas-dev-before-v3.ejson
+```
+
+Phục hồi thử file backup vào database local cách ly theo hướng dẫn trên. Sau khi đối chiếu dữ liệu phục hồi, chạy lệnh sau với cùng file.
+
+```sh
+npm run db:seed -- chiikaiwa_dev --apply-atlas-dev --backup ../tmp/chiikaiwa-atlas-dev-before-v3.ejson
+```
+
+Lệnh đối chiếu SRV hostname, tên replica set và dữ liệu với backup trước khi ghi. Transaction dừng nếu phát hiện thay đổi đồng thời. Nếu gặp trường hợp này, kiểm kê lại và tạo bản backup mới. Sau commit, chạy lại dry-run để đối chiếu số lượng, revision và tham chiếu. Atlas development dùng v3 để kiểm thử. Xuất bản chính thức cần duyệt học liệu độc lập và quy trình phát hành riêng.

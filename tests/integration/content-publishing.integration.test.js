@@ -22,6 +22,8 @@ import {
   disconnectDatabase,
 } from '../../server/persistence/database.js';
 import { up as applyDesignIndexes } from '../../server/persistence/migrations/20261103000100-add-design-indexes.js';
+import { sampleDataset } from '../../server/persistence/seed/sample-content.js';
+import { seedContentDataset } from '../../server/persistence/seed/seed-content.js';
 
 /** @type {MongoMemoryReplSet} */
 let replicaSet;
@@ -157,6 +159,38 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       updatedAt: new Date(),
       expiresAt: new Date(Date.now() + 3600_000),
     });
+  });
+
+  it('validates and retains an optional landmark ID when seeding a deck', async () => {
+    const [deck, ...otherDecks] = sampleDataset.decks;
+    const makeDataset = (/** @type {string} */ landmarkAssetId) => ({
+      ...sampleDataset,
+      decks: [{ ...deck, landmarkAssetId }, ...otherDecks],
+    });
+    const invalid = await seedContentDataset(
+      db,
+      makeDataset('mascot_chiikawa_visitor'),
+      { adminId },
+    );
+    expect(invalid.success).toBe(false);
+    expect(invalid.errors).toContainEqual({
+      message: expect.stringContaining('landmarkAssetId'),
+    });
+    expect(await db.collection('content_versions').countDocuments()).toBe(0);
+
+    const landmarkAssetId = 'landmark_cafe_001';
+    const seeded = await seedContentDataset(db, makeDataset(landmarkAssetId), {
+      adminId,
+    });
+    expect(seeded.success).toBe(true);
+    const revision = await db
+      .collection('content_versions')
+      .findOne({ _id: new ObjectId(deck.versionId) });
+    expect(revision?.payload.landmarkAssetId).toBe(landmarkAssetId);
+    const item = await db
+      .collection('content_items')
+      .findOne({ _id: new ObjectId(deck.contentId) });
+    expect(item?.draftPayload.landmarkAssetId).toBe(landmarkAssetId);
   });
 
   describe('POST /admin/content/:id/publish', () => {
@@ -376,7 +410,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       expect(res.body.error.code).toBe('VERSION_CONFLICT');
     });
 
-    it('merges knowledge and question references from scenario into deck manifest on publish (06 §7.2)', async () => {
+    it('publishes a deck with its landmark ID and merged learning references', async () => {
       const adminCookie = createAuthCookie(adminId, adminSessionId);
       const { cookie: csrfCookie, token: csrfToken } = await fetchCsrfToken();
 
@@ -471,32 +505,53 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         },
       });
 
-      // 4. Tạo deck nháp CHỈ KHAI BÁO scenarioVersionIds (không có knowledgeVersionIds hay questionVersionIds)
-      const deckItemId = new ObjectId();
-      await db.collection('content_items').insertOne({
-        _id: deckItemId,
-        kind: 'deck',
-        status: 'draft',
-        latestRevision: 0,
-        version: 0,
-        createdBy: adminId,
-        draftPayload: {
-          title: 'Bộ du lịch hợp nhất',
-          topicKey: 'travel_merged',
-          level: 'N4',
-          description: 'Học liệu du lịch hợp nhất tự động',
-          scenarioVersionIds: [scenarioVersionId.toHexString()],
-        },
-      });
+      const draftPayload = {
+        title: 'Bộ du lịch hợp nhất',
+        topicKey: 'travel_merged',
+        level: 'N4',
+        description: 'Học liệu du lịch hợp nhất tự động',
+        scenarioVersionIds: [scenarioVersionId.toHexString()],
+        landmarkAssetId: 'landmark_hotel_001',
+      };
+      const adminHeaders = {
+        Origin: TEST_ORIGIN,
+        'X-CSRF-Token': csrfToken,
+        Cookie: [adminCookie, ...csrfCookie].join('; '),
+      };
+      const created = await request(app)
+        .post('/api/v1/admin/content')
+        .set(adminHeaders)
+        .set('Idempotency-Key', randomUUID())
+        .send({ kind: 'deck', draftPayload });
+      expect(created.status).toBe(201);
+      expect(created.body.data.draftPayload).toEqual(draftPayload);
+      const deckPath = `/api/v1/admin/content/${created.body.data.id}`;
+
+      const invalidDraft = await request(app)
+        .patch(deckPath)
+        .set(adminHeaders)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          expectedVersion: created.body.data.version,
+          draftPayload: {
+            ...draftPayload,
+            landmarkAssetId: 'mascot_chiikawa_visitor',
+          },
+        });
+      expect(invalidDraft.status).toBe(422);
+      expect(invalidDraft.body.error.details.fields).toContainEqual(
+        expect.objectContaining({
+          path: 'draftPayload.landmarkAssetId',
+          code: 'INVALID_REFERENCE',
+        }),
+      );
 
       // 5. Xuất bản deck
       const resPublish = await request(app)
-        .post(`/api/v1/admin/content/${deckItemId.toHexString()}/publish`)
-        .set('Origin', TEST_ORIGIN)
-        .set('X-CSRF-Token', csrfToken)
-        .set('Cookie', [adminCookie, ...csrfCookie])
+        .post(`${deckPath}/publish`)
+        .set(adminHeaders)
         .set('Idempotency-Key', randomUUID())
-        .send({ expectedVersion: 0 });
+        .send({ expectedVersion: created.body.data.version });
 
       expect(resPublish.status).toBe(200);
       const publishedDeckVersionId = resPublish.body.data.publishedVersionId;
@@ -511,6 +566,23 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         savedVersion?.payload.knowledgeVersionIds[0].equals(kVersionId),
       ).toBe(true);
       expect(savedVersion?.payload.questionVersionIds).toHaveLength(3);
+      expect(savedVersion?.payload.landmarkAssetId).toBe('landmark_hotel_001');
+
+      const edited = await request(app)
+        .patch(deckPath)
+        .set(adminHeaders)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          expectedVersion: resPublish.body.data.version,
+          draftPayload: {
+            ...draftPayload,
+            landmarkAssetId: 'landmark_cafe_001',
+          },
+        });
+      expect(edited.status).toBe(200);
+      expect(edited.body.data.draftPayload.landmarkAssetId).toBe(
+        'landmark_cafe_001',
+      );
 
       // 7. Khi gọi GET /topic-versions/:id, counts phải phản ánh chính xác (1 knowledge, 3 questions, 1 scenario)
       const learnerCookie = createAuthCookie(learnerId, learnerSessionId);
@@ -521,6 +593,19 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       expect(resDetail.status).toBe(200);
       expect(resDetail.body.data.knowledgeCount).toBe(1);
       expect(resDetail.body.data.questionCount).toBe(3);
+      expect(resDetail.body.data.landmarkAssetId).toBe('landmark_hotel_001');
+
+      const publishedTopics = await request(app)
+        .get('/api/v1/topics')
+        .set('Cookie', learnerCookie);
+      expect(publishedTopics.status).toBe(200);
+      expect(publishedTopics.body.data.items).toEqual([
+        expect.objectContaining({
+          id: created.body.data.id,
+          versionId: publishedDeckVersionId,
+          landmarkAssetId: 'landmark_hotel_001',
+        }),
+      ]);
     });
 
     it('rejects publishing deck containing two revisions of the same contentId with 422 CONTENT_INCOMPLETE (06 §7.2)', async () => {
@@ -955,6 +1040,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         id: publishedDeckId.toHexString(),
         versionId: publishedDeckVersionId.toHexString(),
         title: 'Khách sạn & Du lịch',
+        topicKey: 'travel_hotel',
         level: 'N4',
         description: 'Học cách giao tiếp cơ bản khi đi du lịch và ở khách sạn.',
       });
@@ -962,6 +1048,352 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
       expect(topic).not.toHaveProperty('roleA');
       expect(topic).not.toHaveProperty('roleB');
       expect(topic).not.toHaveProperty('correctOptionId');
+    });
+
+    it('keeps learner list and level filter on the published revision after Admin edits the draft (BE-039)', async () => {
+      const sourceVersion = await db
+        .collection('content_versions')
+        .findOne({ _id: publishedDeckVersionId });
+      if (!sourceVersion)
+        throw new Error('Published source revision is missing');
+
+      const targetDeckId = new ObjectId();
+      const publishedVersionId = new ObjectId();
+      const publishedAt = new Date('2026-11-01T00:00:00.000Z');
+      const publishedPayload = {
+        ...sourceVersion.payload,
+        title: 'Giao tiếp công sở',
+        topicKey: 'office_communication',
+        level: 'N3',
+        description: 'Mô tả bản xuất bản A',
+      };
+      const draftPayload = {
+        ...publishedPayload,
+        title: 'Hội thoại nâng cao',
+        topicKey: 'advanced_conversation',
+        level: 'N1',
+        description: 'Mô tả bản nháp B',
+        scenarioVersionIds: publishedPayload.scenarioVersionIds.map(String),
+        knowledgeVersionIds: publishedPayload.knowledgeVersionIds.map(String),
+        questionVersionIds: publishedPayload.questionVersionIds.map(String),
+      };
+
+      await db.collection('content_items').insertOne({
+        _id: targetDeckId,
+        kind: 'deck',
+        status: 'published',
+        publishedVersionId,
+        latestRevision: 1,
+        version: 1,
+        title: publishedPayload.title,
+        level: publishedPayload.level,
+        draftPayload: publishedPayload,
+        createdBy: adminId,
+        createdAt: publishedAt,
+        updatedAt: publishedAt,
+      });
+      await db.collection('content_versions').insertOne({
+        _id: publishedVersionId,
+        contentId: targetDeckId,
+        kind: 'deck',
+        revision: 1,
+        payload: publishedPayload,
+        publishedAt,
+        publishedBy: adminId,
+      });
+
+      const adminCookie = createAuthCookie(adminId, adminSessionId);
+      const learnerCookie = createAuthCookie(learnerId, learnerSessionId);
+      const { cookie: csrfCookie, token: csrfToken } = await fetchCsrfToken();
+      const patch = await request(app)
+        .patch(`/api/v1/admin/content/${targetDeckId.toHexString()}`)
+        .set('Origin', TEST_ORIGIN)
+        .set('X-CSRF-Token', csrfToken)
+        .set('Cookie', [adminCookie, ...csrfCookie])
+        .set('Idempotency-Key', randomUUID())
+        .send({ expectedVersion: 1, draftPayload });
+
+      expect(patch.status).toBe(200);
+      expect(patch.body.data.draftPayload.title).toBe('Hội thoại nâng cao');
+      expect(patch.body.data.draftPayload.level).toBe('N1');
+
+      const adminDraft = await request(app)
+        .get(`/api/v1/admin/content/${targetDeckId.toHexString()}`)
+        .set('Cookie', adminCookie);
+      expect(adminDraft.status).toBe(200);
+      expect(adminDraft.body.data.draftPayload.title).toBe(
+        'Hội thoại nâng cao',
+      );
+
+      const n3 = await request(app)
+        .get('/api/v1/topics?level=N3')
+        .set('Cookie', learnerCookie);
+      const n1 = await request(app)
+        .get('/api/v1/topics?level=N1')
+        .set('Cookie', learnerCookie);
+      const topicN3 = n3.body.data.items.find(
+        /** @param {{ id: string }} item */
+        (item) => item.id === targetDeckId.toHexString(),
+      );
+      const topicN1 = n1.body.data.items.find(
+        /** @param {{ id: string }} item */
+        (item) => item.id === targetDeckId.toHexString(),
+      );
+
+      expect(n3.status).toBe(200);
+      expect(n1.status).toBe(200);
+      expect(topicN3).toEqual({
+        id: targetDeckId.toHexString(),
+        versionId: publishedVersionId.toHexString(),
+        title: 'Giao tiếp công sở',
+        topicKey: 'office_communication',
+        level: 'N3',
+        description: 'Mô tả bản xuất bản A',
+      });
+      expect(topicN1).toBeUndefined();
+
+      const detail = await request(app)
+        .get(`/api/v1/topic-versions/${publishedVersionId.toHexString()}`)
+        .set('Cookie', learnerCookie);
+      expect(detail.status).toBe(200);
+      expect(topicN3).toMatchObject({
+        title: detail.body.data.title,
+        topicKey: detail.body.data.topicKey,
+        level: detail.body.data.level,
+        description: detail.body.data.description,
+        versionId: detail.body.data.id,
+      });
+
+      const immutableVersion = await db
+        .collection('content_versions')
+        .findOne({ _id: publishedVersionId });
+      expect(immutableVersion?.payload).toEqual(publishedPayload);
+
+      const incompleteDraftPayload = {
+        ...draftPayload,
+        scenarioVersionIds: [],
+      };
+      const invalidateDraft = await request(app)
+        .patch(`/api/v1/admin/content/${targetDeckId.toHexString()}`)
+        .set('Origin', TEST_ORIGIN)
+        .set('X-CSRF-Token', csrfToken)
+        .set('Cookie', [adminCookie, ...csrfCookie])
+        .set('Idempotency-Key', randomUUID())
+        .send({ expectedVersion: 2, draftPayload: incompleteDraftPayload });
+      expect(invalidateDraft.status).toBe(200);
+
+      const failedPublish = await request(app)
+        .post(`/api/v1/admin/content/${targetDeckId.toHexString()}/publish`)
+        .set('Origin', TEST_ORIGIN)
+        .set('X-CSRF-Token', csrfToken)
+        .set('Cookie', [adminCookie, ...csrfCookie])
+        .set('Idempotency-Key', randomUUID())
+        .send({ expectedVersion: 3 });
+      expect(failedPublish.status).toBe(422);
+      expect(failedPublish.body.error.code).toBe('CONTENT_INCOMPLETE');
+
+      const afterFailedPublish = await db
+        .collection('content_items')
+        .findOne({ _id: targetDeckId });
+      expect(afterFailedPublish?.publishedVersionId).toEqual(
+        publishedVersionId,
+      );
+      expect(afterFailedPublish?.latestRevision).toBe(1);
+      expect(afterFailedPublish?.version).toBe(3);
+      expect(
+        await db.collection('content_versions').countDocuments({
+          contentId: targetDeckId,
+        }),
+      ).toBe(1);
+      const stillPublished = await request(app)
+        .get('/api/v1/topics?level=N3')
+        .set('Cookie', learnerCookie);
+      expect(
+        stillPublished.body.data.items.find(
+          /** @param {{ id: string }} item */
+          (item) => item.id === targetDeckId.toHexString(),
+        ),
+      ).toMatchObject({
+        versionId: publishedVersionId.toHexString(),
+        title: 'Giao tiếp công sở',
+        topicKey: 'office_communication',
+        level: 'N3',
+        description: 'Mô tả bản xuất bản A',
+      });
+
+      const restoreDraft = await request(app)
+        .patch(`/api/v1/admin/content/${targetDeckId.toHexString()}`)
+        .set('Origin', TEST_ORIGIN)
+        .set('X-CSRF-Token', csrfToken)
+        .set('Cookie', [adminCookie, ...csrfCookie])
+        .set('Idempotency-Key', randomUUID())
+        .send({ expectedVersion: 3, draftPayload });
+      expect(restoreDraft.status).toBe(200);
+
+      const publish = await request(app)
+        .post(`/api/v1/admin/content/${targetDeckId.toHexString()}/publish`)
+        .set('Origin', TEST_ORIGIN)
+        .set('X-CSRF-Token', csrfToken)
+        .set('Cookie', [adminCookie, ...csrfCookie])
+        .set('Idempotency-Key', randomUUID())
+        .send({ expectedVersion: 4 });
+      expect(publish.status).toBe(200);
+      const newPublishedVersionId = publish.body.data.publishedVersionId;
+
+      const afterPublishN3 = await request(app)
+        .get('/api/v1/topics?level=N3')
+        .set('Cookie', learnerCookie);
+      const afterPublishN1 = await request(app)
+        .get('/api/v1/topics?level=N1')
+        .set('Cookie', learnerCookie);
+      expect(
+        afterPublishN3.body.data.items.some(
+          /** @param {{ id: string }} item */
+          (item) => item.id === targetDeckId.toHexString(),
+        ),
+      ).toBe(false);
+      const republished = afterPublishN1.body.data.items.find(
+        /** @param {{ id: string }} item */
+        (item) => item.id === targetDeckId.toHexString(),
+      );
+      expect(republished).toEqual({
+        id: targetDeckId.toHexString(),
+        versionId: newPublishedVersionId,
+        title: 'Hội thoại nâng cao',
+        topicKey: 'advanced_conversation',
+        level: 'N1',
+        description: 'Mô tả bản nháp B',
+      });
+      const previousRevision = await db
+        .collection('content_versions')
+        .findOne({ _id: publishedVersionId });
+      expect(previousRevision?.payload).toEqual(publishedPayload);
+    });
+
+    it('omits learner catalog entries with missing, dangling, mismatched, draft, or hidden revisions (BE-039)', async () => {
+      const learnerCookie = createAuthCookie(learnerId, learnerSessionId);
+      const draftId = new ObjectId();
+      const missingRevisionId = new ObjectId();
+      const danglingId = new ObjectId();
+      const mismatchedId = new ObjectId();
+      const hiddenId = new ObjectId();
+      const foreignVersionId = new ObjectId();
+      const danglingVersionId = new ObjectId();
+      const hiddenVersionId = new ObjectId();
+
+      await db.collection('content_items').insertMany([
+        {
+          _id: draftId,
+          kind: 'deck',
+          status: 'draft',
+          title: 'Draft title',
+          level: 'N1',
+          draftPayload: {
+            title: 'Draft title',
+            level: 'N1',
+            description: 'Draft',
+          },
+          createdAt: new Date('2026-11-04T00:00:00.000Z'),
+        },
+        {
+          _id: missingRevisionId,
+          kind: 'deck',
+          status: 'published',
+          title: 'Missing revision title',
+          level: 'N1',
+          draftPayload: {
+            title: 'Missing revision title',
+            level: 'N1',
+            description: 'Draft',
+          },
+          createdAt: new Date('2026-11-03T12:00:00.000Z'),
+        },
+        {
+          _id: danglingId,
+          kind: 'deck',
+          status: 'published',
+          publishedVersionId: danglingVersionId,
+          title: 'Dangling title',
+          level: 'N1',
+          draftPayload: {
+            title: 'Dangling title',
+            level: 'N1',
+            description: 'Draft',
+          },
+          createdAt: new Date('2026-11-03T00:00:00.000Z'),
+        },
+        {
+          _id: mismatchedId,
+          kind: 'deck',
+          status: 'published',
+          publishedVersionId: foreignVersionId,
+          title: 'Mismatched title',
+          level: 'N1',
+          draftPayload: {
+            title: 'Mismatched title',
+            level: 'N1',
+            description: 'Draft',
+          },
+          createdAt: new Date('2026-11-02T00:00:00.000Z'),
+        },
+        {
+          _id: hiddenId,
+          kind: 'deck',
+          status: 'hidden',
+          publishedVersionId: hiddenVersionId,
+          title: 'Hidden title',
+          level: 'N1',
+          draftPayload: {
+            title: 'Hidden title',
+            level: 'N1',
+            description: 'Draft',
+          },
+          createdAt: new Date('2026-11-01T00:00:00.000Z'),
+        },
+      ]);
+      await db.collection('content_versions').insertMany([
+        {
+          _id: foreignVersionId,
+          contentId: new ObjectId(),
+          kind: 'deck',
+          revision: 1,
+          payload: {
+            title: 'Foreign version',
+            level: 'N1',
+            description: 'Foreign',
+          },
+        },
+        {
+          _id: hiddenVersionId,
+          contentId: hiddenId,
+          kind: 'deck',
+          revision: 1,
+          payload: {
+            title: 'Hidden version',
+            level: 'N1',
+            description: 'Hidden',
+          },
+        },
+      ]);
+
+      const response = await request(app)
+        .get('/api/v1/topics?level=N1')
+        .set('Cookie', learnerCookie);
+
+      expect(response.status).toBe(200);
+      const listedIds = response.body.data.items.map(
+        /** @param {{ id: string }} item */
+        (item) => item.id,
+      );
+      for (const id of [
+        draftId,
+        missingRevisionId,
+        danglingId,
+        mismatchedId,
+        hiddenId,
+      ]) {
+        expect(listedIds).not.toContain(id.toHexString());
+      }
     });
 
     it('validates limit parameter strictly on GET /topics and GET /topic-versions/:id/knowledge (07 §1, OpenAPI)', async () => {
@@ -1020,6 +1452,7 @@ describe('BE-013: Content Publishing & Read Projections Integration Tests', () =
         id: publishedDeckVersionId.toHexString(),
         contentId: publishedDeckId.toHexString(),
         title: 'Khách sạn & Du lịch',
+        topicKey: 'travel_hotel',
         level: 'N4',
         description: 'Học cách giao tiếp cơ bản khi đi du lịch và ở khách sạn.',
         knowledgeCount: 1,

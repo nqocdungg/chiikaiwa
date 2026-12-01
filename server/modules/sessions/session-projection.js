@@ -4,8 +4,8 @@ import { sessionClocks } from './session-clock.js';
 
 const { ObjectId } = mongoose.Types;
 
-/** @param {any} doc @param {string} actorKey @param {Date} at @param {import('mongoose').ClientSession} [session] */
-export async function projectSession(doc, actorKey, at, session) {
+/** @param {any} doc @param {import('mongoose').ClientSession} [session] */
+export async function projectSessionMembers(doc, session) {
   const db = await connectDatabase();
   const members = [];
   for (const member of doc.members) {
@@ -39,6 +39,13 @@ export async function projectSession(doc, actorKey, at, session) {
       profile,
     });
   }
+  return members;
+}
+
+/** @param {any} doc @param {string} actorKey @param {Date} at @param {import('mongoose').ClientSession} [session] */
+export async function projectSession(doc, actorKey, at, session) {
+  const db = await connectDatabase();
+  const members = await projectSessionMembers(doc, session);
   const cards = await db
     .collection('session_cards')
     .find({ sessionId: doc._id }, { session })
@@ -97,13 +104,21 @@ export async function projectSession(doc, actorKey, at, session) {
       );
     if (!revision) throw new Error('Missing scenario revision');
     const payload = revision.payload;
+    const role = current.roleAKey === actorKey ? 'roleA' : 'roleB';
+    const translation = await db
+      .collection('scenario_translations')
+      .findOne(
+        { _id: current.scenarioVersionId },
+        { session, projection: { [role]: 1 } },
+      );
     result.currentCard = {
       id: String(current._id),
       scenarioVersionId: String(current.scenarioVersionId),
       title: payload.title,
       context: payload.context,
       objective: payload.objective,
-      myRole: current.roleAKey === actorKey ? payload.roleA : payload.roleB,
+      myRole: payload[role],
+      ...(translation?.[role] ? { myRoleVietnamese: translation[role] } : {}),
       status: current.status,
     };
   }

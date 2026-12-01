@@ -19,6 +19,9 @@ import {
 import { up as applyIndexes } from '../../server/persistence/migrations/20261103000100-add-design-indexes.js';
 import {
   createFixtureJwt,
+  DEFAULT_JWT_AUDIENCE,
+  DEFAULT_JWT_ISSUER,
+  DEFAULT_JWT_SECRET,
   FIXTURE_GUEST_IDS,
   FIXTURE_SESSION_IDS,
   FIXTURE_USER_IDS,
@@ -75,6 +78,9 @@ beforeAll(async () => {
   vi.stubEnv('MONGODB_URI', replicaSet.getUri());
   vi.stubEnv('MONGODB_DB_NAME', 'chiikaiwa_quiz_api_integration_test');
   vi.stubEnv('APP_ORIGIN', origin);
+  vi.stubEnv('JWT_SECRET', DEFAULT_JWT_SECRET);
+  vi.stubEnv('JWT_ISSUER', DEFAULT_JWT_ISSUER);
+  vi.stubEnv('JWT_AUDIENCE', DEFAULT_JWT_AUDIENCE);
   db = await connectDatabase();
   await applyIndexes(db);
   csrf = await fetchCsrfContext(app);
@@ -1038,6 +1044,49 @@ describe('Quiz API Integration Tests (BE-018, AT-10, DB-T13, B1-B11)', () => {
         .collection('statistics')
         .findOne({ _id: /** @type {any} */ ('lifetime') });
       expect(stats?.submittedQuizCount).toBe(1);
+    });
+
+    it('rolls back the submission and keeps the attempt in progress when submittedQuizCount is invalid (TX-10)', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const createRes = await api('post', '/api/v1/quizzes').send({
+        deckVersionId: deckVersionId.toHexString(),
+      });
+      const quizId = createRes.body.data.id;
+      await db
+        .collection('statistics')
+        .updateOne(
+          { _id: /** @type {any} */ ('lifetime') },
+          { $set: { submittedQuizCount: '0' } },
+        );
+      const receiptsBefore = await db
+        .collection('operation_receipts')
+        .countDocuments();
+
+      const submitRes = await api(
+        'post',
+        `/api/v1/quizzes/${quizId}/submission`,
+      )
+        .send({
+          expectedVersion: 0,
+          answers: [
+            { questionVersionId: q1VersionId.toHexString(), optionId: 'opt_a' },
+          ],
+        })
+        .expect(500);
+
+      expect(submitRes.body.error.code).toBe('INTERNAL_ERROR');
+      const attempt = await db
+        .collection('quiz_attempts')
+        .findOne({ _id: new ObjectId(quizId) });
+      expect(attempt?.status).toBe('inProgress');
+      expect(attempt?.version).toBe(0);
+      expect(await db.collection('operation_receipts').countDocuments()).toBe(
+        receiptsBefore,
+      );
+      const stats = await db
+        .collection('statistics')
+        .findOne({ _id: /** @type {any} */ ('lifetime') });
+      expect(stats?.submittedQuizCount).toBe('0');
     });
 
     it('từ chối 422 VALIDATION_FAILED khi thiếu Idempotency-Key trên submission (Must fix 1)', async () => {

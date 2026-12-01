@@ -413,7 +413,25 @@ export async function getContentItemDetail({ id }) {
     });
   }
 
-  return toContentItemDto(doc);
+  const item = toContentItemDto(doc);
+  if (
+    item.kind === 'deck' &&
+    item.draftPayload == null &&
+    item.publishedVersionId &&
+    isValidObjectId(item.publishedVersionId)
+  ) {
+    const published = await findContentVersionById(db, item.publishedVersionId);
+    if (
+      published?.kind === 'deck' &&
+      String(published.contentId) === item.id &&
+      published.payload &&
+      typeof published.payload === 'object' &&
+      !Array.isArray(published.payload)
+    ) {
+      item.publishedPayload = published.payload;
+    }
+  }
+  return item;
 }
 
 /**
@@ -837,25 +855,13 @@ export async function listPublishedTopics({ level, limit, cursor }) {
     cursor: decodedCursor,
   });
 
-  const versionIds = items
-    .map((item) => item.publishedVersionId)
-    .filter(Boolean);
-  const versions =
-    versionIds.length > 0 ? await findContentVersionsByIds(db, versionIds) : [];
-  const versionMap = new Map(versions.map((v) => [v._id.toHexString(), v]));
-
   const nextCursor =
     hasMore && items.length > 0
-      ? encodeContentCursor(items[items.length - 1], filters)
+      ? encodeContentCursor(items[items.length - 1].item, filters)
       : null;
 
   return {
-    items: items.map((item) => {
-      const v = item.publishedVersionId
-        ? versionMap.get(item.publishedVersionId.toHexString())
-        : null;
-      return toTopicSummaryDto(item, v);
-    }),
+    items: items.map(({ item, version }) => toTopicSummaryDto(item, version)),
     nextCursor,
   };
 }

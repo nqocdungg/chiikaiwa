@@ -22,6 +22,7 @@ tags:
   - name: Learning Content
   - name: Flashcards
   - name: Quizzes
+  - name: Safety
   - name: Admin Operations
 
 paths:
@@ -30,10 +31,10 @@ paths:
       tags:
         - Sessions
       operationId: getSession
-      summary: ??c phi?n theo quy?n th?nh vi?n
-      description: Reconcile deadline tr??c projection. GET kh?ng c?ng d?n
-        clock/counter v?o database. Disconnect d?ng clock; ph?c h?i ??y ?? thu?c
-        task ti?p theo.
+      summary: Đọc phiên theo quyền thành viên
+      description:
+        Đối soát hiện diện và deadline trước khi trả trạng thái phiên.
+        GET không cộng dồn đồng hồ hoặc counter khi hiện diện không đổi.
       security:
         - sessionCookie: []
         - guestCookie: []
@@ -46,7 +47,7 @@ paths:
             $ref: '#/components/schemas/ObjectId'
       responses:
         '200':
-          description: Session hi?n h?nh
+          description: Session hiện hành
           content:
             application/json:
               schema:
@@ -68,11 +69,11 @@ paths:
       tags:
         - Sessions
       operationId: leaveSession
-      summary: K?t th?c phi?n cho c? hai th?nh vi?n
+      summary: Kết thúc phiên cho cả hai thành viên
       description:
-        Body r?ng, kh?ng expectedVersion. Retry kh?ng k?t th?c l?n hai ho?c
-        gia h?n kh?ch. Commit ended tr??c thu h?i media; l?i d?ch v? gi? cleanup
-        pending, response v?n l? Session ended.
+        Body rỗng, không expectedVersion. Retry không kết thúc lần hai hoặc
+        gia hạn khách. Commit ended trước khi thu hồi media. Lỗi dịch vụ giữ cleanup
+        pending, response vẫn là Session ended.
       security: &a3
         - sessionCookie: []
           csrfToken: []
@@ -91,11 +92,116 @@ paths:
               maxProperties: 0
       responses:
         '200':
-          description: Session ended; media c? th? ?ang retry thu h?i
+          description: Session ended. Media có thể đang retry thu hồi
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SessionResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/RequestError'
+        '403':
+          $ref: '#/components/responses/RequestError'
+        '404':
+          $ref: '#/components/responses/RequestError'
+        '409':
+          $ref: '#/components/responses/RequestError'
+        '410':
+          $ref: '#/components/responses/RequestError'
+        '413':
+          $ref: '#/components/responses/RequestError'
+        '415':
+          $ref: '#/components/responses/RequestError'
+        '422':
+          $ref: '#/components/responses/RequestError'
+        '429':
+          $ref: '#/components/responses/RequestError'
+        '503':
+          $ref: '#/components/responses/RequestError'
+  /sessions/{id}/screen-share/claim:
+    post:
+      tags:
+        - Sessions
+      operationId: claimScreenShare
+      summary: Xin quyền chia sẻ màn hình
+      description: Chỉ thành viên phiên active. Trả SCREEN_SHARE_BUSY khi quyền đang được giữ.
+      security: *a3
+      parameters:
+        - *a2
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion]
+              properties:
+                expectedVersion:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Thao tác đã xử lý
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenShareResponse'
+        '202':
+          description: Đang chờ LiveKit xác nhận cập nhật quyền
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenShareResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/RequestError'
+        '403':
+          $ref: '#/components/responses/RequestError'
+        '404':
+          $ref: '#/components/responses/RequestError'
+        '409':
+          $ref: '#/components/responses/RequestError'
+        '410':
+          $ref: '#/components/responses/RequestError'
+        '413':
+          $ref: '#/components/responses/RequestError'
+        '415':
+          $ref: '#/components/responses/RequestError'
+        '422':
+          $ref: '#/components/responses/RequestError'
+        '429':
+          $ref: '#/components/responses/RequestError'
+        '503':
+          $ref: '#/components/responses/RequestError'
+  /sessions/{id}/screen-share/release:
+    post:
+      tags:
+        - Sessions
+      operationId: releaseScreenShare
+      summary: Thu hồi quyền chia sẻ màn hình của người gọi
+      description: Chỉ chủ quyền chia sẻ hiện tại có thể release. Slot được mở sau khi xác nhận đã thu hồi.
+      security: *a3
+      parameters:
+        - *a2
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody: *a4
+      responses:
+        '200':
+          description: Thao tác đã xử lý
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenShareResponse'
+        '202':
+          description: Đang chờ LiveKit xác nhận cập nhật quyền
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenShareResponse'
         '400':
           $ref: '#/components/responses/RequestError'
         '401':
@@ -123,10 +229,10 @@ paths:
       tags:
         - Sessions
       operationId: issueSessionMediaToken
-      summary: C?p token ??ng room v? identity c?a th?nh vi?n
+      summary: Cấp token đúng room và identity của thành viên
       description:
-        TTL t?i ?a 10 ph?t, kh?ng v??t deadline quy?n. Ki?m tra l?i sau k?;
-        kh?ng cache token trong receipt. Ended t? ch?i SESSION_ENDED.
+        TTL tối đa 10 phút, không vượt deadline quyền. Kiểm tra lại sau ký.
+        Không cache token trong receipt. Ended từ chối SESSION_ENDED.
       security: *a3
       parameters:
         - *a2
@@ -134,7 +240,7 @@ paths:
       requestBody: *a4
       responses:
         '200':
-          description: Credential ch? d?ng v?i SDK media
+          description: Credential chỉ dùng với SDK media
           content:
             application/json:
               schema:
@@ -668,6 +774,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /invitations/{invitationId}/requests:
     get:
@@ -792,6 +900,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /invitation-requests/{requestId}/responses:
     post:
@@ -846,6 +956,8 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /guest-trials:
     post:
@@ -1056,6 +1168,176 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
+  /admin/content:
+    get:
+      tags: [Content Admin]
+      operationId: listAdminContentItems
+      summary: Liệt kê học liệu cho Admin
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            $ref: '#/components/schemas/ContentKind'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published, hidden]
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [N5, N4, N3, N2, N1]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Một trang học liệu với con trỏ phân trang
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentItemListResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags: [Content Admin]
+      operationId: createAdminContentDraft
+      summary: Tạo nháp học liệu cho Admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, draftPayload]
+              properties:
+                kind:
+                  $ref: '#/components/schemas/ContentKind'
+                draftPayload:
+                  $ref: '#/components/schemas/ContentDraftPayload'
+      responses:
+        '201':
+          description: Bản nháp học liệu đã tạo
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /admin/content/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+    get:
+      tags: [Content Admin]
+      operationId: getAdminContentItem
+      summary: Đọc học liệu và bản nháp theo ID cho Admin
+      description: Nếu bộ chủ đề chưa có bản nháp, trả thêm publishedPayload từ đúng revision đang được tham chiếu.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Bản ghi học liệu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentItemResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Content Admin]
+      operationId: updateAdminContentDraft
+      summary: Thay toàn bộ nội dung bản nháp học liệu
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, draftPayload]
+              properties:
+                expectedVersion:
+                  type: integer
+                  minimum: 0
+                draftPayload:
+                  $ref: '#/components/schemas/ContentDraftPayload'
+      responses:
+        '200':
+          description: Bản ghi học liệu sau khi thay bản nháp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentItemResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /admin/content/{id}/publish:
     post:
       tags: [Content Admin]
@@ -1064,6 +1346,7 @@ paths:
       description: >-
         Tạo một content_versions mới bất biến, khử trùng lặp các ID tham chiếu và
         cập nhật con trỏ publishedVersionId trong cùng MongoDB transaction.
+        Bộ chủ đề giữ ID công trình được chọn trong revision xuất bản.
         Nếu thiếu references hoặc không đạt ngưỡng tối thiểu sẽ trả lỗi 422 CONTENT_INCOMPLETE.
       security:
         - sessionCookie: []
@@ -1105,6 +1388,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ContentIncomplete'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
@@ -1156,6 +1441,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
@@ -1309,6 +1596,233 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+
+  /sessions/{id}/personal:
+    get:
+      tags: [Sessions]
+      operationId: getSessionPersonal
+      summary: Đọc ghi chú và tự đánh giá riêng của người gọi
+      description: Chỉ thành viên phiên đọc được dữ liệu khóa theo owner của chính mình.
+      security: &personalReadSecurity
+        - sessionCookie: []
+        - guestCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Dữ liệu cá nhân; tài nguyên chưa tạo có hai version bằng 0
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalSessionResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+
+  /sessions/{id}/note:
+    put:
+      tags: [Sessions]
+      operationId: putSessionNote
+      summary: Tạo hoặc thay ghi chú riêng của phiên
+      description: expectedVersion đối chiếu noteVersion; stale write không ghi đè dữ liệu mới hơn.
+      security: &personalWriteSecurity
+        - sessionCookie: []
+          csrfToken: []
+        - guestCookie: []
+          csrfToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PutSessionNoteRequest'
+      responses:
+        '200':
+          description: Ghi chú đã được server xác nhận
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalSessionResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '413':
+          $ref: '#/components/responses/RequestError'
+        '415':
+          $ref: '#/components/responses/RequestError'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      tags: [Sessions]
+      operationId: deleteSessionNote
+      summary: Xóa riêng ghi chú và giữ nguyên tự đánh giá
+      security: *personalWriteSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/ExpectedVersion'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Đã xóa ghi chú
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /sessions/{id}/self-assessment:
+    put:
+      tags: [Sessions]
+      operationId: putSessionSelfAssessment
+      summary: Tạo hoặc thay tự đánh giá riêng của phiên
+      description: expectedVersion đối chiếu version của PersonalSession, độc lập với noteVersion.
+      security: *personalWriteSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PutSessionSelfAssessmentRequest'
+      responses:
+        '200':
+          description: Tự đánh giá đã được server xác nhận
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalSessionResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '413':
+          $ref: '#/components/responses/RequestError'
+        '415':
+          $ref: '#/components/responses/RequestError'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /sessions/{id}/summary:
+    get:
+      tags: [Sessions]
+      operationId: getSessionSummary
+      summary: Đọc tổng kết phiên đã bắt đầu và kết thúc
+      description: Chỉ ghép dữ liệu cá nhân, nguồn đã lưu và quiz của người gọi; không trả dữ liệu riêng của đối tác.
+      security: *personalReadSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Tổng kết dựng từ snapshot phiên và dữ liệu riêng của người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSummaryResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+
+  /me/sessions:
+    get:
+      tags: [Sessions]
+      operationId: listMySessions
+      summary: Liệt kê lịch sử phiên đã bắt đầu của tài khoản
+      description: Không đưa phòng chờ/chưa bắt đầu, vai, gợi ý hoặc dữ liệu cá nhân của đối tác vào danh sách.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string, maxLength: 512 }
+      responses:
+        '200':
+          description: Lịch sử theo startedAt và ID giảm dần
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionHistoryResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /me/saved-items:
     get:
@@ -1638,6 +2152,89 @@ paths:
           description: Cấu hình lịch ôn chưa sẵn sàng
           content: *studyError
 
+  /study/reviews:
+    post:
+      tags: [Flashcards]
+      operationId: submitStudyReview
+      summary: Ghi nhận một lượt ôn FSRS
+      description: Tính lại lịch theo giờ server. Cùng Idempotency-Key và payload trả lượt đã ghi nếu người gọi còn quyền; không ghi thêm tiến độ, log hoặc thống kê.
+      security: *studySecurity
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reviewTicket, rating]
+              properties:
+                reviewTicket: { type: string, minLength: 1, maxLength: 4096 }
+                rating: &studyRating { type: integer, enum: [1, 2, 3] }
+      responses:
+        '201':
+          description: Lượt ôn đã commit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyReviewResponse'
+        '400':
+          description: JSON lỗi
+          content: *studyError
+        '401': *studyUnauthorized
+        '403': *studyForbidden
+        '404': *studyNotFound
+        '409':
+          description: REVIEW_TICKET_EXPIRED, VERSION_CONFLICT hoặc IDEMPOTENCY_CONFLICT
+          content: *studyError
+        '410': *studyGone
+        '413': *studyTooLarge
+        '415': *studyUnsupported
+        '422': *studyInvalid
+        '429':
+          description: Vượt giới hạn ghi
+          content: *studyError
+        '503':
+          description: Cấu hình lịch ôn chưa sẵn sàng
+          content: *studyError
+
+  /me/reviews:
+    get:
+      tags: [Flashcards]
+      operationId: listStudyReviews
+      summary: Đọc lịch sử lượt ôn của người gọi theo thẻ
+      security:
+        - sessionCookie: []
+        - guestCookie: []
+      parameters:
+        - name: cardKey
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/StudyCardKey'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string, maxLength: 512 }
+      responses:
+        '200':
+          description: Lịch sử mới nhất trước, phân trang theo reviewedAt và id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyReviewHistoryResponse'
+        '400':
+          description: Limit hoặc cursor không hợp lệ
+          content: *studyError
+        '401': *studyUnauthorized
+        '403': *studyForbidden
+        '404': *studyNotFound
+        '410': *studyGone
+        '422': *studyInvalid
+
   /quizzes:
     post:
       tags: [Quizzes]
@@ -1796,6 +2393,218 @@ paths:
         '403': *studyForbidden
         '410': *studyGone
         '422': *studyInvalid
+
+  /me/blocks:
+    get:
+      tags: [Safety]
+      operationId: listMyBlocks
+      summary: Lấy danh sách các bản chặn do người gọi tạo (BE-019, 07 §10)
+      description: >-
+        Chỉ trả các bản chặn mà người gọi là blockerKey, sắp xếp theo createdAt giảm dần rồi _id giảm dần.
+        Partner projection không bao gồm email hoặc dữ liệu riêng tư; khách được gắn nhãn "Khách".
+      security:
+        - sessionCookie: []
+        - guestCookie: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+      responses:
+        '200':
+          description: Danh sách bản chặn của người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockListResponse'
+        '400':
+          description: Con trỏ phân trang không hợp lệ (INVALID_CURSOR)
+          content: *studyError
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    post:
+      tags: [Safety]
+      operationId: createBlock
+      summary: Chặn đối tác từ một phiên đã tham gia (BE-019, 07 §10)
+      description: >-
+        Kiểm tra đúng hai thành viên của phiên, tạo bản chặn có hướng trong transaction TX-05,
+        kết thúc phiên đang mở (nếu có) với lý do blocked và thu hồi điều phối/media liên quan.
+        Gửi lại cùng Idempotency-Key và payload trả về cùng bản chặn; khác payload trả 409 IDEMPOTENCY_CONFLICT.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - guestCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBlockRequest'
+      responses:
+        '200':
+          description: Bản chặn đã được ghi nhận
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateBlockResponse'
+        '400':
+          description: Dữ liệu hoặc header Idempotency-Key không hợp lệ
+          content: *studyError
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '413':
+          description: Payload vượt quá 1 MiB (PAYLOAD_TOO_LARGE)
+          content: *studyError
+        '415':
+          description: Thiếu Content-Type application/json (UNSUPPORTED_MEDIA_TYPE)
+          content: *studyError
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /me/blocks/{id}:
+    delete:
+      tags: [Safety]
+      operationId: deleteMyBlock
+      summary: Gỡ một bản chặn do chính người gọi tạo (BE-019, 07 §10)
+      description: >-
+        Chỉ xóa bản chặn thuộc sở hữu của người gọi; không ảnh hưởng bản chặn chiều ngược lại từ đối tác.
+        Bản chặn không tồn tại hoặc của người khác trả 404 RESOURCE_NOT_FOUND.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - guestCookie: []
+          csrfToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Đã gỡ bản chặn
+        '400':
+          description: ID bản chặn hoặc Idempotency-Key không hợp lệ
+          content: *studyError
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /reports:
+    post:
+      tags: [Safety]
+      operationId: createReport
+      summary: Gửi báo cáo đối tác gắn với một phiên đã tham gia (BE-019, 07 §10)
+      description: >-
+        Kiểm tra đúng hai thành viên của phiên, lưu báo cáo ở trạng thái new (không tự chặn, không kết thúc phiên,
+        không đặt TTL). Hỗ trợ Idempotency-Key chống gửi lặp.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - guestCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportRequest'
+      responses:
+        '201':
+          description: Báo cáo đã được tiếp nhận
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateReportResponse'
+        '400':
+          description: Dữ liệu hoặc header Idempotency-Key không hợp lệ
+          content: *studyError
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '413':
+          description: Payload vượt quá 1 MiB (PAYLOAD_TOO_LARGE)
+          content: *studyError
+        '415':
+          description: Thiếu Content-Type application/json (UNSUPPORTED_MEDIA_TYPE)
+          content: *studyError
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /admin/statistics:
+    get:
+      tags:
+        - Admin Operations
+      operationId: getAdminStatistics
+      summary: Thống kê hoạt động tích lũy cho quản trị viên (07 §10, BE-034)
+      description: >-
+        Trả đúng bốn bộ đếm tổng hợp từ document lifetime. Từ chối truy cập
+        ngoài Admin; không suy ra số liệu từ log có thể đã được xóa.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Bốn bộ đếm hoạt động tích lũy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStatisticsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /admin/users:
     get:
@@ -2146,6 +2955,180 @@ components:
         pattern: '^(user:)?[0-9a-fA-F]{24}$'
 
   schemas:
+    SessionSelfAssessment:
+      type: object
+      additionalProperties: false
+      required: [confidence]
+      properties:
+        confidence:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+    PersonalSession:
+      type: object
+      additionalProperties: false
+      required: [sessionId, noteVersion, version]
+      properties:
+        sessionId:
+          $ref: '#/components/schemas/ObjectId'
+        note:
+          type: string
+          maxLength: 10000
+        noteVersion:
+          type: integer
+          minimum: 0
+        selfAssessment:
+          $ref: '#/components/schemas/SessionSelfAssessment'
+        version:
+          type: integer
+          minimum: 0
+    PutSessionNoteRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, note]
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        note:
+          type: string
+          maxLength: 10000
+    PutSessionSelfAssessmentRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, confidence]
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        confidence:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+    PersonalSessionResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/PersonalSession'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    DrawnSessionCard:
+      type: object
+      additionalProperties: false
+      required: [id, scenarioVersionId, title, status, drawnAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        scenarioVersionId:
+          $ref: '#/components/schemas/ObjectId'
+        title:
+          type: string
+        status:
+          type: string
+          enum: [current, completed, skipped, unfinished]
+        drawnAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+    SessionSummary:
+      type: object
+      additionalProperties: false
+      required: [session, drawnCards, personal, savedSources, quizAttempts]
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        drawnCards:
+          type: array
+          items:
+            $ref: '#/components/schemas/DrawnSessionCard'
+        personal:
+          $ref: '#/components/schemas/PersonalSession'
+        savedSources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedSource'
+        quizAttempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizSummaryItem'
+    SessionSummaryResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/SessionSummary'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    SessionHistoryItem:
+      type: object
+      additionalProperties: false
+      required: [id, status, members, startedAt, activeDurationMs]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        status:
+          type: string
+          enum: [preparing, active, reconnecting, ended]
+        members:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/Partner'
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        endReason:
+          type: string
+          enum:
+            [
+              left,
+              connection_timeout,
+              selection_timeout,
+              blocked,
+              account_locked,
+              system_error,
+            ]
+        suggestedMinutes:
+          type: integer
+          enum: [10, 20, 30]
+        activeDurationMs:
+          type: integer
+          minimum: 0
+        deckVersionId:
+          $ref: '#/components/schemas/ObjectId'
+    SessionHistoryResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [items, nextCursor]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/SessionHistoryItem'
+            nextCursor:
+              type: [string, 'null']
+        meta:
+          $ref: '#/components/schemas/Meta'
     SavedItem:
       type: object
       additionalProperties: false
@@ -2256,6 +3239,51 @@ components:
           minimum: 0
         lapses: *studyCount
         version: *studyCount
+    StudyReviewResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [cardKey, progress, reviewedAt]
+          properties:
+            cardKey:
+              $ref: '#/components/schemas/StudyCardKey'
+            progress:
+              $ref: '#/components/schemas/StudyProgress'
+            reviewedAt: *studyTime
+        meta:
+          $ref: '#/components/schemas/Meta'
+    StudyReviewHistoryResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [items, nextCursor]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, cardKey, rating, reviewedAt, nextDueAt]
+                properties:
+                  id:
+                    $ref: '#/components/schemas/ObjectId'
+                  cardKey:
+                    $ref: '#/components/schemas/StudyCardKey'
+                  rating: *studyRating
+                  reviewedAt: *studyTime
+                  previousDueAt: *studyTime
+                  nextDueAt: *studyTime
+            nextCursor: { type: [string, 'null'] }
+        meta:
+          $ref: '#/components/schemas/Meta'
     StudyQueryResponse:
       type: object
       additionalProperties: false
@@ -2537,6 +3565,9 @@ components:
         context: *a3
         objective: *a3
         myRole: *a3
+        myRoleVietnamese:
+          type: string
+          description: Bản dịch tiếng Việt của vai người gọi, nếu có.
         status: *a3
       additionalProperties: false
     SessionPendingAction:
@@ -2562,6 +3593,18 @@ components:
         proposedBy: *a3
         proposedAt: *a1
       additionalProperties: false
+    ScreenShareResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [session]
+          properties:
+            session:
+              $ref: '#/components/schemas/Session'
+        meta:
+          $ref: '#/components/schemas/Meta'
     SessionScreenShare:
       type: object
       required:
@@ -2830,6 +3873,20 @@ components:
           minLength: 8
           maxLength: 128
       additionalProperties: false
+    ContentKind:
+      type: string
+      enum: [deck, scenario, knowledge, question]
+    LandmarkAssetId:
+      type: string
+      description: ID công trình đã đăng ký trong Asset Registry.
+      example: landmark_cafe_001
+    ContentDraftPayload:
+      type: object
+      description: Các trường học liệu theo kind, với ID công trình tùy chọn cho deck.
+      properties:
+        landmarkAssetId:
+          $ref: '#/components/schemas/LandmarkAssetId'
+          description: Bỏ qua trường này để dùng chế độ chọn tự động cho bộ chủ đề.
     ContentItem:
       type: object
       required: [id, kind, status, latestRevision, version]
@@ -2837,8 +3894,7 @@ components:
         id:
           $ref: '#/components/schemas/ObjectId'
         kind:
-          type: string
-          enum: [deck, scenario, knowledge, question]
+          $ref: '#/components/schemas/ContentKind'
         status:
           type: string
           enum: [draft, published, hidden]
@@ -2849,9 +3905,14 @@ components:
           type: integer
           minimum: 0
         publishedVersionId:
-          $ref: '#/components/schemas/ObjectId'
+          anyOf:
+            - $ref: '#/components/schemas/ObjectId'
+            - type: 'null'
         draftPayload:
-          type: object
+          $ref: '#/components/schemas/ContentDraftPayload'
+        publishedPayload:
+          $ref: '#/components/schemas/ContentDraftPayload'
+          description: Payload của revision được publishedVersionId tham chiếu. Chỉ có trong chi tiết bộ chủ đề dành cho Admin khi chưa có bản nháp.
         level:
           type: string
           enum: [N5, N4, N3, N2, N1]
@@ -2873,6 +3934,24 @@ components:
         meta:
           $ref: '#/components/schemas/Meta'
       additionalProperties: false
+    ContentItemListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items, nextCursor]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ContentItem'
+            nextCursor:
+              type: [string, 'null']
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
     TopicSummary:
       type: object
       required: [id, versionId, title, level, description]
@@ -2888,6 +3967,12 @@ components:
           enum: [N5, N4, N3, N2, N1]
         description:
           type: string
+        topicKey:
+          type: string
+          minLength: 1
+          description: Mã bộ chủ đề từ revision được trả về, dùng để gợi ý công trình.
+        landmarkAssetId:
+          $ref: '#/components/schemas/LandmarkAssetId'
       additionalProperties: false
     TopicList:
       type: object
@@ -2934,6 +4019,12 @@ components:
           enum: [N5, N4, N3, N2, N1]
         description:
           type: string
+        topicKey:
+          type: string
+          minLength: 1
+          description: Mã bộ chủ đề từ revision được trả về, dùng để gợi ý công trình.
+        landmarkAssetId:
+          $ref: '#/components/schemas/LandmarkAssetId'
         knowledgeCount:
           type: integer
           minimum: 0
@@ -3399,6 +4490,139 @@ components:
         meta:
           $ref: '#/components/schemas/Meta'
 
+    BlockItem:
+      type: object
+      additionalProperties: false
+      required: [id, partner, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        partner:
+          $ref: '#/components/schemas/Partner'
+        createdAt:
+          type: string
+          format: date-time
+
+    BlockListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [items, nextCursor]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/BlockItem'
+            nextCursor:
+              type: [string, 'null']
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    CreateBlockRequest:
+      type: object
+      additionalProperties: false
+      required: [sessionId, targetActorKey]
+      properties:
+        sessionId:
+          $ref: '#/components/schemas/ObjectId'
+        targetActorKey:
+          type: string
+          pattern: '^(user|guest):[0-9a-f]{24}$'
+          example: user:507f1f77bcf86cd799439012
+
+    CreateBlockResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id]
+          properties:
+            id:
+              $ref: '#/components/schemas/ObjectId'
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    CreateReportRequest:
+      type: object
+      additionalProperties: false
+      required: [sessionId, targetActorKey, reason]
+      properties:
+        sessionId:
+          $ref: '#/components/schemas/ObjectId'
+        targetActorKey:
+          type: string
+          pattern: '^(user|guest):[0-9a-f]{24}$'
+          example: user:507f1f77bcf86cd799439012
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          example: Ngôn từ không phù hợp trong phiên luyện
+        description:
+          type: string
+          maxLength: 2000
+          example: Đối tác sử dụng lời lẽ thiếu tôn trọng khi luyện tập.
+
+    ReportCreated:
+      type: object
+      additionalProperties: false
+      required: [id, status, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        status:
+          type: string
+          enum: [new, inProgress, resolved, rejected]
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateReportResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/ReportCreated'
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    AdminStatisticsResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required:
+            - registeredAccounts
+            - startedSessions
+            - reviewCount
+            - submittedQuizCount
+          properties:
+            registeredAccounts:
+              type: integer
+              minimum: 0
+            startedSessions:
+              type: integer
+              minimum: 0
+            reviewCount:
+              type: integer
+              minimum: 0
+            submittedQuizCount:
+              type: integer
+              minimum: 0
+        meta:
+          $ref: '#/components/schemas/Meta'
+
     AdminUser:
       type: object
       additionalProperties: false
@@ -3564,7 +4788,7 @@ components:
 
   responses:
     RequestError:
-      description: L?i theo ErrorResponse v? API specification
+      description: Lỗi theo ErrorResponse và API specification
       content:
         application/json:
           schema:

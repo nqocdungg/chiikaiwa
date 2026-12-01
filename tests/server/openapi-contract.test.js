@@ -25,6 +25,8 @@ const expectedPaths = [
   '/auth/password-change',
   '/auth/password-reset-requests',
   '/auth/password-resets',
+  '/admin/content',
+  '/admin/content/{id}',
   '/admin/content/{id}/publish',
   '/admin/content/{id}/hide',
   '/topics',
@@ -36,6 +38,8 @@ const expectedPaths = [
   '/me/saved-items/{id}/sources',
   '/study/cards/query',
   '/study/cards/reveal',
+  '/study/reviews',
+  '/me/reviews',
   '/sessions/{id}/deck-options',
   '/sessions/{id}/deck-selection',
   '/sessions/{id}/control/claim',
@@ -43,10 +47,19 @@ const expectedPaths = [
   '/sessions/{id}/cards/{cardId}/hints',
   '/sessions/{id}/actions',
   '/sessions/{id}/actions/{actionId}/responses',
+  '/sessions/{id}/personal',
+  '/sessions/{id}/note',
+  '/sessions/{id}/self-assessment',
+  '/sessions/{id}/summary',
+  '/me/sessions',
   '/quizzes',
   '/quizzes/{id}',
   '/quizzes/{id}/submission',
   '/me/quizzes',
+  '/me/blocks',
+  '/me/blocks/{id}',
+  '/reports',
+  '/admin/statistics',
   '/admin/users',
   '/admin/users/{id}/status',
   '/admin/reports',
@@ -60,23 +73,64 @@ const writeOperations = [
   ['/invitation-requests/{requestId}', 'delete'],
   ['/invitation-requests/{requestId}/responses', 'post'],
   ['/guest-trials', 'post'],
+  ['/admin/content', 'post'],
+  ['/admin/content/{id}', 'patch'],
   ['/admin/content/{id}/publish', 'post'],
   ['/admin/content/{id}/hide', 'post'],
   ['/me/saved-items', 'post'],
   ['/me/saved-items/{id}', 'delete'],
+  ['/study/reviews', 'post'],
   ['/sessions/{id}/deck-selection', 'post'],
   ['/sessions/{id}/control/claim', 'post'],
   ['/sessions/{id}/draws', 'post'],
   ['/sessions/{id}/actions', 'post'],
   ['/sessions/{id}/actions/{actionId}/responses', 'post'],
+  ['/sessions/{id}/note', 'put'],
+  ['/sessions/{id}/note', 'delete'],
+  ['/sessions/{id}/self-assessment', 'put'],
   ['/quizzes', 'post'],
   ['/quizzes/{id}/submission', 'post'],
+  ['/me/blocks', 'post'],
+  ['/me/blocks/{id}', 'delete'],
+  ['/reports', 'post'],
   ['/admin/users/{id}/status', 'patch'],
   ['/admin/reports/{id}', 'patch'],
 ];
 
 describe('OpenAPI contract', () => {
   const document = /** @type {Record<string, any>} */ (readOpenApiDocument());
+
+  it('documents owner-scoped personal session, summary and history APIs', () => {
+    for (const path of ['/sessions/{id}/personal', '/sessions/{id}/summary']) {
+      expect(document.paths[path].get.security).toEqual([
+        { sessionCookie: [] },
+        { guestCookie: [] },
+      ]);
+    }
+    expect(document.paths['/me/sessions'].get.security).toEqual([
+      { sessionCookie: [] },
+    ]);
+    for (const [path, method] of [
+      ['/sessions/{id}/note', 'put'],
+      ['/sessions/{id}/note', 'delete'],
+      ['/sessions/{id}/self-assessment', 'put'],
+    ]) {
+      const operation = document.paths[path][method];
+      expect(operation.security).toEqual([
+        { sessionCookie: [], csrfToken: [] },
+        { guestCookie: [], csrfToken: [] },
+      ]);
+      expect(operation.parameters).toContainEqual({
+        $ref: '#/components/parameters/IdempotencyKey',
+      });
+    }
+    expect(
+      document.components.schemas.PersonalSession.properties,
+    ).not.toHaveProperty('ownerKey');
+    expect(
+      document.components.schemas.SessionHistoryItem.properties,
+    ).not.toHaveProperty('currentCard');
+  });
 
   it('documents study-card rights and keeps answers out of the query projection', () => {
     for (const action of ['query', 'reveal']) {
@@ -145,6 +199,88 @@ describe('OpenAPI contract', () => {
     expect(schemas.SubmitQuizRequest.properties.answers.maxItems).toBe(5);
     expect(schemas.SubmitQuizAnswerItem.properties.optionId.maxLength).toBe(64);
     expect(schemas.SubmitQuizAnswerItem.properties.text.maxLength).toBe(500);
+  });
+
+  it('documents RateLimited (429) on admin content and invitation mutations', () => {
+    for (const [path, method] of [
+      ['/admin/content', 'post'],
+      ['/admin/content/{id}', 'patch'],
+      ['/admin/content/{id}/publish', 'post'],
+      ['/admin/content/{id}/hide', 'post'],
+      ['/invitations/{invitationId}', 'delete'],
+      ['/invitation-requests/{requestId}', 'delete'],
+      ['/invitation-requests/{requestId}/responses', 'post'],
+    ]) {
+      expect(document.paths[path][method].responses['429']).toEqual({
+        $ref: '#/components/responses/RateLimited',
+      });
+    }
+  });
+
+  it('documents optional landmark IDs for admin drafts and published topics', () => {
+    const { schemas } = document.components;
+    const idSchema = { $ref: '#/components/schemas/LandmarkAssetId' };
+    for (const schema of [
+      schemas.ContentDraftPayload,
+      schemas.TopicSummary,
+      schemas.TopicVersionDetail,
+    ]) {
+      expect(schema.properties.landmarkAssetId).toMatchObject(idSchema);
+      expect(schema.required ?? []).not.toContain('landmarkAssetId');
+    }
+    expect(schemas.LandmarkAssetId.type).toBe('string');
+  });
+
+  it('documents the optional published topic key and private admin fallback', () => {
+    const { schemas } = document.components;
+    for (const schema of [schemas.TopicSummary, schemas.TopicVersionDetail]) {
+      expect(schema.properties.topicKey).toMatchObject({ type: 'string' });
+      expect(schema.required).not.toContain('topicKey');
+      expect(schema.properties).not.toHaveProperty('publishedPayload');
+    }
+    expect(schemas.ContentItem.properties.publishedPayload).toMatchObject({
+      $ref: '#/components/schemas/ContentDraftPayload',
+    });
+    expect(schemas.ContentItem.required).not.toContain('publishedPayload');
+  });
+
+  it('documents safety block and report endpoints per 07 §10', () => {
+    expect(
+      document.tags.some((/** @type {any} */ tag) => tag.name === 'Safety'),
+    ).toBe(true);
+
+    expect(document.paths['/me/blocks'].get.security).toEqual([
+      { sessionCookie: [] },
+      { guestCookie: [] },
+    ]);
+
+    for (const [path, method] of [
+      ['/me/blocks', 'post'],
+      ['/me/blocks/{id}', 'delete'],
+      ['/reports', 'post'],
+    ]) {
+      const op = document.paths[path][method];
+      expect(op.security).toEqual([
+        { sessionCookie: [], csrfToken: [] },
+        { guestCookie: [], csrfToken: [] },
+      ]);
+      expect(op.parameters).toContainEqual({
+        $ref: '#/components/parameters/IdempotencyKey',
+      });
+    }
+
+    const schemas = document.components.schemas;
+    expect(schemas.Partner.properties).not.toHaveProperty('email');
+    expect(schemas.CreateReportRequest.properties.description.maxLength).toBe(
+      2000,
+    );
+    expect(schemas.CreateReportRequest.additionalProperties).toBe(false);
+    expect(schemas.CreateBlockRequest.additionalProperties).toBe(false);
+    expect(document.paths['/reports'].post.responses).toHaveProperty('201');
+    expect(document.paths['/me/blocks'].post.responses).toHaveProperty('200');
+    expect(document.paths['/me/blocks/{id}'].delete.responses).toHaveProperty(
+      '204',
+    );
   });
 
   it('documents LiveKit signature auth, raw content type and response statuses without browser auth', () => {

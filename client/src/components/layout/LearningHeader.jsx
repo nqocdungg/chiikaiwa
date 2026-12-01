@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
-import tabMascot from '../../assets/mascots/header-chiikawa.png';
+import { AssetImage } from '../assets/AssetImage.jsx';
 import { chiikawa } from '../../assets/mascots/mascots.js';
 import { Mascot } from '../Mascot.jsx';
 import { useAuth } from '../../features/auth/use-auth.js';
@@ -13,8 +13,8 @@ import './learning-header.css';
 function LearningLink({ to, children }) {
   return (
     <NavLink to={to} className="ck-nav-tab-link">
-      <img
-        src={tabMascot}
+      <AssetImage
+        assetId="mascot_chiikawa_nav"
         alt=""
         className="ck-nav-tab-mascot"
         data-pill-icon=""
@@ -175,13 +175,22 @@ export function LearningHeader({
             {isDropdownOpen && (
               <div id={menuId} className="ck-profile-dropdown">
                 {!guestView && (
-                  <Link
-                    to="/profile"
-                    className="ck-profile-dropdown-item"
-                    onClick={() => setMenuLocation(null)}
-                  >
-                    <span>Hồ sơ của tôi</span>
-                  </Link>
+                  <>
+                    <Link
+                      to="/profile"
+                      className="ck-profile-dropdown-item"
+                      onClick={() => setMenuLocation(null)}
+                    >
+                      <span>Hồ sơ của tôi</span>
+                    </Link>
+                    <Link
+                      to="/blocks"
+                      className="ck-profile-dropdown-item"
+                      onClick={() => setMenuLocation(null)}
+                    >
+                      <span>Danh sách chặn</span>
+                    </Link>
+                  </>
                 )}
                 <button
                   type="button"
