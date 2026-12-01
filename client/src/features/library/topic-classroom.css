@@ -1340,6 +1340,24 @@
 .ck-classroom .ck-topic-study__controls .ck-button:last-child {
   background: #ed679c;
 }
+.ck-knowledge-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ck-classroom .ck-knowledge-saved-filter {
+  --button-secondary-bg: #fff8fb;
+  min-height: 42px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 16px;
+}
+.ck-classroom .ck-knowledge-saved-filter[aria-pressed='true'] {
+  --button-secondary-bg: #ffc1d9;
+  --button-secondary-border: #ee8bb4;
+}
 .ck-classroom .ck-knowledge-tabs {
   display: inline-flex;
   gap: 0;
@@ -1742,5 +1760,89 @@
 @media (prefers-reduced-motion: reduce) {
   .ck-classroom .ck-flashcard-flip {
     transition: none;
+  }
+}
+
+.ck-bookmark-pop {
+  transform-origin: center;
+  animation: ck-bookmark-stretch 420ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes ck-bookmark-stretch {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.78, 1.3);
+  }
+  65% {
+    transform: scale(1.15, 0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ck-save-flight {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1000;
+  pointer-events: none;
+  overflow: visible;
+}
+.ck-save-flight__ball {
+  fill: #fff3bf;
+  filter: drop-shadow(0 0 5px #ff8dbb) drop-shadow(0 0 9px #ffb4ce);
+  animation: ck-save-ball 740ms linear both;
+}
+.ck-save-flight__dot {
+  fill: #ee8bb4;
+  opacity: 0;
+  animation: ck-save-dot 350ms ease-out forwards;
+}
+.ck-save-flight__arrival {
+  fill: none;
+  stroke: #ee8bb4;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ck-save-arrival 350ms 700ms ease-out both;
+}
+@keyframes ck-save-ball {
+  0%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ck-save-dot {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ck-save-arrival {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  20% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ck-bookmark-pop {
+    animation: none;
+  }
+  .ck-save-flight {
+    display: none;
   }
 }

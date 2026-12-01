@@ -13,6 +13,7 @@ import { useLibraryPage, useLibraryWrite } from './library-hooks.js';
 import { LibraryStatus } from './LibraryParts.jsx';
 import { PillMotion } from '../../components/ui/PillMotion.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
+import { KnowledgeSaveFlight } from './KnowledgeSaveFlight.jsx';
 import './topic-island.css';
 
 /** @typedef {import('./library-api.js').Knowledge} Knowledge */
@@ -93,6 +94,35 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
     }),
     [],
   );
+  const savedFilter = useRef(/** @type {HTMLButtonElement|null} */ (null));
+  const flightId = useRef(0);
+  const [savingCount, setSavingCount] = useState(0);
+  const trackSave = useCallback((/** @type {boolean} */ active) => {
+    setSavingCount((count) => count + (active ? 1 : -1));
+  }, []);
+  const [flights, setFlights] = useState(
+    /** @type {import('./KnowledgeSaveFlight.jsx').SaveFlight[]} */ ([]),
+  );
+  const finishFlight = useCallback((/** @type {number} */ id) => {
+    setFlights((items) => items.filter((flight) => flight.id !== id));
+  }, []);
+  /** @param {HTMLButtonElement} source */
+  function flyToSaved(source) {
+    const target = savedFilter.current;
+    if (!target) return;
+    const from = source.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    setFlights((items) => [
+      ...items,
+      {
+        id: ++flightId.current,
+        x: from.x + from.width / 2,
+        y: from.y + from.height / 2,
+        targetX: to.x + to.width / 2,
+        targetY: to.y + to.height / 2,
+      },
+    ]);
+  }
   const knowledge = useLibraryPage(loadKnowledge);
   const saved = useLibraryPage(loadSaved);
   const byKnowledge = new Map(
@@ -115,39 +145,68 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
     (knowledge.data?.some((item) => item.type === 'vocabulary')
       ? 'vocabulary'
       : 'grammar');
+  const [savedOnly, setSavedOnly] = useState(false);
   const [page, setPage] = useState(0);
   const filtered = (knowledge.data ?? []).filter(
-    (item) => revision || item.type === type,
+    (item) =>
+      (revision || item.type === type) &&
+      (!savedOnly || byKnowledge.has(item.id)),
   );
   const size = type === 'grammar' || revision ? 3 : 6;
   const total = Math.ceil(filtered.length / size);
   const current = Math.min(page, Math.max(0, total - 1));
   return (
     <>
-      <div
-        className="ck-knowledge-tabs ck-motion-group"
-        role="tablist"
-        aria-label="Loại kiến thức"
-      >
-        <PillMotion />
-        {[
-          ['vocabulary', 'Từ vựng'],
-          ['grammar', 'Ngữ pháp'],
-        ].map(([value, label]) => (
-          <button
-            key={value}
-            role="tab"
-            id={'tab-' + value}
-            aria-controls="topic-knowledge"
-            aria-selected={type === value}
-            onClick={() => {
-              setType(value);
-              setPage(0);
-            }}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="ck-knowledge-toolbar">
+        <div
+          className="ck-knowledge-tabs ck-motion-group"
+          role="tablist"
+          aria-label="Loại kiến thức"
+        >
+          <PillMotion />
+          {[
+            ['vocabulary', 'Từ vựng'],
+            ['grammar', 'Ngữ pháp'],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              role="tab"
+              id={'tab-' + value}
+              aria-controls="topic-knowledge"
+              aria-selected={type === value}
+              onClick={() => {
+                setType(value);
+                setPage(0);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <Button
+          buttonRef={savedFilter}
+          className="ck-knowledge-saved-filter"
+          size="compact"
+          aria-pressed={savedOnly}
+          aria-controls="topic-knowledge"
+          disabled={saved.pending || Boolean(saved.error) || savingCount > 0}
+          onClick={() => {
+            setSavedOnly((value) => !value);
+            setPage(0);
+          }}
+          leadingIcon={
+            <svg aria-hidden="true" width="18" height="21" viewBox="0 0 25 29">
+              <path
+                d="M5 2h15a2 2 0 0 1 2 2v22l-9.5-6L3 26V4a2 2 0 0 1 2-2Z"
+                fill={savedOnly ? 'currentColor' : 'none'}
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+            </svg>
+          }
+        >
+          Đã lưu
+        </Button>
       </div>
       <div
         id="topic-knowledge"
@@ -164,7 +223,7 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
         }
       >
         {revision && <h2>Kiến thức ở bản nguồn</h2>}
-        {saved.error ? (
+        {saved.error && !savedOnly ? (
           <div role="alert">
             Không tải được trạng thái đã lưu.{' '}
             <Button onClick={saved.reload}>Thử lại</Button>
@@ -172,12 +231,18 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
         ) : null}
         <LibraryStatus
           {...knowledge}
+          pending={knowledge.pending || (savedOnly && saved.pending)}
+          error={knowledge.error || (savedOnly && saved.error)}
           empty={!filtered.length}
-          retry={knowledge.reload}
+          retry={
+            knowledge.error || !savedOnly ? knowledge.reload : saved.reload
+          }
           emptyText={
-            revision
-              ? 'Không tìm thấy mục kiến thức trong bản nguồn này.'
-              : 'Chủ đề này chưa có mục kiến thức ở tab này.'
+            savedOnly
+              ? 'Chưa có kiến thức đã lưu ở tab này.'
+              : revision
+                ? 'Không tìm thấy mục kiến thức trong bản nguồn này.'
+                : 'Chủ đề này chưa có mục kiến thức ở tab này.'
           }
         >
           {filtered.slice(current * size, (current + 1) * size).map((item) => (
@@ -189,10 +254,19 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
               ready={Boolean(saved.data && !saved.pending && !saved.error)}
               update={updateSaved}
               refresh={saved.reload}
+              onSave={flyToSaved}
+              trackSave={trackSave}
             />
           ))}
         </LibraryStatus>
       </div>
+      {flights.map((flight) => (
+        <KnowledgeSaveFlight
+          key={flight.id}
+          flight={flight}
+          onFinish={finishFlight}
+        />
+      ))}
       {total > 1 && (
         <nav className="ck-knowledge-pagination" aria-label="Trang kiến thức">
           <button
@@ -226,7 +300,7 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
   );
 }
 
-/** @param {{item: Knowledge, entry?: SavedItem, deckVersionId: string, ready: boolean, update: (id: string, entry?: SavedItem) => void, refresh: () => void}} props */
+/** @param {{item: Knowledge, entry?: SavedItem, deckVersionId: string, ready: boolean, update: (id: string, entry?: SavedItem) => void, refresh: () => void, onSave: (source: HTMLButtonElement) => void, trackSave: (active: boolean) => void}} props */
 function TopicKnowledgeCard({
   item,
   entry,
@@ -234,8 +308,15 @@ function TopicKnowledgeCard({
   ready,
   update,
   refresh,
+  onSave,
+  trackSave,
 }) {
   const { write, pending, error } = useLibraryWrite();
+  const [optimisticSaved, setOptimisticSaved] = useState(
+    /** @type {boolean|null} */ (null),
+  );
+  const isSaved = optimisticSaved ?? Boolean(entry);
+  const [stretch, setStretch] = useState(false);
   return (
     <article className="ck-knowledge-card">
       <div className="ck-knowledge-card__word">
@@ -264,33 +345,50 @@ function TopicKnowledgeCard({
           variant="secondary"
           size="compact"
           disabled={!ready}
-          loading={pending}
-          aria-pressed={Boolean(entry)}
-          aria-label={`${entry ? 'Bỏ lưu' : 'Lưu'} ${item.expression}`}
-          onClick={() => {
+          aria-pressed={isSaved}
+          aria-label={`${isSaved ? 'Bỏ lưu' : 'Lưu'} ${item.expression}`}
+          onClick={(event) => {
+            if (pending) return;
+            setOptimisticSaved(!entry);
+            trackSave(true);
+            if (!entry) {
+              setStretch(true);
+              onSave(event.currentTarget);
+            }
             void write(
               entry
                 ? `remove:${entry.id}:${entry.version}`
                 : `save:${item.versionId}`,
               async (options) => {
-                if (entry) {
-                  await unsaveKnowledge(entry, options);
-                  update(item.id);
-                } else {
-                  update(
-                    item.id,
-                    await saveKnowledge(item, deckVersionId, options),
-                  );
+                try {
+                  if (entry) {
+                    await unsaveKnowledge(entry, options);
+                    update(item.id);
+                  } else {
+                    update(
+                      item.id,
+                      await saveKnowledge(item, deckVersionId, options),
+                    );
+                  }
+                } finally {
+                  setOptimisticSaved(null);
                 }
               },
               refresh,
-            );
+            ).finally(() => trackSave(false));
           }}
         >
-          <svg aria-hidden="true" width="25" height="29" viewBox="0 0 25 29">
+          <svg
+            className={stretch ? 'ck-bookmark-pop' : undefined}
+            onAnimationEnd={() => setStretch(false)}
+            aria-hidden="true"
+            width="25"
+            height="29"
+            viewBox="0 0 25 29"
+          >
             <path
               d="M5 2h15a2 2 0 0 1 2 2v22l-9.5-6L3 26V4a2 2 0 0 1 2-2Z"
-              fill={entry ? 'currentColor' : 'none'}
+              fill={isSaved ? 'currentColor' : 'none'}
               stroke="currentColor"
               strokeWidth="2"
             />

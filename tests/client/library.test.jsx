@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   configure,
   fireEvent,
@@ -340,6 +341,57 @@ it('opens only the deck of the guest trial from the catalog', async () => {
   expect(screen.queryByLabelText('Trình độ')).toBeNull();
 });
 
+it.each([true, false])(
+  'updates the bookmark immediately without a spinner while save succeeds=%s',
+  async (succeeds) => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return response(user);
+      if (path === '/topic-versions/deck-version') return response(detail);
+      if (path === '/topic-versions/deck-version/knowledge')
+        return response({ items: [word] });
+      if (path === '/me/saved-items') return response({ items: [] });
+      throw new Error('Unexpected GET ' + path);
+    });
+    let finish = () => {};
+    const gate = new Promise((resolve) => {
+      finish = () => resolve(null);
+    });
+    const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+      await gate;
+      if (!succeeds)
+        throw new ApiError({ code: 'TIMEOUT', status: 0, message: 'Timeout' });
+      return response(saved);
+    });
+    open('/topics/deck-version');
+    const bookmark = await screen.findByRole('button', {
+      name: 'Lưu ' + word.expression,
+    });
+    await waitFor(() => expect(bookmark).toBeEnabled());
+    fireEvent.click(bookmark);
+    expect(bookmark).toHaveAttribute('aria-pressed', 'true');
+    expect(bookmark).toHaveAccessibleName('Bỏ lưu ' + word.expression);
+    expect(bookmark).not.toHaveAttribute('aria-busy');
+    expect(bookmark.querySelector('.ck-button__spinner')).toBeNull();
+    expect(bookmark.querySelector('path')).toHaveAttribute(
+      'fill',
+      'currentColor',
+    );
+    fireEvent.click(bookmark);
+    expect(post).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Đã lưu' })).toBeDisabled();
+    await act(async () => {
+      finish();
+      await gate;
+    });
+    expect(screen.getByRole('button', { name: 'Đã lưu' })).toBeEnabled();
+    expect(bookmark).toHaveAttribute('aria-pressed', String(succeeds));
+    if (!succeeds)
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Chưa xác nhận được kết quả',
+      );
+  },
+);
+
 it('retries an uncertain save with the same key and unsaves using the saved-item version', async () => {
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me') return response(user);
@@ -676,6 +728,54 @@ it('separates vocabulary and grammar without mixing their cards', async () => {
     'href',
     '/topics/deck-version/flashcard',
   );
+});
+
+it('filters saved knowledge within the selected tab and updates after unsaving', async () => {
+  const vocabulary = {
+    ...word,
+    id: 'station',
+    versionId: 'station-v1',
+    type: 'vocabulary',
+    expression: '駅',
+    reading: 'えき',
+  };
+  const unsaved = { ...vocabulary, id: 'train', expression: '電車' };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/topic-versions/deck-version/knowledge')
+      return response({ items: [vocabulary, unsaved, word] });
+    if (path === '/me/saved-items')
+      return response({
+        items: [
+          saved,
+          { ...saved, id: 'saved-station', knowledge: vocabulary },
+        ],
+      });
+    throw new Error('Unexpected GET ' + path);
+  });
+  vi.spyOn(api, 'delete').mockResolvedValue(response(null));
+  open('/topics/deck-version');
+  expect(await screen.findByText('電車')).toBeVisible();
+  const filter = screen.getByRole('button', { name: 'Đã lưu' });
+  await waitFor(() => expect(filter).toBeEnabled());
+  fireEvent.click(filter);
+  expect(filter).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('駅')).toBeVisible();
+  expect(screen.queryByText('電車')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Ngữ pháp' }));
+  expect(filter).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText(word.expression)).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Bỏ lưu ' + word.expression }),
+  );
+  expect(
+    await screen.findByText('Chưa có kiến thức đã lưu ở tab này.'),
+  ).toBeVisible();
+  expect(screen.queryByText(word.expression)).not.toBeInTheDocument();
+  fireEvent.click(filter);
+  expect(screen.getByText(word.expression)).toBeVisible();
+  expect(filter).toHaveAttribute('aria-pressed', 'false');
 });
 
 it('flips a topic card only after reveal and sends the server review ticket unchanged', async () => {
