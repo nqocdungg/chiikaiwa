@@ -1,10 +1,10 @@
 import { api } from '../../services/api-client.js';
 import { ensureLibraryIdentity } from './library-api.js';
 
-/** @typedef {{cardKey: string, front: string}} StudyCard */
+/** @typedef {{cardKey: string, front: string, contentVersionId?: string, progress?: {state: 'new'|'learning'|'relearning'|'review', dueAt?: string}}} StudyCard */
 /** @typedef {{rating: 1|2|3, label: string, dueAt: string}} ReviewOption */
 /** @typedef {{back: string, reviewTicket: string, preview: ReviewOption[]}} StudyReveal */
-/** @typedef {{progress: {dueAt: string}}} ReviewReceipt */
+/** @typedef {{progress: {dueAt: string, state: 'new'|'learning'|'relearning'|'review'}}} ReviewReceipt */
 /** @typedef {{id: string, rating: 1|2|3, reviewedAt: string, nextDueAt: string}} ReviewRecord */
 /** @typedef {{questionVersionId: string, type: 'multipleChoice'|'shortAnswer', prompt: string, options?: {id: string, text: string}[]}} QuizQuestion */
 /** @typedef {{questionVersionId: string, text?: string, optionId?: string}} QuizAnswer */

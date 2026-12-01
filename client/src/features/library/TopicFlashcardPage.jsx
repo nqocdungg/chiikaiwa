@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
 import { ApiError } from '../../services/errors.js';
 import { LibraryMore, LibraryStatus } from './LibraryParts.jsx';
-import { TopicBack } from './TopicPresentation.jsx';
-import { libraryPath, readLibrary } from './library-api.js';
+import { AssetImage } from '../../components/assets/AssetImage.jsx';
+import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
+import {
+  readSavedPage,
+  saveKnowledge,
+  unsaveKnowledge,
+  collectLibraryItems,
+  libraryPath,
+  readLibrary,
+} from './library-api.js';
 import {
   libraryError,
   useLibraryPage,
@@ -23,16 +31,11 @@ const labels = { 1: 'Again', 2: 'Hard', 3: 'Good' };
 
 export function TopicFlashcardPage() {
   const { topicVersionId = '' } = useParams();
-  const { state } = useLocation();
   return (
-    <section className="ck-topic-study" data-screen-id="SC-14">
-      <TopicBack
-        to={'/topics/' + encodeURIComponent(topicVersionId)}
-        state={state}
-      >
-        Quay lại bộ chủ đề
-      </TopicBack>
-      <h1>Ôn tập Flashcard</h1>
+    <section
+      className="ck-topic-study ck-topic-flashcards"
+      data-screen-id="SC-14"
+    >
       <TopicFlashcards key={topicVersionId} versionId={topicVersionId} />
     </section>
   );
@@ -56,7 +59,42 @@ function TopicFlashcards({ versionId }) {
       ),
     [versionId],
   );
-  const cards = useLibraryPage(load);
+  const loadAll = useCallback(
+    /** @param {string|null} _cursor @param {AbortSignal} signal */
+    async (_cursor, signal) => ({
+      items: await collectLibraryItems(load, signal),
+    }),
+    [load],
+  );
+  const cards = useLibraryPage(loadAll);
+  const loadSource = useCallback(
+    /** @param {string|null} _cursor @param {AbortSignal} signal */
+    async (_cursor, signal) => ({
+      items: await collectLibraryItems(
+        (cursor, requestSignal) =>
+          /** @type {Promise<import('./library-api.js').Page<import('./library-api.js').Knowledge>>} */ (
+            readLibrary(
+              libraryPath(
+                '/topic-versions/' +
+                  encodeURIComponent(versionId) +
+                  '/knowledge',
+                { cursor },
+              ),
+              requestSignal,
+            )
+          ),
+        signal,
+      ),
+    }),
+    [versionId],
+  );
+  const source = useLibraryPage(loadSource);
+
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [index, setIndex] = useState(0);
   const card = cards.data?.[index];
 
@@ -71,8 +109,39 @@ function TopicFlashcards({ versionId }) {
         <Flashcard
           key={card.cardKey}
           card={card}
+          sourceError={Boolean(source.error)}
+          reloadSource={source.reload}
+          sourceKnowledge={source.data?.find(
+            (item) => card.cardKey === 'knowledge:' + item.id,
+          )}
           versionId={versionId}
           position={index + 1}
+          total={cards.data?.length ?? 0}
+          counts={(cards.data ?? []).reduce(
+            (counts, item) => {
+              const state = item.progress?.state;
+              if (state === 'new') counts[0]++;
+              else if (state === 'learning' || state === 'relearning')
+                counts[1]++;
+              else if (
+                state === 'review' &&
+                item.progress?.dueAt &&
+                Date.parse(item.progress.dueAt) <= now
+              )
+                counts[2]++;
+              return counts;
+            },
+            [0, 0, 0],
+          )}
+          onPrevious={index > 0 ? () => setIndex(index - 1) : undefined}
+          onReviewed={(progress) =>
+            cards.setData(
+              (items) =>
+                items?.map((item) =>
+                  item.cardKey === card.cardKey ? { ...item, progress } : item,
+                ) ?? [],
+            )
+          }
           onNext={() => {
             setIndex(index + 1);
             if (index + 1 === cards.data?.length && cards.hasMore)
@@ -98,14 +167,49 @@ function TopicFlashcards({ versionId }) {
   );
 }
 
-/** @param {{card: StudyCard, versionId: string, position: number, onNext: () => void}} props */
-function Flashcard({ card, versionId, position, onNext }) {
+/** @param {{card: StudyCard, sourceKnowledge?: import('./library-api.js').Knowledge, sourceError: boolean, reloadSource: ()=>void, versionId: string, position: number, total: number, counts: number[], onPrevious?: () => void, onReviewed: (progress: StudyCard['progress']) => void, onNext: () => void}} props */
+function Flashcard({
+  card,
+  sourceKnowledge,
+  sourceError,
+  reloadSource,
+  versionId,
+  position,
+  total,
+  counts,
+  onPrevious,
+  onReviewed,
+  onNext,
+}) {
+  const loadKnowledge = useCallback(
+    /** @param {string|null} _cursor @param {AbortSignal} signal */
+    async (_cursor, signal) => ({
+      items: card.cardKey.startsWith('knowledge:')
+        ? [
+            /** @type {import('./library-api.js').Knowledge} */ (
+              await readLibrary(
+                libraryPath(
+                  '/knowledge/' +
+                    encodeURIComponent(card.cardKey.slice('knowledge:'.length)),
+                  { versionId: card.contentVersionId },
+                ),
+                signal,
+              )
+            ),
+          ]
+        : [],
+    }),
+    [card.cardKey, card.contentVersionId],
+  );
+  const metadata = useLibraryPage(loadKnowledge);
+  const knowledge = metadata.data?.[0];
   const [reveal, setReveal] = useState(/** @type {StudyReveal|null} */ (null));
   const [receipt, setReceipt] = useState(
     /** @type {ReviewReceipt|null} */ (null),
   );
   const [requesting, setRequesting] = useState(false);
   const [revealError, setRevealError] = useState('');
+  const [front, setFront] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
   const [retryRating, setRetryRating] = useState(
     /** @type {1|2|3|null} */ (null),
@@ -132,9 +236,12 @@ function Flashcard({ card, versionId, position, onNext }) {
           { signal: controller.signal },
         ),
       );
+      setFront(false);
     } catch (error) {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
+        setFront(true);
         setRevealError(libraryError(error, 'Không mở được đáp án.'));
+      }
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setRequesting(false);
@@ -148,13 +255,15 @@ function Flashcard({ card, versionId, position, onNext }) {
       reveal.reviewTicket + ':' + rating,
       async (options) => {
         try {
-          setReceipt(
+          const savedReceipt = /** @type {ReviewReceipt} */ (
             await postTopicStudy(
               '/study/reviews',
               { reviewTicket: reveal.reviewTicket, rating },
               options,
-            ),
+            )
           );
+          setReceipt(savedReceipt);
+          onReviewed(savedReceipt.progress);
           setRetryRating(null);
         } catch (error) {
           if (
@@ -162,6 +271,7 @@ function Flashcard({ card, versionId, position, onNext }) {
             error.code === 'REVIEW_TICKET_EXPIRED'
           ) {
             setReveal(null);
+            setFront(true);
           }
           setRetryRating(
             error instanceof ApiError && error.isRetryable() ? rating : null,
@@ -169,85 +279,216 @@ function Flashcard({ card, versionId, position, onNext }) {
           throw error;
         }
       },
-      () => setReveal(null),
+      () => {
+        setReveal(null);
+        setFront(true);
+      },
     );
   }
 
   return (
-    <div className="ck-topic-study__card">
-      <p className="ck-topic-study__counter">Thẻ {position}</p>
-      <h2 lang="ja" className="ck-flashcard-front">
-        {card.front}
-      </h2>
-      {!reveal ? (
-        <Button
-          appearance="sticker"
-          variant="primary"
-          loading={requesting}
-          onClick={revealAnswer}
-        >
-          Mở đáp án
-        </Button>
-      ) : (
-        <>
-          <p className="ck-flashcard-back">{reveal.back}</p>
-          {receipt ? (
-            <p role="status">
-              Đã lưu. Ôn lại lúc {studyDate(receipt.progress.dueAt)}.
-            </p>
-          ) : (
-            <div
-              className="ck-flashcard-ratings"
-              role="group"
-              aria-label="Đánh giá mức độ ghi nhớ"
-            >
-              {reveal.preview.map(({ rating, dueAt }) => (
-                <Button
-                  key={rating}
-                  disabled={
-                    review.pending ||
-                    (retryRating !== null && retryRating !== rating)
-                  }
-                  onClick={() => saveRating(rating)}
-                >
-                  <span>
-                    <strong>{labels[rating]}</strong>
-                    <span>{ratings[rating]}</span>
-                    <small>{studyDate(dueAt)}</small>
-                  </span>
-                </Button>
-              ))}
-            </div>
-          )}
-        </>
+    <div className="ck-flashcard-stage">
+      {sourceError && (
+        <div className="ck-flashcard-metadata-error" role="alert">
+          Không tải được nguồn kiến thức để lưu.{' '}
+          <Button onClick={reloadSource}>Thử lại nguồn kiến thức</Button>
+        </div>
       )}
-      {revealError && <p role="alert">{revealError}</p>}
-      {!receipt && review.error && <p role="alert">{review.error}</p>}
-      <div className="ck-topic-study__controls">
-        <Button
-          variant="ghost"
-          aria-controls="topic-card-history"
-          aria-pressed={showHistory}
-          onClick={() => setShowHistory(!showHistory)}
+      {Boolean(metadata.error) && (
+        <div className="ck-flashcard-metadata-error" role="alert">
+          Không tải được nội dung bổ sung.{' '}
+          <Button onClick={metadata.reload}>Thử lại</Button>
+        </div>
+      )}
+      <div className="ck-flashcard-progress">
+        <AssetImage assetId="sticker_study_flashcard" />
+        <strong>
+          Thẻ {position} / {total}
+        </strong>
+        <progress value={position} max={total} aria-label="Tiến độ thẻ" />
+      </div>
+      <div className="ck-flashcard-row">
+        <button
+          className="ck-round-control"
+          aria-label="Thẻ trước"
+          disabled={
+            !onPrevious || requesting || review.pending || retryRating !== null
+          }
+          onClick={onPrevious}
         >
-          Lịch sử ôn thẻ
-        </Button>
-        <Button
-          variant={receipt ? 'primary' : 'secondary'}
+          <span className="ck-chevron-left">
+            <StudyIcon name="chevron" />
+          </span>
+        </button>
+        <div
+          className="ck-flashcard-surface"
+          data-face={front ? 'front' : 'back'}
+        >
+          {sourceKnowledge && (
+            <FlashcardBookmark
+              knowledge={sourceKnowledge}
+              versionId={versionId}
+            />
+          )}
+          <button
+            className="ck-flashcard-flip"
+            aria-label={front ? 'Mở đáp án' : 'Xem mặt trước'}
+            disabled={requesting}
+            onClick={() => {
+              if (front) {
+                if (reveal) setFront(false);
+                else void revealAnswer();
+              } else setFront(true);
+            }}
+          >
+            <span
+              className="ck-flashcard-face ck-flashcard-face--front"
+              aria-hidden={!front}
+            >
+              <h2 lang="ja">{card.front}</h2>
+              {knowledge?.reading && (
+                <p lang="ja" className="ck-flashcard-reading">
+                  {knowledge.reading}
+                </p>
+              )}
+              <span className="ck-flashcard-hint">
+                Nhấn vào thẻ để xem đáp án
+              </span>
+              <AssetImage
+                className="ck-flashcard-mascot"
+                assetId="mascot_flashcard_greeting"
+              />
+            </span>
+            <span
+              className="ck-flashcard-face ck-flashcard-face--back"
+              aria-hidden={front}
+            >
+              {reveal && (
+                <>
+                  <div className="ck-flashcard-word">
+                    <h2 lang="ja">{card.front}</h2>
+                    {knowledge?.reading && <p lang="ja">{knowledge.reading}</p>}
+                  </div>
+                  <div className="ck-flashcard-answer">
+                    {reveal
+                      ? reveal.back
+                          .split('\n\n')
+                          .filter(
+                            (part) =>
+                              !knowledge?.reading ||
+                              !part.startsWith('Cách đọc:'),
+                          )
+                          .map((part, i) => (
+                            <div className="ck-flashcard-answer-line" key={i}>
+                              <span className="ck-answer-label">
+                                {i === 0 ? 'Ý nghĩa' : 'Ví dụ'}
+                              </span>
+                              <div>
+                                {part.split('\n').map((line, j) =>
+                                  i === 0 ? (
+                                    <p key={j}>{line}</p>
+                                  ) : j === 0 ? (
+                                    <strong lang="ja" key={j}>
+                                      {line}
+                                    </strong>
+                                  ) : (
+                                    <p lang="vi" key={j}>
+                                      {line}
+                                    </p>
+                                  ),
+                                )}
+                              </div>
+                            </div>
+                          ))
+                      : 'Đang mở đáp án…'}
+                  </div>
+                </>
+              )}
+            </span>
+          </button>
+        </div>
+        <button
+          className="ck-round-control"
+          aria-label="Thẻ tiếp theo"
           disabled={requesting || review.pending || retryRating !== null}
           onClick={onNext}
         >
-          {receipt ? 'Thẻ tiếp theo' : 'Bỏ qua thẻ'}
-        </Button>
+          <StudyIcon name="chevron" />
+        </button>
       </div>
-      <div id="topic-card-history" hidden={!showHistory}>
-        {showHistory && (
+      <div className="ck-flashcard-footer">
+        {front ? (
+          <div className="ck-flashcard-counts">
+            {['Mới', 'Đang học', 'Cần ôn'].map((label, i) => (
+              <span
+                key={label}
+                tabIndex={0}
+                className={'ck-flashcard-count ck-flashcard-count--' + i}
+                aria-label={label + ': ' + counts[i]}
+              >
+                <i aria-hidden="true" />
+                {counts[i]}
+                <span role="tooltip">{label}</span>
+              </span>
+            ))}
+            <button
+              className="ck-flashcard-info"
+              aria-label="Lịch sử ôn thẻ"
+              aria-pressed={showHistory}
+              onClick={() => setShowHistory(!showHistory)}
+            >
+              ⓘ
+            </button>
+          </div>
+        ) : reveal && !receipt ? (
+          <div
+            className="ck-flashcard-ratings"
+            role="group"
+            aria-label="Đánh giá mức độ ghi nhớ"
+          >
+            {reveal.preview.map(({ rating, dueAt }) => (
+              <Button
+                key={rating}
+                className={'ck-rating ck-rating--' + rating}
+                disabled={
+                  review.pending ||
+                  (retryRating !== null && retryRating !== rating)
+                }
+                aria-label={
+                  labels[rating] +
+                  ' · ' +
+                  ratings[rating] +
+                  ' · ' +
+                  studyDate(dueAt)
+                }
+                onClick={() => saveRating(rating)}
+              >
+                <AssetImage assetId="mascot_flashcard_rating" />
+                {labels[rating]}
+              </Button>
+            ))}
+          </div>
+        ) : receipt ? (
+          <div role="status">
+            Đã lưu. Ôn lại lúc {studyDate(receipt.progress.dueAt)}.{' '}
+            <Button onClick={onNext}>Thẻ tiếp theo</Button>
+          </div>
+        ) : null}
+      </div>
+      {revealError && (
+        <p role="alert">
+          {revealError} <Button onClick={revealAnswer}>Thử lại</Button>
+        </p>
+      )}
+      {!receipt && review.error && <p role="alert">{review.error}</p>}
+      {showHistory && (
+        <div className="ck-flashcard-history">
           <ReviewHistory
             key={receipt?.progress.dueAt ?? ''}
             cardKey={card.cardKey}
           />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -282,5 +523,54 @@ function ReviewHistory({ cardKey }) {
       </ul>
       <LibraryMore {...history} />
     </LibraryStatus>
+  );
+}
+
+/** @param {{knowledge: import('./library-api.js').Knowledge, versionId: string}} props */
+function FlashcardBookmark({ knowledge, versionId }) {
+  const load = useCallback(
+    /** @param {string|null} _cursor @param {AbortSignal} signal */
+    async (_cursor, signal) => ({
+      items: await collectLibraryItems(readSavedPage, signal),
+    }),
+    [],
+  );
+  const saved = useLibraryPage(load);
+  const entry = saved.data?.find((item) => item.knowledge.id === knowledge.id);
+  const action = useLibraryWrite();
+  return (
+    <div className="ck-flashcard-bookmark">
+      <button
+        aria-label={(entry ? 'Bỏ lưu ' : 'Lưu ') + knowledge.expression}
+        aria-pressed={Boolean(entry)}
+        disabled={saved.pending || Boolean(saved.error) || action.pending}
+        onClick={() =>
+          void action.write(
+            entry
+              ? 'remove:' + entry.id + ':' + entry.version
+              : 'save:' + knowledge.versionId,
+            async (options) => {
+              if (entry) await unsaveKnowledge(entry, options);
+              else await saveKnowledge(knowledge, versionId, options);
+              saved.reload();
+            },
+            saved.reload,
+          )
+        }
+      >
+        <svg aria-hidden="true" width="25" height="29" viewBox="0 0 25 29">
+          <path
+            d="M5 2h15a2 2 0 0 1 2 2v22l-9.5-6L3 26V4a2 2 0 0 1 2-2Z"
+            fill={entry ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+        </svg>
+      </button>
+      {saved.error ? (
+        <button onClick={saved.reload}>Thử lại trạng thái lưu</button>
+      ) : null}
+      {action.error && <p role="alert">{action.error}</p>}
+    </div>
   );
 }
