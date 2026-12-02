@@ -124,6 +124,41 @@ it('shows ended sessions and submitted quizzes, including independent quiz resul
   );
 });
 
+it('keeps a long partner name and the summary link available in the history row', async () => {
+  const longName = 'M'.repeat(100);
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(learner);
+    if (path === '/me/sessions')
+      return response({
+        items: [
+          {
+            ...session,
+            members: [
+              session.members[0],
+              { actorKey: 'user:partner', displayName: longName },
+            ],
+          },
+        ],
+        totalCount: 1,
+        nextCursor: null,
+      });
+    if (path === '/me/quizzes')
+      return response({ items: [], nextCursor: null });
+    throw new Error('Unexpected GET ' + path);
+  });
+
+  openHistory();
+  const sessions = await screen.findByRole('region', {
+    name: 'Phiên luyện nói',
+  });
+  expect(
+    within(sessions).getByRole('heading', { name: longName }),
+  ).toBeVisible();
+  expect(
+    within(sessions).getByRole('link', { name: new RegExp(longName) }),
+  ).toBeVisible();
+});
+
 it('uses independent cursors, appends without duplicate rows, and retries a failed next page', async () => {
   let quizPageAttempts = 0;
   const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {

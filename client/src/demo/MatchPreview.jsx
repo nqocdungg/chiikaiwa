@@ -37,7 +37,7 @@ export function MatchPreview() {
   );
 
   return (
-    <div>
+    <div className="ck-match-preview">
       {query.get('clean') !== '1' ? (
         <div className="ck-room-preview-toolbar">
           <strong>

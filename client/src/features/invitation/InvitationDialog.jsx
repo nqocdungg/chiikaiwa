@@ -1,14 +1,21 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { Countdown } from '../../components/ui/Countdown.jsx';
-import { Dialog } from '../../components/ui/Dialog.jsx';
 import { Input } from '../../components/ui/forms.jsx';
+import {
+  PracticeAside,
+  PracticeHero,
+  PracticePending,
+} from '../../components/ui/PracticeIntro.jsx';
+import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { Avatar, Badge } from '../../components/ui/surfaces.jsx';
 import {
   isValidInvitationCode,
   normalizeInvitationCode,
 } from './invitation-api.js';
 import './invitation.css';
+import '../matching/matching.css';
 import { useInvitationFlow } from './use-invitation-flow.js';
 
 /** @param {{notice: {tone?: string, message: string, retry?: () => void, field?: string}|null}} props */
@@ -69,9 +76,11 @@ function JoinCodeView({ flow, inputRef }) {
         >
           Gửi yêu cầu tham gia
         </Button>
-        <Button variant="ghost" onClick={flow.handleClose}>
-          Hủy
-        </Button>
+        {flow.kind === 'unauthenticated' ? (
+          <Button variant="ghost" onClick={flow.handleClose}>
+            Hủy
+          </Button>
+        ) : null}
       </div>
     </form>
   );
@@ -278,7 +287,13 @@ function EndedView({ flow }) {
 export function InvitationDialog() {
   const flow = useInvitationFlow();
   const inputRef = useRef(null);
+  const headingRef = useRef(/** @type {HTMLHeadingElement|null} */ (null));
   const isPending = Boolean(flow.pendingAction);
+  useEffect(() => {
+    if (flow.phase === 'loading') return;
+    if (flow.phase === 'join') inputRef.current?.focus();
+    else headingRef.current?.focus();
+  }, [flow.phase]);
   /** @type {string} */
   let eyebrow;
   /** @type {string} */
@@ -345,24 +360,81 @@ export function InvitationDialog() {
     content = <EndedView flow={flow} />;
   }
 
+  if (flow.kind === 'user' && flow.phase === 'loading') {
+    return (
+      <div className="ck-invitation-page" data-screen-id="SC-06">
+        <PracticePending
+          active="invite"
+          message="Đang đồng bộ phòng mời của bạn…"
+        >
+          <InvitationNotice notice={flow.notice} />
+        </PracticePending>
+      </div>
+    );
+  }
+
+  if (flow.kind === 'user' && flow.phase === 'join') {
+    return (
+      <div className="ck-invitation-page" data-screen-id="SC-06">
+        <div className="ck-match-entry">
+          <PracticeHero />
+          <div className="ck-match-entry__grid">
+            <div className="ck-match-entry__left">
+              <nav
+                className="ck-match-entry__tabs"
+                aria-label="Cách bắt đầu luyện nói"
+              >
+                <Link to="/match">Tìm bạn tự động</Link>
+                <span aria-current="page">Dùng mã mời</span>
+              </nav>
+              <section
+                className="ck-invitation-page__panel ck-invitation-page__panel--choose"
+                aria-label="Dùng mã mời"
+              >
+                <div className="ck-invitation-page__choices">
+                  <section>
+                    <h2>Tạo mã mời</h2>
+                    <p>Tạo mã để mời một người bạn cùng luyện.</p>
+                    <Button
+                      variant="secondary"
+                      appearance="sticker"
+                      leadingIcon={<StudyIcon name="invite" />}
+                      disabled={isPending}
+                      onClick={() => void flow.createHostInvitation()}
+                    >
+                      Tạo mã mời
+                    </Button>
+                  </section>
+                  <section>
+                    <h2>Nhập mã mời</h2>
+                    <p>Nhập mã gồm 10 ký tự mà bạn đã nhận.</p>
+                    {content}
+                  </section>
+                </div>
+              </section>
+            </div>
+            <PracticeAside />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <Dialog
-      open
-      onClose={flow.handleClose}
-      title={title}
-      eyebrow={eyebrow}
-      description={description}
-      headingAdornment={headingAdornment}
-      size="form"
-      friendly
-      align={/** @type {'start'|'center'} */ (align)}
-      className="ck-invitation-dialog"
-      closeLabel="Đóng luồng phòng mời"
-      closeDisabled={isPending}
-      closeOnBackdrop={false}
-      initialFocusRef={flow.phase === 'join' ? inputRef : undefined}
-    >
-      {content}
-    </Dialog>
+    <div className="ck-invitation-page" data-screen-id="SC-06">
+      <section
+        className={`ck-invitation-page__panel ck-invitation-page__panel--${align}`}
+      >
+        <header className="ck-invitation-page__header">
+          {headingAdornment}
+          <p>{eyebrow}</p>
+          <h1 tabIndex={-1} ref={headingRef}>
+            {title}
+          </h1>
+          {description ? <p>{description}</p> : null}
+        </header>
+        <div className="ck-invitation-page__content">{content}</div>
+      </section>
+    </div>
   );
 }

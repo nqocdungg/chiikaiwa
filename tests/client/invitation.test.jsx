@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -105,7 +106,7 @@ function renderInvitation({
   };
 }
 
-describe('FE-008 invitation and guest dialog', () => {
+describe('FE-008 invitation and guest page', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -113,6 +114,29 @@ describe('FE-008 invitation and guest dialog', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('shows the shared practice frame while checking the invitation state', async () => {
+    /** @type {(value: ReturnType<typeof response>) => void} */
+    let resolveCoordination;
+    vi.spyOn(api, 'get').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCoordination = resolve;
+        }),
+    );
+
+    renderInvitation({ path: '/invitation?mode=join' });
+    expect(
+      screen.getByRole('heading', { name: 'Luyện nói cùng bạn' }),
+    ).toBeVisible();
+    expect(screen.getByText('Đang đồng bộ phòng mời của bạn…')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Tạo mã mời' })).toBeNull();
+
+    await act(async () => resolveCoordination(response({ mode: 'idle' })));
+    expect(
+      await screen.findByRole('heading', { name: 'Nhập mã mời' }),
+    ).toBeVisible();
   });
 
   it.each([
@@ -172,6 +196,33 @@ describe('FE-008 invitation and guest dialog', () => {
       {},
       expect.objectContaining({ idempotencyKey: expect.any(String) }),
     );
+  });
+
+  it('offers create and join on the learner page without creating a code on entry', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce(response({ mode: 'idle' }));
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce(response(invitation));
+    renderInvitation({ path: '/invitation?mode=join' });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Nhập mã mời' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Luyện nói cùng bạn' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Bạn sẽ làm gì?' }),
+    ).toBeVisible();
+    await waitFor(() => expect(screen.getByLabelText('Mã mời')).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Tìm bạn tự động' }),
+    ).toHaveAttribute('href', '/match');
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo mã mời' }));
+    expect(await screen.findByText('ABCD234567')).toBeVisible();
+    expect(post).toHaveBeenCalledWith('/invitations', {}, expect.any(Object));
   });
 
   it('restarts coordination recovery after the StrictMode setup request is aborted', async () => {
