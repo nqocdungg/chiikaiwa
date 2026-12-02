@@ -152,7 +152,7 @@ it('keeps a long partner name and the summary link available in the history row'
     name: 'Phiên luyện nói',
   });
   expect(
-    within(sessions).getByRole('heading', { name: longName }),
+    await within(sessions).findByRole('heading', { name: longName }),
   ).toBeVisible();
   expect(
     within(sessions).getByRole('link', { name: new RegExp(longName) }),

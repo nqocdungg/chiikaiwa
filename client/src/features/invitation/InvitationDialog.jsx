@@ -286,7 +286,7 @@ function EndedView({ flow }) {
 
 export function InvitationDialog() {
   const flow = useInvitationFlow();
-  const inputRef = useRef(null);
+  const inputRef = useRef(/** @type {HTMLInputElement|null} */ (null));
   const headingRef = useRef(/** @type {HTMLHeadingElement|null} */ (null));
   const isPending = Boolean(flow.pendingAction);
   useEffect(() => {

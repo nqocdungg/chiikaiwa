@@ -262,10 +262,8 @@ describe('FE-008 invitation and guest page', () => {
 
     renderInvitation({ path: '/invitation?mode=create' });
 
-    expect(
-      await screen.findByRole('heading', { name: 'Đang mở phòng mời' }),
-    ).toBeVisible();
-    expect(screen.getByRole('alert')).toBeVisible();
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByText('Đang đồng bộ phòng mời của bạn…')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Nhập mã mời' })).toBeNull();
   });
