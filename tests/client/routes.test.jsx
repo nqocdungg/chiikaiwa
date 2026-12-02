@@ -126,21 +126,33 @@ describe('Route protection, direct URL navigation and refresh', () => {
   it.each(['/admin', '/home'])(
     'shows the admin area to an admin opening %s',
     async (path) => {
-      vi.spyOn(api, 'get').mockImplementationOnce(async () => ({
-        data: {
-          kind: 'user',
-          user: {
-            id: 'admin1',
-            email: 'admin@test.com',
-            displayName: 'Admin',
-            role: 'admin',
-            status: 'active',
-            version: 1,
-          },
-        },
-        meta: {},
-        epoch: getIdentityEpoch(),
-      }));
+      vi.spyOn(api, 'get').mockImplementation(async (requestPath) => {
+        if (requestPath === '/auth/me') {
+          return {
+            data: {
+              kind: 'user',
+              user: {
+                id: 'admin1',
+                email: 'admin@test.com',
+                displayName: 'Admin',
+                role: 'admin',
+                status: 'active',
+                version: 1,
+              },
+            },
+            meta: {},
+            epoch: getIdentityEpoch(),
+          };
+        }
+        if (requestPath.startsWith('/admin/content')) {
+          return {
+            data: { items: [], nextCursor: null },
+            meta: {},
+            epoch: getIdentityEpoch(),
+          };
+        }
+        throw new Error(`Unexpected GET ${requestPath}`);
+      });
 
       render(
         <MemoryRouter initialEntries={[path]}>
@@ -149,12 +161,14 @@ describe('Route protection, direct URL navigation and refresh', () => {
       );
 
       expect(
-        await screen.findByRole('heading', { name: 'Khu vực quản trị' }),
+        await screen.findByRole('heading', { name: 'Kho học liệu quản trị' }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('heading', { name: 'Khu vực quản trị' }),
       ).toBeVisible();
       expect(
         screen.queryByRole('button', { name: 'Tìm bạn luyện nói' }),
       ).toBeNull();
-      expect(api.get).toHaveBeenCalledTimes(1);
     },
   );
 
