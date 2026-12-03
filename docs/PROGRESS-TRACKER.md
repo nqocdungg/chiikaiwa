@@ -468,6 +468,17 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 
 ## Sprint 2
 
+### FE-014 — Giao diện chia sẻ màn hình
+
+- Ngày cập nhật: 2026-12-03.
+- Trạng thái: Đã triển khai trên nhánh `feature/FE-014-screen-share`. Chờ nghiệm thu LiveKit thật.
+- PR: Chưa có.
+- Đã làm: Nối claim/release BE-017 và đối soát Session vào SC-08. Nút **Chia sẻ** mở hộp chọn ngay và đợi quyền phát. Khung video theo tỷ lệ nguồn, có chế độ toàn màn hình và giữ vai, chat, nút rời phòng trong bố cục thường. Màn chuẩn bị xin quyền micrô và camera khi bật thiết bị, rồi dùng lại các track đã chọn sau khi vào phòng.
+- File liên quan: `client/src/features/kaiwa/`, `client/src/demo/RoomPreview.jsx`, `client/src/styles/ui.css`, `tests/client/session-room.test.jsx`, `tests/client/media-room.test.js`. [Hướng dẫn chạy LiveKit local](development/local.md#livekit-khi-chạy-local)
+- Kiểm chứng: `npm test` đạt 746 ca. Lint, typecheck và build đạt. Các ca client kiểm tra thứ tự hộp chọn, claim và publish, thay đổi tỷ lệ nguồn, toàn màn hình và xin quyền thiết bị trước khi kết nối. Cần ghi kết quả nghiệm thu LiveKit trên hai client.
+- Tiếp theo: Chạy AT-05/AV-03 với hai client và LiveKit test project. Xác nhận evidence dependencies và review với Minh Xuân trước Done.
+- Lưu ý: `npm run check` dừng ở lỗi Prettier có sẵn tại `server/modules/sessions/media-token-service.js`. API release nhận actor và idempotency key. Request release cũ đã gửi có thể trùng với grant mới của cùng actor, cần kiểm riêng khi nghiệm thu hai tab.
+
 ### DATA-003 — Biên soạn dữ liệu seed tình huống và quiz N3
 
 - Ngày cập nhật: 2026-11-21
