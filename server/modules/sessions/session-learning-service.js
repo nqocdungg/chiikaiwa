@@ -467,9 +467,12 @@ function encodeHistoryCursor(ownerKey, row) {
 export async function listSessionHistory({ identity, limit, cursor }) {
   const db = await connectDatabase();
   const boundary = decodeHistoryCursor(cursor, identity.actorKey);
-  const query = {
+  const ownedSessions = {
     'members.actorKey': identity.actorKey,
     startedAt: { $type: 'date' },
+  };
+  const query = {
+    ...ownedSessions,
     ...(boundary
       ? {
           $or: [
@@ -479,12 +482,15 @@ export async function listSessionHistory({ identity, limit, cursor }) {
         }
       : {}),
   };
-  const rows = await db
-    .collection('practice_sessions')
-    .find(query)
-    .sort({ startedAt: -1, _id: -1 })
-    .limit(limit + 1)
-    .toArray();
+  const collection = db.collection('practice_sessions');
+  const [rows, totalCount] = await Promise.all([
+    collection
+      .find(query)
+      .sort({ startedAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .toArray(),
+    collection.countDocuments({ ...ownedSessions, status: 'ended' }),
+  ]);
   const selected = rows.slice(0, limit);
   const items = [];
   for (const row of selected) {
@@ -506,6 +512,7 @@ export async function listSessionHistory({ identity, limit, cursor }) {
   }
   return {
     items,
+    totalCount,
     nextCursor:
       rows.length > limit && selected.length
         ? encodeHistoryCursor(identity.actorKey, selected.at(-1))

@@ -4,7 +4,6 @@ import { AuthContext } from '../features/auth/auth-context.js';
 import { MatchPage } from '../features/matching/MatchPage.jsx';
 import {
   createMatchPreviewApi,
-  formatExperimentalCommonCriteria,
   MATCH_PREVIEW_STATES,
   PREVIEW_USER,
 } from './match-fixtures.js';
@@ -37,7 +36,7 @@ export function MatchPreview() {
   );
 
   return (
-    <div>
+    <div className="ck-match-preview">
       {query.get('clean') !== '1' ? (
         <div className="ck-room-preview-toolbar">
           <strong>
@@ -62,11 +61,7 @@ export function MatchPreview() {
         </div>
       ) : null}
       <AuthContext.Provider value={authValue}>
-        <MatchPage
-          key={view}
-          matchingApi={matchingApi}
-          formatCommonCriteria={formatExperimentalCommonCriteria}
-        />
+        <MatchPage key={view} matchingApi={matchingApi} />
       </AuthContext.Provider>
     </div>
   );

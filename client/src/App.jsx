@@ -29,6 +29,7 @@ import { RegisterPage } from './features/auth/RegisterPage.jsx';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage.jsx';
 import { useAuth } from './features/auth/use-auth.js';
 import { Home } from './features/home/Home.jsx';
+import { HistoryPage } from './features/history/HistoryPage.jsx';
 import { InvitationDialog } from './features/invitation/InvitationDialog.jsx';
 import { activeLocationRef } from './features/home/navigation-tracker.js';
 import { Landing } from './features/landing/Landing.jsx';
@@ -202,7 +203,9 @@ export function App({ skipInitialAuthCheck = false } = {}) {
               <Route
                 path="/history"
                 element={
-                  <RouteShell screenId="SC-16" title="Lịch sử luyện tập" />
+                  <ProtectedRoute learnerOnly>
+                    <HistoryPage />
+                  </ProtectedRoute>
                 }
               />
               <Route path="/blocks" element={<BlockListPage />} />
