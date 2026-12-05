@@ -163,9 +163,7 @@ describe('Route protection, direct URL navigation and refresh', () => {
       expect(
         await screen.findByRole('heading', { name: 'Kho học liệu quản trị' }),
       ).toBeVisible();
-      expect(
-        screen.getByRole('heading', { name: 'Khu vực quản trị' }),
-      ).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Quản lý' })).toBeVisible();
       expect(
         screen.queryByRole('button', { name: 'Tìm bạn luyện nói' }),
       ).toBeNull();

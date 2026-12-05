@@ -332,7 +332,7 @@ describe('FE-009 Auth Screens (/login, /register) & Logout Flow', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
       expect(
-        await screen.findByRole('heading', { name: 'Khu vực quản trị' }),
+        await screen.findByRole('heading', { name: 'Quản lý' }),
       ).toBeVisible();
     });
 
