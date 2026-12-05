@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
+import { AuthContext } from '../auth/auth-context.js';
 import { KaiwaRoom } from './KaiwaRoom.jsx';
 import { useSessionRoom } from './use-session-room.js';
 import { useSessionTools } from './use-session-tools.js';
@@ -11,6 +12,7 @@ export function SessionRoom() {
 
 /** @param {{sessionId: string}} props */
 function SessionRoomContent({ sessionId }) {
+  const auth = useContext(AuthContext);
   const live = useSessionRoom(sessionId);
   const tools = useSessionTools({
     sessionId,
@@ -20,11 +22,16 @@ function SessionRoomContent({ sessionId }) {
   });
   const navigate = useNavigate();
   const { savePendingNote, getPendingNote } = tools;
+  const isExpired = auth?.status === 'expired';
   useEffect(() => {
+    if (isExpired) {
+      navigate('/expired', { replace: true });
+      return undefined;
+    }
     if (live.session?.status !== 'ended') return undefined;
     let active = true;
     void savePendingNote().then(() => {
-      if (!active) return;
+      if (!active || auth?.status === 'expired') return;
       navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`, {
         replace: true,
         state: { sessionId, ...getPendingNote() },
@@ -34,6 +41,8 @@ function SessionRoomContent({ sessionId }) {
       active = false;
     };
   }, [
+    auth?.status,
+    isExpired,
     live.session?.status,
     navigate,
     sessionId,

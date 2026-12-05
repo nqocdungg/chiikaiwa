@@ -796,4 +796,167 @@ describe('AuthContext and Identity lifecycle', () => {
     expect(result.current.error?.code).toBe('SERVICE_UNAVAILABLE');
     expect(result.current.isLoading).toBe(false);
   });
+
+  it('preserves guest expired state on 410 GUEST_EXPIRED and 401 SESSION_EXPIRED after guest session', async () => {
+    globalThis.sessionStorage.clear();
+    setPrivateCache('guest-note', 'draft');
+    globalThis.sessionStorage.setItem('ck-quiz-create:guest:g1:d1:', 'k1');
+
+    vi.spyOn(api, 'get')
+      .mockResolvedValueOnce({
+        data: {
+          kind: 'guest',
+          guest: {
+            sessionId: 'sess-guest-1',
+            status: 'summary',
+            expiresAt: '2026-11-30T10:15:00.000Z',
+          },
+        },
+        meta: {
+          requestId: 'me-guest',
+          serverTime: '2026-11-30T10:00:00.000Z',
+        },
+        epoch: getIdentityEpoch(),
+      })
+      .mockRejectedValueOnce(
+        new ApiError({
+          status: 401,
+          code: 'SESSION_EXPIRED',
+          message: 'Phiên khách đã bị dọn.',
+        }),
+      )
+      .mockRejectedValueOnce(
+        new ApiError({
+          status: 410,
+          code: 'GUEST_EXPIRED',
+          message: 'Hết quyền khách.',
+        }),
+      );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.kind).toBe('guest');
+    expect(result.current.status).toBe('active');
+
+    await act(async () => {
+      await result.current.refreshSession({ silent: true });
+    });
+
+    expect(result.current.kind).toBe('guest');
+    expect(result.current.status).toBe('expired');
+    expect(result.current.guest).toBeNull();
+    expect(getPrivateCache('guest-note')).toBeUndefined();
+    expect(
+      globalThis.sessionStorage.getItem('ck-quiz-create:guest:g1:d1:'),
+    ).toBeNull();
+
+    await act(async () => {
+      await result.current.refreshSession({ silent: true });
+    });
+
+    expect(result.current.kind).toBe('guest');
+    expect(result.current.status).toBe('expired');
+  });
+
+  it('ignores late /auth/me response that resolves after guest expiry', async () => {
+    /** @type {(val: any) => void} */
+    let resolveMe = () => {};
+    const startEpoch = getIdentityEpoch();
+    vi.spyOn(api, 'get').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveMe = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    });
+
+    act(() => {
+      result.current.expireGuest?.(
+        new ApiError({
+          status: 410,
+          code: 'GUEST_EXPIRED',
+          message: 'Expired',
+        }),
+      );
+    });
+
+    await act(async () => {
+      resolveMe({
+        data: {
+          kind: 'guest',
+          guest: {
+            sessionId: 'sess-stale',
+            status: 'summary',
+            expiresAt: '2026-11-30T10:15:00.000Z',
+          },
+        },
+        meta: { requestId: 'stale-guest-me' },
+        epoch: startEpoch,
+      });
+      await Promise.resolve();
+    });
+
+    expect(result.current.kind).toBe('guest');
+    expect(result.current.status).toBe('expired');
+    expect(result.current.guest).toBeNull();
+  });
+
+  it('does not treat learner 410 RESOURCE_DELETING as guest expiration', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: {
+        kind: 'user',
+        user: {
+          id: 'u-learner',
+          email: 'learner@chiikaiwa.com',
+          displayName: 'Learner',
+          role: 'learner',
+          status: 'active',
+          version: 1,
+        },
+      },
+      meta: { requestId: 'me-u' },
+      epoch: getIdentityEpoch(),
+    });
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 'RESOURCE_DELETING',
+            message: 'Bộ thẻ đang được xóa.',
+          },
+          meta: { requestId: 'del-410' },
+        }),
+        { status: 410, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      await expect(api.get('/me/decks/deck-1')).rejects.toMatchObject({
+        status: 410,
+        code: 'RESOURCE_DELETING',
+      });
+    });
+
+    expect(result.current.kind).toBe('user');
+    expect(result.current.status).toBe('active');
+  });
 });
