@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { isValidObjectId } from './content-validator.js';
+import { isLandmarkAssetId, isValidObjectId } from './content-validator.js';
 
 const { ObjectId } = mongoose.Types;
 
@@ -12,6 +12,7 @@ const { ObjectId } = mongoose.Types;
  * @property {number} version
  * @property {string | null} publishedVersionId
  * @property {Record<string, any>} [draftPayload]
+ * @property {Record<string, any>} [publishedPayload]
  * @property {string} [level]
  * @property {string} [title]
  * @property {string} [createdAt]
@@ -161,7 +162,7 @@ export function decodeContentCursor(cursor, expectedFilters = {}) {
  *
  * @param {Record<string, any>} itemDoc
  * @param {Record<string, any>} versionDoc
- * @returns {{ id: string, versionId: string, title: string, level: string, description: string }}
+ * @returns {{ id: string, versionId: string, title: string, level: string, description: string, topicKey?: string, landmarkAssetId?: string }}
  */
 export function toTopicSummaryDto(itemDoc, versionDoc) {
   if (!versionDoc?.payload) {
@@ -180,6 +181,11 @@ export function toTopicSummaryDto(itemDoc, versionDoc) {
     title: payload.title,
     level: payload.level,
     description: payload.description,
+    ...(typeof payload.topicKey === 'string' &&
+      payload.topicKey.trim() && { topicKey: payload.topicKey }),
+    ...(isLandmarkAssetId(payload.landmarkAssetId) && {
+      landmarkAssetId: payload.landmarkAssetId,
+    }),
   };
 }
 
@@ -187,7 +193,7 @@ export function toTopicSummaryDto(itemDoc, versionDoc) {
  * Chuyển đổi topic version thành TopicVersionDetailDto (07 §7).
  *
  * @param {Record<string, any>} versionDoc
- * @returns {{ id: string, contentId: string, title: string, level: string, description: string, knowledgeCount: number, questionCount: number }}
+ * @returns {{ id: string, contentId: string, title: string, level: string, description: string, topicKey?: string, landmarkAssetId?: string, knowledgeCount: number, questionCount: number }}
  */
 export function toTopicVersionDetailDto(versionDoc) {
   const payload = versionDoc.payload ?? {};
@@ -210,6 +216,11 @@ export function toTopicVersionDetailDto(versionDoc) {
     title: payload.title ?? '',
     level: payload.level ?? 'N5',
     description: payload.description ?? '',
+    ...(typeof payload.topicKey === 'string' &&
+      payload.topicKey.trim() && { topicKey: payload.topicKey }),
+    ...(isLandmarkAssetId(payload.landmarkAssetId) && {
+      landmarkAssetId: payload.landmarkAssetId,
+    }),
     knowledgeCount,
     questionCount,
   };

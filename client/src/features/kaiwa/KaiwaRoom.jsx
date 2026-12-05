@@ -495,7 +495,12 @@ export function KaiwaRoom({
                       <>
                         <h2>{live.session.currentCard.title}</h2>
                         <p>{live.session.currentCard.context}</p>
-                        <h3>{live.session.currentCard.myRole}</h3>
+                        <h3 lang="ja">{live.session.currentCard.myRole}</h3>
+                        {live.session.currentCard.myRoleVietnamese && (
+                          <p lang="vi">
+                            {live.session.currentCard.myRoleVietnamese}
+                          </p>
+                        )}
                         <p>{live.session.currentCard.objective}</p>
                       </>
                     ) : (

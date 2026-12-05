@@ -1204,6 +1204,176 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
+  /admin/content:
+    get:
+      tags: [Content Admin]
+      operationId: listAdminContentItems
+      summary: Liệt kê học liệu cho Admin
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            $ref: '#/components/schemas/ContentKind'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published, hidden]
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [N5, N4, N3, N2, N1]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Một trang học liệu với con trỏ phân trang
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentItemListResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags: [Content Admin]
+      operationId: createAdminContentDraft
+      summary: Tạo nháp học liệu cho Admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, draftPayload]
+              properties:
+                kind:
+                  $ref: '#/components/schemas/ContentKind'
+                draftPayload:
+                  $ref: '#/components/schemas/ContentDraftPayload'
+      responses:
+        '201':
+          description: Bản nháp học liệu đã tạo
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /admin/content/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+    get:
+      tags: [Content Admin]
+      operationId: getAdminContentItem
+      summary: Đọc học liệu và bản nháp theo ID cho Admin
+      description: Nếu bộ chủ đề chưa có bản nháp, trả thêm publishedPayload từ đúng revision đang được tham chiếu.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Bản ghi học liệu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentItemResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Content Admin]
+      operationId: updateAdminContentDraft
+      summary: Thay toàn bộ nội dung bản nháp học liệu
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, draftPayload]
+              properties:
+                expectedVersion:
+                  type: integer
+                  minimum: 0
+                draftPayload:
+                  $ref: '#/components/schemas/ContentDraftPayload'
+      responses:
+        '200':
+          description: Bản ghi học liệu sau khi thay bản nháp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentItemResponse'
+        '400':
+          $ref: '#/components/responses/RequestError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /admin/content/{id}/publish:
     post:
       tags: [Content Admin]
@@ -1212,6 +1382,7 @@ paths:
       description: >-
         Tạo một content_versions mới bất biến, khử trùng lặp các ID tham chiếu và
         cập nhật con trỏ publishedVersionId trong cùng MongoDB transaction.
+        Bộ chủ đề giữ ID công trình được chọn trong revision xuất bản.
         Nếu thiếu references hoặc không đạt ngưỡng tối thiểu sẽ trả lỗi 422 CONTENT_INCOMPLETE.
       security:
         - sessionCookie: []
@@ -3438,6 +3609,9 @@ components:
         context: *a3
         objective: *a3
         myRole: *a3
+        myRoleVietnamese:
+          type: string
+          description: Bản dịch tiếng Việt của vai người gọi, nếu có.
         status: *a3
       additionalProperties: false
     SessionPendingAction:
@@ -3761,6 +3935,20 @@ components:
           minLength: 8
           maxLength: 128
       additionalProperties: false
+    ContentKind:
+      type: string
+      enum: [deck, scenario, knowledge, question]
+    LandmarkAssetId:
+      type: string
+      description: ID công trình đã đăng ký trong Asset Registry.
+      example: landmark_cafe_001
+    ContentDraftPayload:
+      type: object
+      description: Các trường học liệu theo kind, với ID công trình tùy chọn cho deck.
+      properties:
+        landmarkAssetId:
+          $ref: '#/components/schemas/LandmarkAssetId'
+          description: Bỏ qua trường này để dùng chế độ chọn tự động cho bộ chủ đề.
     ContentItem:
       type: object
       required: [id, kind, status, latestRevision, version]
@@ -3768,8 +3956,7 @@ components:
         id:
           $ref: '#/components/schemas/ObjectId'
         kind:
-          type: string
-          enum: [deck, scenario, knowledge, question]
+          $ref: '#/components/schemas/ContentKind'
         status:
           type: string
           enum: [draft, published, hidden]
@@ -3780,9 +3967,14 @@ components:
           type: integer
           minimum: 0
         publishedVersionId:
-          $ref: '#/components/schemas/ObjectId'
+          anyOf:
+            - $ref: '#/components/schemas/ObjectId'
+            - type: 'null'
         draftPayload:
-          type: object
+          $ref: '#/components/schemas/ContentDraftPayload'
+        publishedPayload:
+          $ref: '#/components/schemas/ContentDraftPayload'
+          description: Payload của revision được publishedVersionId tham chiếu. Chỉ có trong chi tiết bộ chủ đề dành cho Admin khi chưa có bản nháp.
         level:
           type: string
           enum: [N5, N4, N3, N2, N1]
@@ -3804,6 +3996,24 @@ components:
         meta:
           $ref: '#/components/schemas/Meta'
       additionalProperties: false
+    ContentItemListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items, nextCursor]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ContentItem'
+            nextCursor:
+              type: [string, 'null']
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
     TopicSummary:
       type: object
       required: [id, versionId, title, level, description]
@@ -3819,6 +4029,12 @@ components:
           enum: [N5, N4, N3, N2, N1]
         description:
           type: string
+        topicKey:
+          type: string
+          minLength: 1
+          description: Mã bộ chủ đề từ revision được trả về, dùng để gợi ý công trình.
+        landmarkAssetId:
+          $ref: '#/components/schemas/LandmarkAssetId'
       additionalProperties: false
     TopicList:
       type: object
@@ -3865,6 +4081,12 @@ components:
           enum: [N5, N4, N3, N2, N1]
         description:
           type: string
+        topicKey:
+          type: string
+          minLength: 1
+          description: Mã bộ chủ đề từ revision được trả về, dùng để gợi ý công trình.
+        landmarkAssetId:
+          $ref: '#/components/schemas/LandmarkAssetId'
         knowledgeCount:
           type: integer
           minimum: 0

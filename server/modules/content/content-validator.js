@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { getAsset } from '../../../shared/asset-library/registry.js';
 
 /**
  * Validator cho dữ liệu học liệu (DATA-001, BE-003, BE-013).
@@ -18,6 +19,11 @@ export const VALID_CONTENT_KINDS = [
   'knowledge',
   'question',
 ];
+
+/** @param {unknown} id @returns {id is string} */
+export function isLandmarkAssetId(id) {
+  return typeof id === 'string' && getAsset(id)?.type === 'landmark';
+}
 
 /**
  * Kiểm tra chuỗi có phải là ObjectId 24 ký tự hex hợp lệ.
@@ -425,6 +431,15 @@ export function validateDeckPayload(
 
   if (typeof payload.description !== 'string' || !payload.description.trim()) {
     errors.push(`${prefix}: description không được để trống.`);
+  }
+
+  if (
+    payload.landmarkAssetId !== undefined &&
+    !isLandmarkAssetId(payload.landmarkAssetId)
+  ) {
+    errors.push(
+      `${prefix}: landmarkAssetId phải là ID công trình có trong thư viện.`,
+    );
   }
 
   if (payload.scenarioIds !== undefined) {
@@ -1139,6 +1154,7 @@ export function validateDeckDraftPayload(payload, fields) {
       message: 'Mô tả bộ chủ đề (description) không được để trống.',
     });
   }
+  validateDeckLandmarkField(payload.landmarkAssetId, fields);
   if (payload.scenarioVersionIds !== undefined) {
     validateVersionIdField(
       payload.scenarioVersionIds,
@@ -1160,6 +1176,17 @@ export function validateDeckDraftPayload(payload, fields) {
       fields,
     );
   }
+}
+
+/** @param {unknown} id @param {FieldValidationError[]} fields */
+function validateDeckLandmarkField(id, fields) {
+  if (id === undefined || isLandmarkAssetId(id)) return;
+
+  fields.push({
+    path: 'draftPayload.landmarkAssetId',
+    code: typeof id === 'string' ? 'INVALID_REFERENCE' : 'INVALID_TYPE',
+    message: 'landmarkAssetId phải là ID công trình có trong thư viện.',
+  });
 }
 
 /**
@@ -1556,6 +1583,7 @@ export async function validatePublishCompleteness(db, item, { session } = {}) {
     );
     errors.push(...refErrors);
   } else if (kind === 'deck') {
+    validateDeckLandmarkField(draftPayload.landmarkAssetId, errors);
     if (typeof draftPayload.title !== 'string' || !draftPayload.title.trim()) {
       errors.push({
         path: 'draftPayload.title',
