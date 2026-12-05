@@ -24,6 +24,7 @@ import {
   verifyPassword,
 } from './crypto.js';
 import { DEFAULT_AVATAR_KEY, toSelfDto } from './dto.js';
+import { resolveGuestTrialDeadline } from '../learning/guest-write-guard.js';
 import { incrementLifetimeCounter } from '../statistics/statistics-repository.js';
 import {
   validateEmptyObjectInput,
@@ -331,21 +332,22 @@ async function assertGuestScope(db, guestDoc, actorKey, now) {
 
   if (guestDoc.status === 'active' || guestDoc.status === 'summary') {
     if (!guestDoc.practiceSessionId) throw guestExpired();
-    if (
-      guestDoc.status === 'summary' &&
-      (!(guestDoc.expiresAt instanceof Date) || guestDoc.expiresAt <= now)
-    ) {
-      throw guestExpired();
-    }
     const member = await db.collection('practice_sessions').findOne(
       {
         _id: guestDoc.practiceSessionId,
         'members.actorKey': actorKey,
       },
-      { projection: { _id: 1 } },
+      { projection: { _id: 1, endedAt: 1 } },
     );
     if (!member) throw guestExpired();
-    return;
+    const deadline = resolveGuestTrialDeadline(guestDoc, member);
+    if (
+      (guestDoc.status === 'summary' && !deadline) ||
+      (deadline && deadline.getTime() <= now.getTime())
+    ) {
+      throw guestExpired();
+    }
+    return deadline;
   }
 
   throw guestExpired();
@@ -489,14 +491,16 @@ export async function resolveIdentityFromCookies({
   }
 
   const actorKey = `guest:${guestDoc._id.toHexString()}`;
-  await assertGuestScope(db, guestDoc, actorKey, now);
+  const guestDeadline = await assertGuestScope(db, guestDoc, actorKey, now);
 
   return {
     kind: /** @type {const} */ ('guest'),
     actorKey,
     guestId: guestDoc._id,
     role: /** @type {const} */ ('guest'),
-    guestSession: guestDoc,
+    guestSession: guestDeadline
+      ? { ...guestDoc, expiresAt: guestDeadline }
+      : guestDoc,
   };
 }
 

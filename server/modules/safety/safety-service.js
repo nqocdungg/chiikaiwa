@@ -7,6 +7,10 @@ import {
 } from '../../persistence/database.js';
 import { runIdempotentOperation } from '../coordination/coordination-service.js';
 import { toPartnerDto, toSelfDto } from '../identity/dto.js';
+import {
+  guestExpired,
+  resolveGuestTrialDeadline,
+} from '../learning/guest-write-guard.js';
 import { endSession } from '../sessions/session-lifecycle-service.js';
 import { finishSessionEffects } from '../sessions/media-cleanup-service.js';
 
@@ -55,9 +59,10 @@ function idempotencyConflictError() {
  *
  * @param {import('mongoose').mongo.Db} db
  * @param {any} identity
- * @param {import('mongoose').Types.ObjectId} sessionObjectId
- * @param {Date} now
+ * @param {import('mongoose').Types.ObjectId | undefined} sessionObjectId
+ * @param {Date | (() => Date)} now
  * @param {import('mongoose').ClientSession} [session]
+ * @param {boolean} [write]
  */
 async function assertGuestSessionScope(
   db,
@@ -65,32 +70,82 @@ async function assertGuestSessionScope(
   sessionObjectId,
   now,
   session,
+  write = false,
 ) {
   if (!identity || identity.kind !== 'guest') return;
+  const checkedAt = () => (typeof now === 'function' ? now() : now);
   const guest = await db.collection('guest_sessions').findOne(
     {
       _id: identity.guestId,
-      practiceSessionId: sessionObjectId,
-      revokedAt: { $exists: false },
+      ...(sessionObjectId && { practiceSessionId: sessionObjectId }),
     },
-    { session, projection: { status: 1, expiresAt: 1 } },
+    { session },
   );
   if (!guest) {
+    if (!sessionObjectId) throw guestExpired();
     throw new AppError({
       status: 404,
       code: 'RESOURCE_NOT_FOUND',
       message: 'Không tìm thấy phiên hợp lệ trong phạm vi lượt thử.',
     });
   }
-  if (
-    !['active', 'summary'].includes(guest.status) ||
-    (guest.expiresAt instanceof Date && guest.expiresAt <= now)
-  ) {
-    throw new AppError({
-      status: 410,
-      code: 'GUEST_EXPIRED',
-      message: 'Quyền truy cập tạm đã hết hạn.',
-    });
+  if (!sessionObjectId && guest.status === 'waiting' && !guest.revokedAt) {
+    const invitation = await db.collection('invitations').findOne(
+      {
+        _id: guest.invitationId,
+        status: 'open',
+        expiresAt: { $gt: checkedAt() },
+      },
+      { session },
+    );
+    const request = await db.collection('invite_requests').findOne(
+      {
+        invitationId: guest.invitationId,
+        requesterKey: identity.actorKey,
+        status: 'pending',
+        expiresAt: { $gt: checkedAt() },
+      },
+      { session },
+    );
+    if (
+      !invitation ||
+      !request ||
+      invitation.expiresAt <= checkedAt() ||
+      request.expiresAt <= checkedAt() ||
+      (guest.expiresAt && guest.expiresAt <= checkedAt())
+    )
+      throw guestExpired();
+  } else {
+    const practiceDoc = await db.collection('practice_sessions').findOne(
+      {
+        _id: sessionObjectId ?? guest.practiceSessionId,
+        'members.actorKey': identity.actorKey,
+      },
+      { session, projection: { endedAt: 1 } },
+    );
+    const deadline = resolveGuestTrialDeadline(guest, practiceDoc);
+    if (
+      !practiceDoc ||
+      guest.revokedAt ||
+      !['active', 'summary'].includes(guest.status) ||
+      (guest.status === 'summary' && !deadline) ||
+      (deadline && deadline.getTime() <= checkedAt().getTime())
+    ) {
+      throw guestExpired();
+    }
+  }
+  if (write) {
+    const result = await db.collection('guest_sessions').updateOne(
+      {
+        _id: guest._id,
+        version: guest.version,
+        status: guest.status,
+        revokedAt: { $exists: false },
+      },
+      { $inc: { version: 1 } },
+      { session },
+    );
+    if (!result.matchedCount) throw guestExpired();
   }
 }
 
@@ -381,9 +436,11 @@ export async function createPairBlock({
   sessionId,
   identity,
   idempotency,
-  now = new Date(),
+  now: requestedAt,
   effects = finishSessionEffects,
 }) {
+  const now = requestedAt ?? new Date();
+  const accessNow = () => requestedAt ?? new Date();
   parseActorKey(blockerKey);
   parseActorKey(blockedKey);
   if (blockerKey === blockedKey) {
@@ -448,14 +505,16 @@ export async function createPairBlock({
       blockDoc = null;
       const db = await connectDatabase();
 
+      await assertGuestSessionScope(
+        db,
+        identity,
+        validatedSessionObjectId,
+        accessNow,
+        session,
+        true,
+      );
+
       if (validatedSessionObjectId) {
-        await assertGuestSessionScope(
-          db,
-          identity,
-          validatedSessionObjectId,
-          now,
-          session,
-        );
         const targetSession = await db.collection('practice_sessions').findOne(
           {
             _id: validatedSessionObjectId,
@@ -663,14 +722,15 @@ export async function createPairBlock({
         .collection('operation_receipts')
         .findOne(receiptKey, { session });
       if (!receipt) throw error;
+      await assertGuestSessionScope(
+        db,
+        identity,
+        validatedSessionObjectId,
+        accessNow,
+        session,
+        true,
+      );
       if (validatedSessionObjectId) {
-        await assertGuestSessionScope(
-          db,
-          identity,
-          validatedSessionObjectId,
-          now,
-          session,
-        );
         const targetSession = await db.collection('practice_sessions').findOne(
           {
             _id: validatedSessionObjectId,
@@ -1063,14 +1123,16 @@ function decodeBlocksCursor(rawCursor, expectedActorKey) {
  * Lists blocks created by the caller (`GET /api/v1/me/blocks`, 07 §10).
  * Sorted by `createdAt DESC, _id DESC` with cursor pagination.
  *
- * @param {{ actorKey: string, limit?: number, cursor?: string }} input
+ * @param {{ identity: any, limit?: number, cursor?: string }} input
  */
-export async function listMyBlocks({ actorKey, limit = 20, cursor }) {
+export async function listMyBlocks({ identity, limit = 20, cursor }) {
+  const actorKey = identity.actorKey;
   parseActorKey(actorKey);
   const decoded =
     cursor !== undefined ? decodeBlocksCursor(cursor, actorKey) : null;
 
   const db = await connectDatabase();
+  await assertGuestSessionScope(db, identity, undefined, () => new Date());
   /** @type {Record<string, any>} */
   const filter = { blockerKey: actorKey };
   if (decoded) {
@@ -1161,14 +1223,16 @@ export async function listMyBlocks({ actorKey, limit = 20, cursor }) {
  * Deletes a block record owned by the caller (`DELETE /api/v1/me/blocks/:id`, 07 §10).
  * Only removes the caller's own directed block; any reverse block remains intact.
  *
- * @param {{ actorKey: string, blockId: string, operationId: string, now?: Date }} input
+ * @param {{ identity: any, blockId: string, operationId: string, now?: Date }} input
  */
 export async function deleteMyBlock({
-  actorKey,
+  identity,
   blockId,
   operationId,
-  now = new Date(),
+  now: requestedAt,
 }) {
+  const actorKey = identity.actorKey;
+  const now = requestedAt ?? new Date();
   parseActorKey(actorKey);
   if (typeof blockId !== 'string' || !ObjectId.isValid(blockId)) {
     throw new AppError({
@@ -1186,7 +1250,17 @@ export async function deleteMyBlock({
     operationId,
     payload: { id: blockObjectId.toHexString() },
     now,
-    authorize: async () => {},
+    authorize: async ({ session }) => {
+      const db = await connectDatabase();
+      await assertGuestSessionScope(
+        db,
+        identity,
+        undefined,
+        () => requestedAt ?? new Date(),
+        session,
+        true,
+      );
+    },
     execute: async ({ session }) => {
       const db = await connectDatabase();
       const result = await db

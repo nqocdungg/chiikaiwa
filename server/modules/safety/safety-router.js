@@ -43,7 +43,7 @@ export function createSafetyRouter({
           /** @type {Record<string, unknown>} */ (request.query),
         );
         const data = await listMyBlocks({
-          actorKey: response.locals.identity.actorKey,
+          identity: response.locals.identity,
           ...query,
         });
         response.status(200).json({ data, meta: response.locals.meta });
@@ -105,7 +105,7 @@ export function createSafetyRouter({
         await enforceWriteRateLimit({ actorOrIpKey: identity.actorKey });
 
         await deleteMyBlock({
-          actorKey: identity.actorKey,
+          identity,
           blockId,
           operationId,
         });
