@@ -1,4 +1,4 @@
-import { useCallback, useContext, useRef } from 'react';
+import { useContext } from 'react';
 import { Countdown } from '../../components/ui/Countdown.jsx';
 import { Badge } from '../../components/ui/surfaces.jsx';
 import { AuthContext } from '../auth/auth-context.js';
@@ -11,19 +11,9 @@ import './guest-expiry.css';
  */
 export function GuestTrialBanner({ compact = false, className = '' }) {
   const auth = useContext(AuthContext);
-  const syncedExpiryRef = useRef('');
-
   const isGuestActive = auth?.kind === 'guest' && auth?.status === 'active';
   const expiresAt = auth?.guest?.expiresAt ?? '';
   const serverTimeOffsetMs = auth?.serverTimeOffsetMs ?? 0;
-
-  const handleExpire = useCallback(() => {
-    if (!expiresAt || syncedExpiryRef.current === expiresAt) {
-      return;
-    }
-    syncedExpiryRef.current = expiresAt;
-    void auth?.refreshSession?.({ silent: true });
-  }, [auth, expiresAt]);
 
   if (!isGuestActive) {
     return null;
@@ -42,7 +32,6 @@ export function GuestTrialBanner({ compact = false, className = '' }) {
             expiresAt={expiresAt}
             serverTimeOffsetMs={serverTimeOffsetMs}
             prefix="· Còn"
-            onExpire={handleExpire}
           />
         ) : (
           <span>· Đang đồng bộ</span>
@@ -78,7 +67,6 @@ export function GuestTrialBanner({ compact = false, className = '' }) {
             expiresAt={expiresAt}
             serverTimeOffsetMs={serverTimeOffsetMs}
             prefix="Còn"
-            onExpire={handleExpire}
           />
         ) : (
           <span role="status">Đang đồng bộ thời hạn…</span>

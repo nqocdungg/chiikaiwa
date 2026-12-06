@@ -341,6 +341,107 @@ describe('FE-025 Guest expiration UI and data isolation', () => {
     ).toBeVisible();
   });
 
+  it('hides private notes at the deadline through network failure and retries on reconnect', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.parse('2026-11-30T10:14:58.000Z'));
+    let meCalls = 0;
+    /** @type {((error: ApiError) => void) | undefined} */
+    let finish;
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') {
+        meCalls++;
+        if (meCalls === 1)
+          return envelope(makeGuestMe(), '2026-11-30T10:14:58.000Z');
+        if (meCalls === 2)
+          throw new ApiError({
+            status: 0,
+            code: 'NETWORK_ERROR',
+            message: 'offline',
+          });
+        return new Promise((resolve, reject) => {
+          finish = reject;
+        });
+      }
+      if (path === `/sessions/${SESSION_ID}`)
+        return envelope(mockSummary.session);
+      if (path === `/sessions/${SESSION_ID}/summary`)
+        return envelope(mockSummary);
+      throw new Error(`Unexpected GET ${path}`);
+    });
+    render(
+      <MemoryRouter initialEntries={[`/sessions/${SESSION_ID}/summary`]}>
+        <App />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(screen.getByDisplayValue('Ghi chú ban đầu')).toBeVisible();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100);
+    });
+    expect(
+      screen.queryByDisplayValue('Ghi chú ban đầu'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeVisible();
+    await act(async () => {
+      globalThis.dispatchEvent(new Event('online'));
+    });
+    expect(meCalls).toBe(3);
+    expect(
+      screen.queryByDisplayValue('Ghi chú ban đầu'),
+    ).not.toBeInTheDocument();
+    await act(async () => {
+      finish?.(
+        new ApiError({
+          status: 410,
+          code: 'GUEST_EXPIRED',
+          message: 'expired',
+        }),
+      );
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Phiên dùng thử đã kết thúc' }),
+    ).toBeVisible();
+  });
+
+  it.each(['invalid-id', '507f1f77bcf86cd799439099'])(
+    'allows an active guest to return from an unavailable URL: %s',
+    async (wrongId) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(Date.parse('2026-11-30T10:00:00.000Z'));
+      vi.spyOn(api, 'get').mockImplementation(async (path) => {
+        if (path === '/auth/me') return envelope(makeGuestMe());
+        if (path === `/sessions/${SESSION_ID}`)
+          return envelope(mockSummary.session);
+        if (path === `/sessions/${SESSION_ID}/summary`)
+          return envelope(mockSummary);
+        throw new Error(`Unexpected GET ${path}`);
+      });
+      render(
+        <MemoryRouter initialEntries={[`/sessions/${wrongId}/summary`]}>
+          <App />
+        </MemoryRouter>,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      expect(
+        screen.getByRole('heading', { name: 'Bạn không thể xem trang này' }),
+      ).toBeVisible();
+      expect(
+        screen.queryByText('Phiên dùng thử đã kết thúc'),
+      ).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('link', { name: 'Về trang chính' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      expect(screen.getByTestId('guest-trial-banner')).toHaveTextContent(
+        'Còn 15:00',
+      );
+    },
+  );
+
   it.each([
     {
       label: '410 GUEST_EXPIRED',

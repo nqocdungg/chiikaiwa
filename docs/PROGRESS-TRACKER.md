@@ -703,6 +703,9 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
   - Trên Figma (`CN web - chiikaiwa`), section `Shared States` (`4-5021`) để trống; Figma Make (`Design Chiikaiwa Home Screen`, Version 24 `#shared-states`) có mẫu `Session Expired` (`時`), `403`, `404` và quy tắc không dùng mascot lớn, nhưng **chưa có frame riêng cho copy/CTA hết hạn khách 15 phút (`SC-20`) hoặc banner đếm ngược quyền học tạm của khách**. Giao diện FE-025 kết hợp trực tiếp hệ thống thị giác Figma Make `#shared-states` với đặc tả `04-ui-ux-design.md` (`SC-20`, `§6`), chưa thể khẳng định pixel match với frame riêng chưa tồn tại.
   - Trên baseline `origin/develop@5d383f8`, `/study` (`FE-017`) và `/history` (`FE-023`) vẫn là `RouteShell` placeholder và `BE-033` chưa merge vào `develop`; FE-025 giữ nguyên placeholder `/study` và kiểm chứng flow hết hạn khách ở `/study` qua `LearningLayout` + `GuestTrialBanner`. Không sửa `docs/design/01–07`.
 
+- Cập nhật review 2026-12-06: AuthProvider theo dõi deadline độc lập với banner, ẩn nội dung và dừng thao tác trong lúc xác minh; lỗi mạng giữ nội dung ẩn, cho thử lại hoặc tự kiểm tra khi online. SC-20 dùng thông báo trung tính cho khách active mở sai ID và cho quay về tổng kết hợp lệ. Thêm 3 ca hồi quy; fixture Quiz dùng hạn tương đối để đúng trạng thái còn quyền trước nộp.
+- Kiểm chứng review 2026-12-06: `npm run check` PASS trên source PR mới nhất + bản sửa local; format/lint/typecheck, 744 ca unit/HTTP/component, 406 ca integration và production build đạt. Bốn suite mục tiêu đạt 83/83. Build còn cảnh báo chunk >500 kB. Lượt đầu Profile timeout khi chạy đồng thời; chạy lại mục tiêu và toàn bộ đạt, không đổi assertion/timeout. Bản sửa cần CI trên PR và reviewer kiểm tra lại trước merge.
+
 ### DATA-002 / PB-31 — Chuyển học liệu sang seed v3
 
 - Nạp đủ N1–N5 trên replica set local. Danh mục hoạt động có 20 bộ, 60 tình huống, 403 mục kiến thức và 501 câu quiz.

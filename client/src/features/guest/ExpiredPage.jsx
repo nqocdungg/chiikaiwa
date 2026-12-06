@@ -3,7 +3,7 @@ import { useAuth } from '../auth/use-auth.js';
 import './guest-expiry.css';
 
 export function ExpiredPage() {
-  const { kind, role, status, isCheckingAuth } = useAuth();
+  const { kind, role, status, guest, isCheckingAuth } = useAuth();
 
   if (isCheckingAuth) {
     return (
@@ -19,8 +19,15 @@ export function ExpiredPage() {
     );
   }
 
-  if (kind === 'user' && status === 'active') {
-    const homeTarget = role === 'admin' ? '/admin' : '/home';
+  if ((kind === 'user' || kind === 'guest') && status === 'active') {
+    const homeTarget =
+      kind === 'guest'
+        ? guest?.sessionId
+          ? `/sessions/${guest.sessionId}/summary`
+          : '/invitation'
+        : role === 'admin'
+          ? '/admin'
+          : '/home';
     return (
       <section className="ck-expired-page" data-screen-id="SC-20">
         <article className="ck-expired-card">

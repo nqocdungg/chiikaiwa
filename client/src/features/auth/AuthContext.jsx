@@ -55,11 +55,13 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
   const statusRef = useRef(
     /** @type {'active' | 'locked' | 'expired' | null} */ (null),
   );
+  const [guestAccessPending, setGuestAccessPending] = useState(false);
   const [isLoginPending, setIsLoginPending] = useState(false);
 
   useEffect(() => onClearPrivateCache(clearGuestBrowserDrafts), []);
 
   const resetState = useCallback(() => {
+    setGuestAccessPending(false);
     kindRef.current = 'unauthenticated';
     statusRef.current = null;
     setUser(null);
@@ -80,6 +82,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
       authRequestSeqRef.current += 1;
       kindRef.current = 'guest';
       statusRef.current = 'expired';
+      setGuestAccessPending(false);
       setUser(null);
       setGuest(null);
       setKind('guest');
@@ -123,6 +126,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
       if (responseEpoch !== undefined && responseEpoch !== getIdentityEpoch()) {
         return;
       }
+      setGuestAccessPending(false);
       const parsedServerTime = serverTime ? Date.parse(serverTime) : Number.NaN;
       const offsetMs = Number.isFinite(parsedServerTime)
         ? parsedServerTime - Date.now()
@@ -227,6 +231,29 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
     },
     [applyMeResponse, handleMeError],
   );
+
+  useEffect(() => {
+    if (kind !== 'guest' || status !== 'active' || !guest?.expiresAt) return;
+    const delay = Date.parse(guest.expiresAt) - Date.now() - serverTimeOffsetMs;
+    const timer = setTimeout(
+      () => {
+        setGuestAccessPending(true);
+        clearPrivateCache();
+        void checkAuth({ silent: true });
+      },
+      Math.max(0, delay),
+    );
+    return () => clearTimeout(timer);
+  }, [kind, status, guest?.expiresAt, serverTimeOffsetMs, checkAuth]);
+
+  useEffect(() => {
+    if (!guestAccessPending) return;
+    const retry = () => {
+      void checkAuth({ silent: true });
+    };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [guestAccessPending, checkAuth]);
 
   useEffect(() => {
     return api.onError(({ path, error: apiErr, epoch }) => {
@@ -473,5 +500,28 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {guestAccessPending ? (
+        <section role="status" aria-live="polite">
+          <p>Đang xác minh quyền truy cập tạm. Nội dung đã được ẩn.</p>
+          {error && (
+            <>
+              <p>Không thể kiểm tra kết nối. Vui lòng thử lại.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  void checkAuth({ silent: true });
+                }}
+              >
+                Thử lại
+              </button>
+            </>
+          )}
+        </section>
+      ) : (
+        children
+      )}
+    </AuthContext.Provider>
+  );
 }
