@@ -625,6 +625,9 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 
 ## Sprint 3
 
+- Cập nhật review 2026-12-06: Đọc lại thời gian sau truy vấn; CAS guest dùng `$$NOW < deadline` trong MongoDB. Từ chối createPairBlock nếu thiếu identity khách hoặc actorKey/guestId không khớp. Thêm ca nộp quiz bị từ chối 410 tại CAS, giữ inProgress, và ca gọi block trực tiếp không tạo block/receipt.
+- Kiểm chứng review 2026-12-06: `npm run check` PASS trên source PR mới nhất + bản sửa local; 723 ca unit/HTTP/component, 424 ca integration, format/lint/typecheck và production build đạt. Build còn cảnh báo chunk >500 kB. Bản sửa cần CI trên PR và reviewer kiểm tra lại trước merge.
+
 ### BE-034 — Thống kê hoạt động tích lũy
 
 - Ngày cập nhật: 2026-11-24

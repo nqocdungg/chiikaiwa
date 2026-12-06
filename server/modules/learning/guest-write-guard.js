@@ -47,34 +47,31 @@ export function resolveGuestTrialDeadline(guest, trial) {
  * @param {Date} [now]
  * @returns {Promise<{ sessionId: any, deckVersionId: any, purgeAt?: Date } | null>}
  */
-export async function guestAccess(
-  db,
-  identity,
-  session,
-  write = false,
-  now = new Date(),
-) {
+export async function guestAccess(db, identity, session, write = false, now) {
   if (identity.kind !== 'guest') return null;
+  const checkedAt = () => now ?? new Date();
   const guests = db.collection('guest_sessions');
   const guest = await guests.findOne({ _id: identity.guestId }, { session });
   if (
     guest?.status === 'waiting' &&
     !guest.revokedAt &&
     !guest.practiceSessionId &&
-    (!(guest.expiresAt instanceof Date) || guest.expiresAt > now)
+    (!(guest.expiresAt instanceof Date) || guest.expiresAt > checkedAt())
   ) {
-    const invitation = await db
-      .collection('invitations')
-      .findOne(
-        { _id: guest.invitationId, status: 'open', expiresAt: { $gt: now } },
-        { session },
-      );
+    const invitation = await db.collection('invitations').findOne(
+      {
+        _id: guest.invitationId,
+        status: 'open',
+        expiresAt: { $gt: checkedAt() },
+      },
+      { session },
+    );
     const request = await db.collection('invite_requests').findOne(
       {
         invitationId: guest.invitationId,
         requesterKey: identity.actorKey,
         status: 'pending',
-        expiresAt: { $gt: now },
+        expiresAt: { $gt: checkedAt() },
       },
       { session },
     );
@@ -104,7 +101,7 @@ export async function guestAccess(
   const deadline = resolveGuestTrialDeadline(guest, trial);
   if (
     (guest.status === 'summary' && !deadline) ||
-    (deadline && deadline.getTime() <= now.getTime())
+    (deadline && deadline.getTime() <= checkedAt().getTime())
   ) {
     throw guestExpired();
   }
@@ -116,6 +113,7 @@ export async function guestAccess(
         version: guest.version,
         status: { $in: ['active', 'summary'] },
         revokedAt: { $exists: false },
+        ...(deadline && { $expr: { $lt: ['$$NOW', deadline] } }),
       },
       { $inc: { version: 1 } },
       { session },

@@ -78,8 +78,9 @@ const questionItemId = new ObjectId();
 const questionVersionId = new ObjectId();
 const knowledgeVersion = CONTENT_FIXTURES.knowledgeVersion;
 const knowledgeId = knowledgeVersion.contentId;
-const BASE_TIME = new Date('2026-11-22T10:00:00.000Z');
-const ENDED_AT = new Date('2026-11-22T10:10:00.000Z');
+// Keep simulated application time ahead of the real MongoDB clock.
+const BASE_TIME = new Date(Date.now() + 24 * 60 * 60 * 1000);
+const ENDED_AT = new Date(BASE_TIME.getTime() + 10 * 60 * 1000);
 const DEADLINE = new Date(ENDED_AT.getTime() + TRIAL_GRACE_MS);
 
 /** @type {MongoMemoryReplSet} */
@@ -294,6 +295,97 @@ describe('BE-032: Guest access expiration at exact server deadline', () => {
         { $set: { status: 'ended', endedAt: ENDED_AT } },
       );
   }
+
+  it.each([undefined, { kind: 'guest', actorKey: learnerKey, guestId }])(
+    'rejects guest block calls with absent or mismatched identity: %s',
+    async (identity) => {
+      await expect(
+        createPairBlock({
+          blockerKey: guestKey,
+          blockedKey: learnerKey,
+          identity,
+          idempotency: {
+            method: 'POST',
+            path: '/me/blocks',
+            operationId: createTestIdempotencyKey(),
+            payload: {},
+          },
+          effects: async () => {},
+        }),
+      ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+      expect(await db.collection('blocks').countDocuments({})).toBe(0);
+      expect(await db.collection('operation_receipts').countDocuments({})).toBe(
+        0,
+      );
+    },
+  );
+
+  it('rejects quiz submission when MongoDB reaches the deadline before the guest CAS', async () => {
+    const databaseNow = new Date();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(BASE_TIME);
+    const created = await api('post', '/api/v1/quizzes', {
+      guest: true,
+      key: createTestIdempotencyKey(),
+    })
+      .send({ deckVersionId: String(deckVersionId) })
+      .expect(201);
+    const expires = new Date(databaseNow.getTime() - 1000);
+    await db.collection('practice_sessions').updateOne(
+      { _id: trialId },
+      {
+        $set: {
+          status: 'ended',
+          endedAt: new Date(expires.getTime() - TRIAL_GRACE_MS),
+        },
+      },
+    );
+    vi.setSystemTime(new Date(expires.getTime() - 1));
+    const response = await api(
+      'post',
+      `/api/v1/quizzes/${created.body.data.id}/submission`,
+      { guest: true, key: createTestIdempotencyKey() },
+    ).send({
+      expectedVersion: created.body.data.version,
+      answers: [
+        { questionVersionId: String(questionVersionId), optionId: 'a' },
+      ],
+    });
+    expect(response.status).toBe(410);
+    expect(response.body.error.code).toBe('GUEST_EXPIRED');
+    expect(
+      await db
+        .collection('quiz_attempts')
+        .findOne({ _id: new ObjectId(created.body.data.id) }),
+    ).toMatchObject({ status: 'inProgress' });
+  });
+
+  it('rechecks the clock after trial reads before granting a guest write', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(DEADLINE.getTime() - 1));
+    await markEnded();
+    const original = mongoose.mongo.Collection.prototype.findOne;
+    vi.spyOn(mongoose.mongo.Collection.prototype, 'findOne').mockImplementation(
+      /** @this {import('mongoose').mongo.Collection} */ async function (
+        filter,
+        options,
+      ) {
+        const doc = await original.call(this, filter, options);
+        if (this.collectionName === 'practice_sessions')
+          vi.setSystemTime(DEADLINE);
+        return doc;
+      },
+    );
+    await expect(
+      withTransaction((session) =>
+        guestAccess(db, guestIdentity(), session, true),
+      ),
+    ).rejects.toMatchObject({ status: 410, code: 'GUEST_EXPIRED' });
+    expect(
+      (await db.collection('guest_sessions').findOne({ _id: guestId }))
+        ?.version,
+    ).toBe(1);
+  });
 
   it('denies learning for a valid waiting guest with 403 and reserves 410 for an expired flow', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

@@ -443,6 +443,18 @@ export async function createPairBlock({
   const accessNow = () => requestedAt ?? new Date();
   parseActorKey(blockerKey);
   parseActorKey(blockedKey);
+  if (
+    blockerKey.toLowerCase().startsWith('guest:') &&
+    (identity?.kind !== 'guest' ||
+      identity.actorKey !== blockerKey ||
+      `guest:${identity.guestId}` !== blockerKey)
+  ) {
+    throw new AppError({
+      status: 403,
+      code: 'FORBIDDEN',
+      message: 'Danh tính khách không khớp với bên chặn.',
+    });
+  }
   if (blockerKey === blockedKey) {
     throw new AppError({
       status: 409,
