@@ -610,6 +610,9 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Tiếp theo: Theo dõi CI trên PR #83 và nhờ Yến Nhi review. Nghiệm thu adapter có xác thực trên Preview, LiveKit thật và lịch cron production; ghi build/environment/actual/evidence trên Tracker/Test Cases trước Done. BE-032 chưa merge vào develop; BE-035 cần kiểm chứng luồng thêm entry/review cạnh tranh deleting và receipt trên implementation thực tế trước đóng các ca DB-T12/17 toàn luồng.
 - Lưu ý: Chưa merge/deploy, chưa thay đổi Project Tracker hoặc thiết kế 01–07. Không chạy maintenance trên dịch vụ thật. Kiểm chứng local không thay cho AV-07 online, CI hoặc review độc lập. Cron tự động của Vercel chỉ chạy production; Preview dùng request gọi adapter để kiểm chứng.
 
+- Cập nhật review 2026-12-06: Xếp phiên ended/pending theo lastAttemptAt, ưu tiên chưa thử; lỗi media tiêu ngân sách và tăng errors nhưng không tăng processed. Thêm ca 101 phòng với 100 lỗi kéo dài và ca retry lỗi → thành công.
+- Kiểm chứng review 2026-12-06: `npm run check` PASS trên source PR mới nhất + bản sửa local; 728 ca unit/HTTP/component, 424 ca integration, format/lint/typecheck và production build đạt. Build còn cảnh báo chunk >500 kB. Bản sửa cần CI trên PR và reviewer kiểm tra lại trước merge.
+
 ### BE-034 — Thống kê hoạt động tích lũy
 
 - Ngày cập nhật: 2026-11-24

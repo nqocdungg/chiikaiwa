@@ -20,25 +20,38 @@ const BATCH_LIMIT = 100;
 /** @param {Date} at */
 async function* sessionWork(at) {
   const db = await connectDatabase();
-  const cursor = db
-    .collection('practice_sessions')
-    .find({
-      $or: [
-        {
-          status: { $in: ['preparing', 'active', 'reconnecting'] },
-          $or: [
-            { presenceUnverified: true },
-            { presenceCheck: { $exists: true } },
-            { 'screenShare.state': { $in: ['granting', 'revoking'] } },
-            { 'screenShare.permissionLeaseUntil': { $exists: true } },
-            { presenceCheckedAt: { $exists: false } },
-            { presenceCheckedAt: { $lt: at } },
+  const cursor = db.collection('practice_sessions').aggregate([
+    {
+      $match: {
+        $or: [
+          {
+            status: { $in: ['preparing', 'active', 'reconnecting'] },
+            $or: [
+              { presenceUnverified: true },
+              { presenceCheck: { $exists: true } },
+              { 'screenShare.state': { $in: ['granting', 'revoking'] } },
+              { 'screenShare.permissionLeaseUntil': { $exists: true } },
+              { presenceCheckedAt: { $exists: false } },
+              { presenceCheckedAt: { $lt: at } },
+            ],
+          },
+          { status: 'ended', 'mediaCleanup.state': 'pending' },
+        ],
+      },
+    },
+    {
+      $set: {
+        maintenanceAttemptAt: {
+          $cond: [
+            { $eq: ['$status', 'ended'] },
+            '$mediaCleanup.lastAttemptAt',
+            '$presenceCheckedAt',
           ],
         },
-        { status: 'ended', 'mediaCleanup.state': 'pending' },
-      ],
-    })
-    .sort({ presenceCheckedAt: 1, _id: 1 });
+      },
+    },
+    { $sort: { maintenanceAttemptAt: 1, _id: 1 } },
+  ]);
   try {
     for await (const doc of cursor) yield doc._id;
   } finally {
@@ -90,7 +103,7 @@ async function reconcilePracticeSession(id, at) {
     });
   }
   if (!doc) return;
-  if (doc.status === 'ended') await cleanupSessionMedia(id);
+  if (doc.status === 'ended') return cleanupSessionMedia(id);
   else await reconcileScreenShare(doc);
 }
 
@@ -138,8 +151,9 @@ export async function reconcileMaintenance({ now = () => new Date() } = {}) {
         }
         attempted++;
         try {
-          await handlers[index](item.value);
-          processed++;
+          const result = await handlers[index](item.value);
+          if (result === false) errors++;
+          else processed++;
         } catch {
           errors++;
           const resource = /** @type {any} */ (item.value);

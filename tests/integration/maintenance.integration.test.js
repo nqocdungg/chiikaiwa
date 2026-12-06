@@ -151,6 +151,46 @@ afterAll(async () => {
 });
 
 describe('BE-033 MongoDB maintenance', () => {
+  it('counts failed media cleanup as an error and retries successfully', async () => {
+    await db.collection('practice_sessions').insertOne({
+      ...preparingSession(at),
+      status: 'ended',
+      endedAt: at,
+      mediaCleanup: { state: 'pending' },
+    });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.mocked(closeMediaRoom).mockRejectedValueOnce(new Error('offline'));
+    expect(await run()).toEqual({ processed: 0, remaining: 1 });
+    expect(info).toHaveBeenLastCalledWith(
+      expect.stringContaining('"errors":1'),
+    );
+    expect(await run()).toEqual({ processed: 1, remaining: 0 });
+  });
+
+  it('reaches the 101st room on the second run despite 100 persistent failures', async () => {
+    const ids = Array.from({ length: 101 }, () => new ObjectId());
+    await db.collection('practice_sessions').insertMany(
+      ids.map((id, index) => ({
+        ...preparingSession(at),
+        _id: id,
+        roomName: `retry-room-${index}`,
+        status: 'ended',
+        endedAt: at,
+        presenceCheckedAt: at,
+        mediaCleanup: { state: 'pending' },
+      })),
+    );
+    vi.mocked(closeMediaRoom).mockImplementation(async (room) => {
+      if (room !== 'retry-room-100') throw new Error('offline');
+    });
+    expect(await run()).toEqual({ processed: 0, remaining: 101 });
+    expect(closeMediaRoom).not.toHaveBeenCalledWith('retry-room-100');
+    expect(await run()).toEqual({ processed: 1, remaining: 100 });
+    expect(
+      await db.collection('practice_sessions').findOne({ _id: ids[100] }),
+    ).toMatchObject({ mediaCleanup: { state: 'complete' } });
+  });
+
   it('runs actual cleanup through authenticated POST and repeated cron HTTP requests', async () => {
     await seedGuest();
     vi.stubEnv('MAINTENANCE_SECRET', 'maintenance-integration-secret-123456');
