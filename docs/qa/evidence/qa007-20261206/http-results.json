@@ -1,0 +1,259 @@
+{
+  "build": "c604fbc",
+  "date": "2026-12-06",
+  "environment": "local HTTP + MongoDB 8.2.7 replica set, no mocks",
+  "results": [
+    {
+      "name": "Published catalog and learner/Admin RBAC",
+      "result": "Passed"
+    },
+    {
+      "name": "Repeated saves have one saved item and one topic source",
+      "result": "Passed"
+    },
+    {
+      "name": "Saved list/source isolation between two real accounts",
+      "result": "Passed"
+    },
+    {
+      "name": "Query/reveal preview does not create progress, review logs or counters",
+      "result": "Passed"
+    },
+    {
+      "name": "One review, idempotent replay and stale-ticket conflict",
+      "result": "Passed"
+    },
+    {
+      "name": "Topic/saved share progress; unsave/resave preserves progress",
+      "result": "Passed"
+    },
+    {
+      "name": "Create old quiz snapshot for DB-T09; no answer keys before submission",
+      "result": "Passed"
+    },
+    {
+      "name": "Incomplete scenario publish fails without partial immutable revision",
+      "result": "Passed"
+    },
+    {
+      "name": "Publish new knowledge revision keeps old source/quiz and FSRS state (DB-T09)",
+      "result": "Passed"
+    },
+    {
+      "name": "Hide deck removes new selection but preserves prior quiz access",
+      "result": "Passed"
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/auth/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/auth/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/auth/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/auth/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/auth/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/auth/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/topics",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/admin/content",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "method": "POST",
+      "path": "/me/saved-items",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/me/saved-items",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/me/saved-items",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/me/saved-items/6b157fb753e1fe5f1a88818b/sources",
+      "status": 404,
+      "code": "RESOURCE_NOT_FOUND"
+    },
+    {
+      "method": "GET",
+      "path": "/me/saved-items/6b157fb753e1fe5f1a88818b/sources",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/study/cards/query",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/study/cards/reveal",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/study/cards/query",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/study/cards/reveal",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/study/cards/reveal",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/study/reviews",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/study/reviews",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/study/reviews",
+      "status": 409,
+      "code": "VERSION_CONFLICT"
+    },
+    {
+      "method": "POST",
+      "path": "/study/cards/query",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/study/cards/query",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/me/saved-items/6b157fb753e1fe5f1a88818b?expectedVersion=1",
+      "status": 204
+    },
+    {
+      "method": "POST",
+      "path": "/me/saved-items",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/quizzes",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/admin/content",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/admin/content/6b157fb853e1fe5f1a888197/publish",
+      "status": 422,
+      "code": "CONTENT_INCOMPLETE"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/content/672000000000000000000001",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/admin/content/672000000000000000000001",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/admin/content/672000000000000000000001/publish",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/study/cards/reveal",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/admin/content/672000000000000000001001",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/admin/content/672000000000000000001001/hide",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/topics",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/quizzes",
+      "status": 404,
+      "code": "RESOURCE_NOT_FOUND"
+    },
+    {
+      "method": "POST",
+      "path": "/quizzes",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/quizzes/6b157fb853e1fe5f1a888195",
+      "status": 200
+    }
+  ]
+}

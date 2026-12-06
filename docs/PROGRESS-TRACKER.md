@@ -595,6 +595,17 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Kiểm chứng: `npm run check` đạt format, lint, typecheck, 570 ca server/client, 345 ca integration và build trên Node 24.22.3, npm 11.21.1, MongoDB 8.2.7 local. `npm run openapi:check` và suite flashcard đều đạt 15/15. Các ca bao phủ tiến độ dùng chung topic/saved, revision đã xem, replay sau khi vé hết hạn, stale version, rollback DB-T10, preview không ghi DB-T11, hết hạn khách và thẻ thủ công đang xóa.
 - Tiếp theo: Chạy CI trên PR và nghiệm thu AT-09 qua FE-017. Kiểm thử đầy đủ luồng bộ cá nhân sau khi tích hợp BE-035 trong Sprint 3.
 
+### QA-007 — Kiểm chứng học tập và học liệu
+
+- Ngày cập nhật: 2026-12-06.
+- Trạng thái: Còn dở; các phần đã chạy đạt, UI ôn từ saved chưa triển khai nên chưa đủ điều kiện Done.
+- Build: `origin/develop@c604fbc`; local MongoDB 8.2.7 replica set riêng và ba tài khoản test.
+- Đã làm: UI kho/lưu/nguồn, flashcard topic/review Good, Admin tạo nháp/xuất bản/sửa/ẩn; 10 nhóm HTTP thật kiểm quyền, dedupe, preview, retry, tiến độ và revision. AV-06 đối chiếu fixture độc lập, DB-T09 bảo toàn source/quiz và FSRS.
+- File liên quan: [Báo cáo QA-007 và evidence](qa/QA-007-learning-content-validation.md).
+- Kiểm chứng: 133/133 unit/component và 73/73 integration; 10/10 nhóm HTTP trên database thật. Đã retest UI Good sau khi sửa bootstrap QA thiếu migration lifetime. Không đổi code ứng dụng/dependency/migration.
+- Tiếp theo: Owner FE-017 xử lý `/study?scope=saved&mode=all` đang là placeholder; retest UI saved-study và phần AT-08/09 còn thiếu, phối hợp QA-015/QA-026, chờ Yến Nhi review evidence.
+- Lưu ý/blocker: Không ghi toàn bộ AT-08/09/13 Passed. Chưa kiểm LiveKit/Preview thật; giữ QA-007 chưa Done và chờ CI/reviewer kiểm tra báo cáo.
+
 ## Sprint 3
 
 ### BE-034 — Thống kê hoạt động tích lũy

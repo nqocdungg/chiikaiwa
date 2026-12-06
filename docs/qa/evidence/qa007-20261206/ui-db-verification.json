@@ -1,0 +1,65 @@
+{
+  "uiAdmin": {
+    "status": "hidden",
+    "version": 4,
+    "latestRevision": 2,
+    "revisions": [
+      {
+        "revision": 1,
+        "meaning": "Đặt chỗ kiểm thử QA007"
+      },
+      {
+        "revision": 2,
+        "meaning": "Đặt chỗ kiểm thử QA007 revision 2"
+      }
+    ]
+  },
+  "uiLearner": {
+    "reviewLogs": [
+      {
+        "rating": 3,
+        "afterState": {
+          "state": "learning",
+          "dueAt": "2026-12-06T15:41:03.881Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsedDays": 0,
+          "scheduledDays": 0,
+          "reps": 1,
+          "lapses": 0,
+          "learningSteps": 1,
+          "lastReviewAt": "2026-12-06T15:31:03.881Z",
+          "schedulerConfigId": "7b85ae5ab4827b7b355ec04e657eb4e31fbc3b87894c9838772f19a6f40d266d",
+          "version": 1
+        },
+        "cardKey": "knowledge:672000000000000000000001",
+        "contentVersionId": "6b157f9053e1fe5f1a888183"
+      },
+      {
+        "rating": 3,
+        "afterState": {
+          "state": "learning",
+          "dueAt": "2026-12-06T15:41:40.668Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsedDays": 0,
+          "scheduledDays": 0,
+          "reps": 1,
+          "lapses": 0,
+          "learningSteps": 1,
+          "lastReviewAt": "2026-12-06T15:31:40.668Z",
+          "schedulerConfigId": "7b85ae5ab4827b7b355ec04e657eb4e31fbc3b87894c9838772f19a6f40d266d",
+          "version": 1
+        },
+        "cardKey": "knowledge:672000000000000000000002",
+        "contentVersionId": "6720000000000000000000a2"
+      }
+    ]
+  },
+  "scheduler": {
+    "_id": "7b85ae5ab4827b7b355ec04e657eb4e31fbc3b87894c9838772f19a6f40d266d",
+    "libraryName": "ts-fsrs",
+    "libraryVersion": "6.0.0",
+    "model": "FSRS-6"
+  }
+}
