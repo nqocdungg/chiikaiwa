@@ -1,6 +1,11 @@
 import { api, createIdempotencyKey } from '../../services/api-client.js';
 import { getCurrentActorKey } from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
+import {
+  clearGuestBrowserDrafts,
+  isCredentialInvalidError,
+  isGuestExpiryError,
+} from '../guest/guest-expiry.js';
 import { ensureLibraryIdentity } from '../library/library-api.js';
 
 /** @typedef {{ id: string, text: string }} QuizOption */
@@ -120,7 +125,7 @@ export function isQuizRetryableError(err) {
  *
  * @param {unknown} err
  * @param {{
- *   auth: { invalidateSession?: (notice?: string | null) => void, updateUser?: (partial: { status: 'locked' }) => void },
+ *   auth: { kind?: string, expireGuest?: (error?: ApiError | null) => void, invalidateSession?: (notice?: string | null) => void, updateUser?: (partial: { status: 'locked' }) => void },
  *   navigate: (to: string, options?: { replace?: boolean }) => void,
  *   onBeforeNavigate?: () => void,
  * }} ctx
@@ -133,23 +138,15 @@ export function handleQuizLifecycleError(
   const e = /** @type {{ status?: number, code?: string } | null} */ (err);
   if (!e) return false;
 
-  const isGuestExpired =
-    err instanceof ApiError
-      ? err.isGuestExpired()
-      : e.status === 410 || e.code === 'GUEST_EXPIRED';
-  if (isGuestExpired) {
+  if (isGuestExpiryError(err, auth.kind)) {
     onBeforeNavigate?.();
+    clearGuestBrowserDrafts();
+    auth.expireGuest?.(err instanceof ApiError ? err : null);
     navigate('/expired', { replace: true });
     return true;
   }
 
-  const isAuthRequired =
-    err instanceof ApiError
-      ? err.isAuthRequired() || err.status === 401
-      : e.status === 401 ||
-        e.code === 'AUTH_REQUIRED' ||
-        e.code === 'SESSION_EXPIRED';
-  if (isAuthRequired) {
+  if (isCredentialInvalidError(err)) {
     onBeforeNavigate?.();
     auth.invalidateSession?.(
       'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',

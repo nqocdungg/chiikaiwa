@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
+import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import { QuizResultView } from './QuizResult.jsx';
 import { QuizRunner } from './QuizRunner.jsx';
 import { formatQuizError, readQuiz } from './quiz-api.js';
@@ -25,11 +26,22 @@ export function QuizPage() {
   );
   const controllerRef = useRef(/** @type {AbortController | null} */ (null));
 
+  useEffect(() => {
+    return onClearPrivateCache(() => {
+      controllerRef.current?.abort();
+      setData(null);
+      setResultNotice('');
+      setErrorState(null);
+      setLoading(false);
+    });
+  }, []);
+
   const loadQuiz = useCallback(() => {
     if (!id) return;
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
+    const startEpoch = getIdentityEpoch();
 
     setLoading(true);
     setErrorState(null);
@@ -38,11 +50,15 @@ export function QuizPage() {
 
     readQuiz(id, controller.signal)
       .then((quiz) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+          return;
+        }
         setData(quiz);
       })
       .catch((err) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+          return;
+        }
         if (handleLifecycle(err)) {
           return;
         }
@@ -59,7 +75,9 @@ export function QuizPage() {
         });
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+          setLoading(false);
+        }
       });
   }, [handleLifecycle, id]);
 

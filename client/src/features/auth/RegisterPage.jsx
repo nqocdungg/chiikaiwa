@@ -7,9 +7,15 @@ import { mapAuthApiError, validateRegisterForm } from './auth-validation.js';
 import { useAuth } from './use-auth.js';
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register, kind } = useAuth();
   const location = useLocation();
-  const locationState = /** @type {{from?: unknown} | null} */ (location.state);
+  const locationState =
+    /** @type {{from?: unknown, fromGuestExpired?: boolean} | null} */ (
+      location.state
+    );
+  const showGuestNonTransferNotice = Boolean(
+    locationState?.fromGuestExpired || kind === 'guest',
+  );
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -138,6 +144,13 @@ export function RegisterPage() {
         </div>
       ) : (
         <>
+          {showGuestNonTransferNotice ? (
+            <div className="ck-auth-alert ck-auth-alert--notice" role="note">
+              Tài khoản mới hoạt động độc lập. Dữ liệu từ lượt dùng thử khách sẽ
+              không được chuyển sang tài khoản này.
+            </div>
+          ) : null}
+
           {bannerError ? (
             <div
               className="ck-auth-alert ck-auth-alert--error"

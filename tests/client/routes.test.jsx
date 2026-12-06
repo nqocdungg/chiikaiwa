@@ -341,7 +341,7 @@ describe('Route protection, direct URL navigation and refresh', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Phiên làm việc đã kết thúc',
+        name: 'Bạn không thể xem trang này',
       }),
     ).toBeVisible();
   });
@@ -367,7 +367,7 @@ describe('Route protection, direct URL navigation and refresh', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Phiên làm việc đã kết thúc',
+        name: 'Phiên dùng thử đã kết thúc',
       }),
     ).toBeVisible();
   });

@@ -41,12 +41,14 @@ import { createContext } from 'react';
  * @property {boolean} [isCheckingAuth]
  * @property {boolean} isLoginPending
  * @property {import('../../services/errors.js').ApiError | null} error
- * @property {() => Promise<void>} checkAuth
+ * @property {number} [serverTimeOffsetMs]
+ * @property {(options?: { silent?: boolean }) => Promise<void>} checkAuth
  * @property {(credentials: {email: string, password: string}) => Promise<SelfUser>} login
  * @property {() => Promise<void>} logout
  * @property {(payload: {email: string, password: string, displayName: string}) => Promise<SelfUser>} register
  * @property {(partial: Partial<SelfUser>) => void} updateUser
- * @property {() => Promise<void>} refreshSession
+ * @property {(options?: { silent?: boolean }) => Promise<void>} refreshSession
+ * @property {(error?: import('../../services/errors.js').ApiError | null) => void} [expireGuest]
  * @property {string | null} [authNotice]
  * @property {() => void} [clearAuthNotice]
  * @property {(notice?: string | null) => void} [invalidateSession]

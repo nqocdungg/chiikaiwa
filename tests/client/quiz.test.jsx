@@ -731,7 +731,7 @@ describe('Quiz features integration tests (FE-018)', () => {
       guest: {
         sessionId: 'guest-sess-1',
         status: 'active',
-        expiresAt: '2026-11-28T15:00:00.000Z',
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
       },
     };
 
@@ -765,7 +765,7 @@ describe('Quiz features integration tests (FE-018)', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: /Phiên làm việc đã kết thúc/i,
+        name: /Phiên dùng thử đã kết thúc/i,
       }),
     ).toBeVisible();
   });

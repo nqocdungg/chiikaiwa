@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createIdempotencyKey } from '../../services/api-client.js';
+import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
+import { AuthContext } from '../auth/auth-context.js';
+import { isGuestExpiryError } from '../guest/guest-expiry.js';
 import {
   findSavedKnowledge,
   getSessionHints,
@@ -28,6 +31,8 @@ export function useSessionTools({
   scenarioVersionId,
   deckVersionId,
 }) {
+  const auth = useContext(AuthContext);
+  const authRef = useRef(auth);
   const [personal, setPersonal] = useState(
     /** @type {import('./session-learning-api.js').PersonalSession|null} */ (
       null
@@ -71,25 +76,67 @@ export function useSessionTools({
   const noteRetryRef = useRef(
     /** @type {{intent: string, key: string}|null} */ (null),
   );
+  const activeControllersRef = useRef(
+    /** @type {Set<AbortController>} */ (new Set()),
+  );
+
+  useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
 
   useEffect(() => {
     personalRef.current = personal;
   }, [personal]);
 
   useEffect(() => {
+    const controllers = activeControllersRef.current;
     aliveRef.current = true;
     return () => {
       aliveRef.current = false;
+      for (const controller of controllers) {
+        controller.abort();
+      }
+      controllers.clear();
     };
   }, []);
 
+  const clearPrivateToolState = useCallback(() => {
+    for (const controller of activeControllersRef.current) {
+      controller.abort();
+    }
+    activeControllersRef.current.clear();
+    personalRef.current = null;
+    draftRef.current = '';
+    dirtyRef.current = false;
+    saveFailureRef.current = null;
+    noteRetryRef.current = null;
+    savedItemsRef.current.clear();
+    setPersonal(null);
+    setNoteState('');
+    setNoteStatus('saved');
+    setNoteError('');
+    setPersonalError('');
+    setHints([]);
+    setKnowledge([]);
+    setHintsError('');
+    setKnowledgePending(new Set());
+    setKnowledgeErrors({});
+  }, []);
+
+  useEffect(
+    () => onClearPrivateCache(clearPrivateToolState),
+    [clearPrivateToolState],
+  );
+
   const loadPersonal = useCallback(async () => {
     const controller = new AbortController();
+    activeControllersRef.current.add(controller);
+    const startEpoch = getIdentityEpoch();
     setPersonalPending(true);
     setPersonalError('');
     try {
       const loaded = await getSessionPersonal(sessionId, controller.signal);
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || startEpoch !== getIdentityEpoch()) return;
       setPersonal(loaded);
       personalRef.current = loaded;
       if (!dirtyRef.current) {
@@ -99,7 +146,18 @@ export function useSessionTools({
         setNoteStatus('saved');
       }
     } catch (error) {
-      if (!controller.signal.aborted && aliveRef.current) {
+      if (
+        !controller.signal.aborted &&
+        aliveRef.current &&
+        startEpoch === getIdentityEpoch()
+      ) {
+        if (isGuestExpiryError(error, authRef.current?.kind)) {
+          clearPrivateToolState();
+          authRef.current?.expireGuest?.(
+            error instanceof ApiError ? error : null,
+          );
+          return;
+        }
         setPersonalError(
           errorMessage(error, 'Không tải được dữ liệu cá nhân của phiên.'),
         );
@@ -107,10 +165,12 @@ export function useSessionTools({
         setNoteError('Không tải được ghi chú. Hãy thử lại.');
       }
     } finally {
-      if (aliveRef.current) setPersonalPending(false);
+      activeControllersRef.current.delete(controller);
+      if (aliveRef.current && startEpoch === getIdentityEpoch()) {
+        setPersonalPending(false);
+      }
     }
-    return () => controller.abort();
-  }, [sessionId]);
+  }, [clearPrivateToolState, sessionId]);
 
   useEffect(() => {
     let stopped = false;
@@ -134,30 +194,50 @@ export function useSessionTools({
       setHintsPending(false);
       return undefined;
     }
+    const controllers = activeControllersRef.current;
     const controller = new AbortController();
+    controllers.add(controller);
+    const startEpoch = getIdentityEpoch();
     setHintsPending(true);
     void getSessionHints(sessionId, cardId, controller.signal)
       .then((data) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+          return;
+        }
         setHints(data.hints);
         setKnowledge(data.knowledge);
       })
       .catch((error) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+          if (isGuestExpiryError(error, authRef.current?.kind)) {
+            clearPrivateToolState();
+            authRef.current?.expireGuest?.(
+              error instanceof ApiError ? error : null,
+            );
+            return;
+          }
           setHintsError(
             errorMessage(error, 'Không tải được gợi ý của tình huống.'),
           );
+        }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setHintsPending(false);
+        controllers.delete(controller);
+        if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+          setHintsPending(false);
+        }
       });
-    return () => controller.abort();
-  }, [cardId, hintsReload, sessionId]);
+    return () => {
+      controllers.delete(controller);
+      controller.abort();
+    };
+  }, [cardId, clearPrivateToolState, hintsReload, sessionId]);
 
   const saveNote = useCallback(async () => {
     if (savingPromiseRef.current) return savingPromiseRef.current;
     const current = personalRef.current;
     if (!current) return false;
+    const startEpoch = getIdentityEpoch();
     const value = draftRef.current;
     const intent = `${current.noteVersion}:${value}`;
     const key =
@@ -165,6 +245,8 @@ export function useSessionTools({
         ? noteRetryRef.current.key
         : createIdempotencyKey();
     const pending = (async () => {
+      const controller = new AbortController();
+      activeControllersRef.current.add(controller);
       noteRetryRef.current = null;
       saveFailureRef.current = null;
       setNoteStatus('saving');
@@ -174,10 +256,12 @@ export function useSessionTools({
           sessionId,
           current.noteVersion,
           value,
-          { idempotencyKey: key },
+          { idempotencyKey: key, signal: controller.signal },
         );
+        if (!aliveRef.current || startEpoch !== getIdentityEpoch()) {
+          return false;
+        }
         personalRef.current = updated;
-        if (!aliveRef.current) return false;
         setPersonal(updated);
         if (draftRef.current === value) {
           dirtyRef.current = false;
@@ -187,7 +271,16 @@ export function useSessionTools({
         setNoteStatus('draft');
         return false;
       } catch (error) {
-        if (!aliveRef.current) return false;
+        if (!aliveRef.current || startEpoch !== getIdentityEpoch()) {
+          return false;
+        }
+        if (isGuestExpiryError(error, authRef.current?.kind)) {
+          clearPrivateToolState();
+          authRef.current?.expireGuest?.(
+            error instanceof ApiError ? error : null,
+          );
+          return false;
+        }
         if (error instanceof ApiError && error.isVersionConflict()) {
           const message =
             'Ghi chú đã thay đổi ở nơi khác. Bản đang nhập vẫn được giữ.';
@@ -206,6 +299,8 @@ export function useSessionTools({
           setNoteError(message);
         }
         return false;
+      } finally {
+        activeControllersRef.current.delete(controller);
       }
     })();
     savingPromiseRef.current = pending;
@@ -214,7 +309,7 @@ export function useSessionTools({
     } finally {
       savingPromiseRef.current = null;
     }
-  }, [sessionId]);
+  }, [clearPrivateToolState, sessionId]);
 
   const savePendingNote = useCallback(async () => {
     if (savingPromiseRef.current) await savingPromiseRef.current;
@@ -241,18 +336,31 @@ export function useSessionTools({
   }
 
   async function resolveNoteConflict() {
+    const controller = new AbortController();
+    activeControllersRef.current.add(controller);
+    const startEpoch = getIdentityEpoch();
     try {
-      const loaded = await getSessionPersonal(sessionId);
-      if (!aliveRef.current) return;
+      const loaded = await getSessionPersonal(sessionId, controller.signal);
+      if (!aliveRef.current || startEpoch !== getIdentityEpoch()) return;
       personalRef.current = loaded;
       setPersonal(loaded);
       setNoteError('');
       setNoteStatus('draft');
     } catch (error) {
-      if (aliveRef.current)
+      if (aliveRef.current && startEpoch === getIdentityEpoch()) {
+        if (isGuestExpiryError(error, authRef.current?.kind)) {
+          clearPrivateToolState();
+          authRef.current?.expireGuest?.(
+            error instanceof ApiError ? error : null,
+          );
+          return;
+        }
         setNoteError(
           errorMessage(error, 'Chưa tải được phiên bản ghi chú mới.'),
         );
+      }
+    } finally {
+      activeControllersRef.current.delete(controller);
     }
   }
 
@@ -267,6 +375,8 @@ export function useSessionTools({
     const item = knowledge.find((entry) => entry.id === knowledgeId);
     if (!item) return;
     const controller = new AbortController();
+    activeControllersRef.current.add(controller);
+    const startEpoch = getIdentityEpoch();
     setKnowledgePending((current) => new Set(current).add(knowledgeId));
     setKnowledgeErrors((current) => ({ ...current, [knowledgeId]: '' }));
     try {
@@ -279,6 +389,7 @@ export function useSessionTools({
           idempotencyKey: createIdempotencyKey(),
           signal: controller.signal,
         });
+        if (startEpoch !== getIdentityEpoch()) return;
         savedItemsRef.current.delete(knowledgeId);
       } else {
         const saved = await saveSessionKnowledge(
@@ -289,6 +400,7 @@ export function useSessionTools({
             signal: controller.signal,
           },
         );
+        if (startEpoch !== getIdentityEpoch()) return;
         savedItemsRef.current.set(knowledgeId, saved);
       }
       setKnowledge((current) =>
@@ -299,7 +411,14 @@ export function useSessionTools({
         ),
       );
     } catch (error) {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+        if (isGuestExpiryError(error, authRef.current?.kind)) {
+          clearPrivateToolState();
+          authRef.current?.expireGuest?.(
+            error instanceof ApiError ? error : null,
+          );
+          return;
+        }
         setKnowledgeErrors((current) => ({
           ...current,
           [knowledgeId]: errorMessage(
@@ -307,12 +426,16 @@ export function useSessionTools({
             'Không cập nhật được mục kiến thức này.',
           ),
         }));
+      }
     } finally {
-      setKnowledgePending((current) => {
-        const next = new Set(current);
-        next.delete(knowledgeId);
-        return next;
-      });
+      activeControllersRef.current.delete(controller);
+      if (startEpoch === getIdentityEpoch()) {
+        setKnowledgePending((current) => {
+          const next = new Set(current);
+          next.delete(knowledgeId);
+          return next;
+        });
+      }
     }
   }
 

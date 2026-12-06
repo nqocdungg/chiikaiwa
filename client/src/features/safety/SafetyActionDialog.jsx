@@ -5,9 +5,13 @@ import { Dialog } from '../../components/ui/Dialog.jsx';
 import { FormField, Input } from '../../components/ui/forms.jsx';
 import { Avatar, Badge } from '../../components/ui/surfaces.jsx';
 import { createIdempotencyKey } from '../../services/api-client.js';
-import { getIdentityEpoch } from '../../services/cache.js';
+import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
 import { AuthContext } from '../auth/auth-context.js';
+import {
+  isCredentialInvalidError,
+  isGuestExpiryError,
+} from '../guest/guest-expiry.js';
 import {
   MAX_REPORT_DESCRIPTION_LENGTH,
   MAX_REPORT_REASON_LENGTH,
@@ -130,6 +134,21 @@ function SafetyActionDialogContent({
     };
   }, []);
 
+  useEffect(() => {
+    return onClearPrivateCache(() => {
+      setReason('');
+      setDescription('');
+      setReportFieldErrors({});
+      setReportError(null);
+      setReportReceipt(null);
+      setConfirmingBlock(false);
+      setBlockError(null);
+      setBlockReceipt(null);
+      reportIntentRef.current = { payloadHash: '', idempotencyKey: null };
+      blockIntentRef.current = { payloadHash: '', idempotencyKey: null };
+    });
+  }, []);
+
   const partnerName = resolvePartnerDisplayName(partner);
   const targetActorKey = partner?.actorKey ?? '';
   const isBusy = reportPending || blockPending;
@@ -143,11 +162,15 @@ function SafetyActionDialogContent({
     if (!(err instanceof ApiError)) {
       return false;
     }
-    if (err.isGuestExpired()) {
+    const effectiveKind = isGuest ? 'guest' : auth?.kind;
+    if (isGuestExpiryError(err, effectiveKind)) {
+      reportIntentRef.current = { payloadHash: '', idempotencyKey: null };
+      blockIntentRef.current = { payloadHash: '', idempotencyKey: null };
+      auth?.expireGuest?.(err);
       navigate('/expired', { replace: true });
       return true;
     }
-    if (err.isAuthRequired()) {
+    if (isCredentialInvalidError(err)) {
       auth?.invalidateSession?.(SESSION_EXPIRED_NOTICE);
       navigate('/login', { replace: true });
       return true;
