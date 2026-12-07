@@ -1800,7 +1800,7 @@ paths:
       tags: [Sessions]
       operationId: listMySessions
       summary: Liệt kê lịch sử phiên đã bắt đầu của tài khoản
-      description: Không đưa phòng chờ/chưa bắt đầu, vai, gợi ý hoặc dữ liệu cá nhân của đối tác vào danh sách.
+      description: Không đưa phòng chờ/chưa bắt đầu, vai, gợi ý hoặc dữ liệu cá nhân của đối tác vào danh sách. totalCount là tổng phiên đã kết thúc của tài khoản, không phụ thuộc cursor hoặc limit; danh sách vẫn có thể gồm phiên đang hoạt động đã bắt đầu.
       security:
         - sessionCookie: []
       parameters:
@@ -3119,7 +3119,7 @@ components:
         data:
           type: object
           additionalProperties: false
-          required: [items, nextCursor]
+          required: [items, nextCursor, totalCount]
           properties:
             items:
               type: array
@@ -3127,6 +3127,10 @@ components:
                 $ref: '#/components/schemas/SessionHistoryItem'
             nextCursor:
               type: [string, 'null']
+            totalCount:
+              type: integer
+              minimum: 0
+              description: Tổng phiên ended đã bắt đầu của tài khoản, không phụ thuộc phân trang.
         meta:
           $ref: '#/components/schemas/Meta'
     SavedItem:

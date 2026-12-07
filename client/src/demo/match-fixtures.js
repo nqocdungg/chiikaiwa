@@ -1,44 +1,10 @@
-import {
-  FALLBACK_CATALOGS,
-  getCatalogLabel,
-} from '../features/matching/matching-api.js';
+import { FALLBACK_CATALOGS } from '../features/matching/matching-api.js';
 import { ApiError } from '../services/errors.js';
 
 /**
  * Development-only fixtures for BE-028 matching endpoints (07 §5).
  * Production `/match` never imports this module; it always calls the real REST API.
  */
-
-/**
- * Experimental dev-only formatter for Proposal.commonCriteria while BE-028
- * sub-schema is pending team sign-off. Not part of production contract.
- *
- * @param {unknown} commonCriteria
- * @param {import('../features/matching/matching-api.js').MatchingCatalogs} catalogs
- * @returns {string[]}
- */
-export function formatExperimentalCommonCriteria(commonCriteria, catalogs) {
-  if (!commonCriteria || typeof commonCriteria !== 'object') return [];
-  const data = /** @type {Record<string, unknown>} */ (commonCriteria);
-  /** @type {string[]} */
-  const items = [];
-  if (data.sameLevel === true) items.push('Cùng trình độ');
-  if (typeof data.goal === 'string' && data.goal) {
-    items.push(`Cùng mục tiêu: ${getCatalogLabel(catalogs.goals, data.goal)}`);
-  }
-  if (Array.isArray(data.sharedInterests) && data.sharedInterests.length > 0) {
-    const labels = data.sharedInterests
-      .filter((code) => typeof code === 'string')
-      .map((code) => getCatalogLabel(catalogs.interests, code));
-    if (labels.length > 0) items.push(`Sở thích chung: ${labels.join(', ')}`);
-  }
-  if (typeof data.nativeLanguage === 'string' && data.nativeLanguage) {
-    items.push(
-      `Cùng tiếng mẹ đẻ: ${getCatalogLabel(catalogs.languages, data.nativeLanguage)}`,
-    );
-  }
-  return items;
-}
 
 export const MATCH_PREVIEW_STATES = [
   'criteria',

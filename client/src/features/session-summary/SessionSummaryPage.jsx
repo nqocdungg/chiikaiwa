@@ -363,6 +363,7 @@ export function SessionSummaryPage() {
         }}
         onAssessmentSave={() => void saveAssessment()}
         onHome={() => navigate(kind === 'guest' ? '/' : '/home')}
+        showHistoryLink={kind === 'user'}
         safetyNotice={safetyNotice}
         onOpenSafety={partner ? () => setSafetyOpen(true) : undefined}
       />

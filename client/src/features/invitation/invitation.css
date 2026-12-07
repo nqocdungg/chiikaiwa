@@ -1,97 +1,130 @@
-.ck-invitation-dialog {
-  position: relative;
-  border-color: #dfb6c3;
+.ck-invitation-page {
+  min-height: calc(100dvh - var(--header-height));
+  padding: var(--space-5) var(--page-gutter) var(--space-12);
   background:
-    radial-gradient(
-      circle at 100% 0,
-      rgb(200 227 237 / 22%) 0 8rem,
-      transparent 8.1rem
-    ),
-    var(--color-surface);
-  box-shadow:
-    0 26px 70px rgb(105 67 80 / 22%),
-    inset 0 1px 1px #fff;
+    radial-gradient(ellipse at 50% 28%, #ffe4ee 0, transparent 65%),
+    linear-gradient(180deg, #fff0f5, #fff9f8 85%);
 }
 
-.ck-invitation-dialog::after {
-  position: absolute;
-  z-index: 1;
-  top: -0.35rem;
-  left: 2.1rem;
-  width: 4.6rem;
-  height: 1.1rem;
-  border-radius: 2px;
-  background: rgb(250 237 184 / 90%);
-  content: '';
-  pointer-events: none;
-  transform: rotate(-4deg);
+.ck-invitation-page__panel {
+  width: min(100%, var(--page-max-width));
+  margin-inline: auto;
 }
 
-.ck-invitation-dialog .ck-dialog__layout {
-  position: relative;
-  z-index: 2;
+.ck-invitation-page__panel {
+  padding: var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
-.ck-invitation-dialog .ck-dialog__header {
-  padding: 2.35rem 2.625rem 0;
+.ck-invitation-page__panel--choose {
+  padding: 0;
+  overflow: hidden;
 }
 
-.ck-invitation-dialog .ck-dialog__body {
-  padding: 1.5rem 2.625rem 2.125rem;
-  overflow-x: hidden;
+.ck-invitation-page__panel--center {
+  text-align: center;
 }
 
-.ck-invitation-dialog .ck-dialog__title {
-  color: #463c3f;
-  font-family: var(--font-heading);
-  font-size: 1.875rem;
+.ck-invitation-page__header {
+  margin-bottom: var(--space-6);
+}
+
+.ck-invitation-page__header > p:first-of-type {
+  color: var(--color-accent);
   font-weight: 800;
-  line-height: 2.1rem;
-  letter-spacing: -0.02em;
 }
 
-.ck-invitation-dialog .ck-dialog__description {
-  max-width: 34.5rem;
-  margin: 0.5rem 0 0;
+.ck-invitation-page__header h1 {
+  margin-block: var(--space-2);
+  color: var(--color-text);
+  font-family: var(--font-heading);
+  font-size: clamp(1.875rem, 3vw, 2.75rem);
+}
+
+.ck-invitation-page__header h1:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.ck-invitation-page__header > p:last-child,
+.ck-invitation-page__choices p {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
-  line-height: 1.35rem;
 }
 
-.ck-invitation-dialog .ck-dialog__close {
-  width: 2.3125rem;
-  height: 2.3125rem;
-  margin-top: -1.35rem;
-  margin-right: -1.55rem;
-  border-radius: 50%;
-  background: #f6e9ed;
-  color: #805e69;
+.ck-invitation-page__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
 }
 
-.ck-invitation-dialog .ck-dialog__eyebrow {
-  color: #9d6c7c;
-}
-
-.ck-invitation-dialog.ck-dialog--centered .ck-dialog__header {
-  padding-top: 5.35rem;
-}
-
-.ck-invitation-dialog.ck-dialog--centered .ck-dialog__heading {
+.ck-invitation-page__choices section {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  align-items: center;
-  padding-inline: 2.75rem;
+  align-items: start;
+  gap: var(--space-3);
+  min-height: 18rem;
+  padding: var(--space-8);
+  border: 0;
+  border-radius: 0;
+  background: var(--color-surface);
 }
 
-.ck-invitation-dialog.ck-dialog--centered .ck-dialog__close {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  margin: 0;
+.ck-invitation-page__choices section:first-child {
+  border-right: 1px solid var(--color-border);
+  background: linear-gradient(145deg, #fff7fa, var(--color-surface));
 }
 
-.ck-invitation-dialog .ck-dialog__heading-adornment {
-  margin-bottom: 1rem;
+.ck-invitation-page__choices h2 {
+  color: var(--color-text);
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+}
+
+.ck-invitation-page__choices .ck-button {
+  margin-top: auto;
+}
+
+.ck-invitation-page__choices section:first-child .ck-button {
+  min-width: 12rem;
+}
+
+.ck-invitation-page__choices .ck-invitation-form {
+  width: 100%;
+}
+
+.ck-invitation-page__choices .ck-invitation-actions--start .ck-button {
+  width: 100%;
+}
+
+.ck-invitation-page__content {
+  max-width: 37rem;
+  margin-inline: auto;
+}
+
+@media (max-width: 720px) {
+  .ck-invitation-page__choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ck-invitation-page__choices section:first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .ck-invitation-page__choices section {
+    min-height: 0;
+  }
+  .ck-invitation-page__panel {
+    padding: var(--space-5);
+  }
+  .ck-invitation-page__panel--choose {
+    padding: 0;
+  }
+  .ck-invitation-page__choices section {
+    padding: var(--space-5);
+  }
 }
 
 .ck-invitation-form {
@@ -382,22 +415,6 @@
 }
 
 @media (max-width: 767px) {
-  .ck-invitation-dialog .ck-dialog__header {
-    padding: 2rem 1.25rem 0;
-  }
-
-  .ck-invitation-dialog .ck-dialog__body {
-    padding: 1.25rem 1.25rem 1.5rem;
-  }
-
-  .ck-invitation-dialog .ck-dialog__title {
-    font-size: 1.65rem;
-  }
-
-  .ck-invitation-dialog .ck-dialog__close {
-    margin-right: -0.35rem;
-  }
-
   .ck-invitation-code-card {
     align-items: stretch;
     flex-direction: column;
