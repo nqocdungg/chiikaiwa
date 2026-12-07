@@ -260,6 +260,17 @@ export function useSessionRoom(sessionId) {
     accessDenied,
     connect,
     leave,
-    refresh: () => refreshRef.current(),
+    refresh: (
+      /** @type {import('./session-api.js').Session|undefined} */ next = undefined,
+    ) => {
+      if (!valid()) return;
+      if (next?.id === sessionId) {
+        sessionVersion.current = Math.max(sessionVersion.current, next.version);
+        setSession((previous) =>
+          previous && previous.version > next.version ? previous : next,
+        );
+      }
+      refreshRef.current();
+    },
   };
 }

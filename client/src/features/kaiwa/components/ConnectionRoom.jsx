@@ -55,7 +55,7 @@ export function ConnectionRoom({ live, onHome }) {
               </Button>
             )}
             {live.error && !live.accessDenied && (
-              <Button fullWidth onClick={live.refresh}>
+              <Button fullWidth onClick={() => live.refresh()}>
                 Thử tải lại trạng thái
               </Button>
             )}

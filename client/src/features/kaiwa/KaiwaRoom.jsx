@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ConnectionState, Track } from 'livekit-client';
 import { Button, Icon, IconButton } from '../../components/ui/controls.jsx';
 import { PillMotion } from '../../components/ui/PillMotion.jsx';
+import { LiveSessionCards } from './components/LiveSessionCards.jsx';
 import { CardTable } from './components/CardTable.jsx';
 import { ConsentBanner } from './components/ConsentBanner.jsx';
 import { DeckPicker } from './components/DeckPicker.jsx';
@@ -490,31 +491,11 @@ export function KaiwaRoom({
                   </div>
                 )}
                 {live && !demoData ? (
-                  <div className="ck-live-card">
-                    {live.session?.currentCard ? (
-                      <>
-                        <h2>{live.session.currentCard.title}</h2>
-                        <p>{live.session.currentCard.context}</p>
-                        <h3 lang="ja">{live.session.currentCard.myRole}</h3>
-                        {live.session.currentCard.myRoleVietnamese && (
-                          <p lang="vi">
-                            {live.session.currentCard.myRoleVietnamese}
-                          </p>
-                        )}
-                        <p>{live.session.currentCard.objective}</p>
-                      </>
-                    ) : (
-                      <div className="ck-empty">
-                        <Icon name="cards" size={38} />
-                        <h3>
-                          {live.session?.deckVersionId
-                            ? 'Chưa có thẻ đang luyện'
-                            : 'Chưa chọn bộ hội thoại'}
-                        </h3>
-                        <p>Hai bạn có thể trò chuyện trong khi chờ chọn thẻ.</p>
-                      </div>
-                    )}
-                  </div>
+                  <LiveSessionCards
+                    live={live}
+                    identity={identity}
+                    paused={paused || !remote || !!live.error || live.leaving}
+                  />
                 ) : contentPhase === 'selecting' ? (
                   <DeckPicker
                     decks={decks}

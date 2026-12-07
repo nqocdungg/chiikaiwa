@@ -468,6 +468,17 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 
 ## Sprint 2
 
+### FE-019 — Giao diện chọn bộ, bốc lá và đồng thuận
+
+- Ngày cập nhật: 2026-12-01
+- Trạng thái: Đã triển khai local, còn nghiệm thu hai client và review nhóm.
+- PR: Chưa có; nhánh `feature/FE-019-integrate-session-cards` từ `develop`.
+- Đã làm: Nối deck-options có phân trang và scenarioCount, lấy quyền, chọn revision, bốc slot, đề nghị và phản hồi đồng thuận qua API. Tái sử dụng DeckPicker, CardTable, RoleCard và ConsentBanner. Quyền/lá/vai chỉ cập nhật theo DTO đã commit; giữ expectedVersion và key cho retry lỗi mạng. Khóa thao tác khi mất transport của một bên, reconnect, lỗi đồng bộ hoặc đang gửi. Giữ GET theo session.updated và polling/backoff hiện có; không thêm thư viện.
+- File liên quan: `client/src/features/kaiwa/use-session-cards.js`, `components/LiveSessionCards.jsx`, `KaiwaRoom.jsx`, `use-session-room.js` và các component phòng.
+- Kiểm chứng: npm run check đạt format/lint/typecheck, 713 ca unit/HTTP/component, 406 integration và build trước bản sửa khóa transport. Sau bản sửa, 22 ca mục tiêu đạt; typecheck/lint đạt. Visual QA component chọn bộ và thẻ vai/bản dịch/đồng thuận trên trình duyệt local với fixture, chưa nghiệm thu toàn phòng. Build có cảnh báo chunk lớn.
+- Review: Đã sửa phát hiện khóa thao tác khi đối tác mất transport trước webhook/poll, có test hồi quy.
+- Tiếp theo: AT-06/07 trên hai client với API/LiveKit thật, kiểm claim race, retry, mất event, reconnect và vai riêng; kiểm toàn phòng ở 1440×900, 1366×768, keyboard và nội dung dài. Reviewer theo Task Handoff là Hạnh Nhi; cần PR/CI và đối chiếu dependencies BE-022, FE-004, BE-017 trước Done.
+
 ### DATA-003 — Biên soạn dữ liệu seed tình huống và quiz N3
 
 - Ngày cập nhật: 2026-11-21

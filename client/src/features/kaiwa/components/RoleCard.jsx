@@ -1,12 +1,14 @@
 import { Icon } from '../../../components/ui/controls.jsx';
 
-/** @param {{scenario: (typeof import('../../../demo/kaiwa-fixtures.js').scenarios)[number], roleIndex: number, translated: boolean, onTranslate: () => void, longContent: boolean}} props */
+/** @param {{scenario: (typeof import('../../../demo/kaiwa-fixtures.js').scenarios)[number], roleIndex: number, translated: boolean, onTranslate: () => void, longContent: boolean, privateRole?: boolean, canTranslate?: boolean}} props */
 export function RoleCard({
   scenario,
   roleIndex,
   translated,
   onTranslate,
   longContent,
+  privateRole = false,
+  canTranslate = true,
 }) {
   const role = scenario.roles[roleIndex];
   const text = {
@@ -31,6 +33,7 @@ export function RoleCard({
             translated ? 'Xem thẻ tiếng Nhật' : 'Dịch thẻ sang tiếng Việt'
           }
           aria-pressed={translated}
+          disabled={!canTranslate}
           onClick={onTranslate}
         >
           <Icon name="translate" size={18} />
@@ -41,7 +44,9 @@ export function RoleCard({
         {translated ? scenario.sharedGoalVi : scenario.sharedGoal}
       </div>
       <div className="ck-role-heading">
-        <span className="ck-role-letter">{roleIndex === 0 ? 'A' : 'B'}</span>
+        <span className="ck-role-letter">
+          {privateRole ? '役' : roleIndex === 0 ? 'A' : 'B'}
+        </span>
         <div lang={translated ? 'vi' : 'ja'}>
           <span>{translated ? 'Tên vai' : '役割'}</span>
           <h3>{text.name}</h3>
@@ -69,9 +74,11 @@ export function RoleCard({
           <dd>{text.goal}</dd>
         </div>
       </dl>
-      <div className="ck-starter" lang="ja">
-        「{role.starter}」
-      </div>
+      {role.starter && (
+        <div className="ck-starter" lang="ja">
+          「{role.starter}」
+        </div>
+      )}
     </article>
   );
 }

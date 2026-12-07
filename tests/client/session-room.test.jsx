@@ -390,3 +390,18 @@ describe('Vite UI preview', () => {
     expect(createMediaRoom).not.toHaveBeenCalled();
   });
 });
+
+it('locks drawing immediately when the partner transport is absent while the server is still active', () => {
+  renderRoom({
+    session: {
+      ...preparing,
+      status: 'active',
+      controllerKey: 'user:a',
+      deckVersionId: 'deck',
+      slots: [{ slot: 4, status: 'faceDown' }],
+    },
+  });
+  expect(
+    screen.getByRole('button', { name: 'Bốc lá 5' }).hasAttribute('disabled'),
+  ).toBe(true);
+});

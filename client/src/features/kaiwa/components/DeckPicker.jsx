@@ -1,18 +1,18 @@
 import { Icon } from '../../../components/ui/controls.jsx';
 import { Badge, Card } from '../../../components/ui/surfaces.jsx';
 
-/** @param {{decks: Array<{title: string, level: string, count: number, japaneseTitle?: string}>, disabled: boolean, onSelect: () => void, previewOnly?: boolean}} props */
+/** @param {{decks: Array<{title: string, level: string, count: number, japaneseTitle?: string, versionId?: string}>, disabled: boolean, onSelect: (versionId?: string) => void, previewOnly?: boolean}} props */
 export function DeckPicker({ decks, disabled, onSelect, previewOnly = false }) {
   return (
     <>
       <div className="ck-deck-list">
         {decks.map((deck, index) => (
           <Card
-            key={deck.title}
+            key={deck.versionId ?? deck.title}
             className="ck-conversation-set"
             interactive={!previewOnly}
-            disabled={disabled || index !== 0}
-            onClick={onSelect}
+            disabled={disabled || (!deck.versionId && index !== 0)}
+            onClick={() => onSelect(deck.versionId)}
           >
             <Badge>{deck.level}</Badge>
             <div className="ck-deck-cover" aria-hidden="true">

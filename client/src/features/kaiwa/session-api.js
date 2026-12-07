@@ -11,6 +11,8 @@ import { api } from '../../services/api-client.js';
  * @property {number} selectionRemainingMs
  * @property {string} [reconnectUntil]
  * @property {string} [controllerKey]
+ * @property {Array<{slot: number, status: 'faceDown'|'current'|'skipped'|'completed'}>} [slots]
+ * @property {{id: string, kind: 'swapRoles'|'skip'|'completeAndNext', cardId: string, proposedBy: string}} [pendingAction]
  * @property {string} [deckVersionId]
  * @property {{id?: string, scenarioVersionId?: string, title: string, context: string, objective: string, myRole: string, myRoleVietnamese?: string}} [currentCard]
  */
