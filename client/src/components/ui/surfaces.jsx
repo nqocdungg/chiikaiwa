@@ -50,10 +50,24 @@ export function Card({
  * name: string,
  * size?: 32|40|48|64,
  * className?: string,
+ * toneKey?: string,
  * }} props
  */
-export function Avatar({ src, alt = '', name, size = 40, className = '' }) {
+export function Avatar({
+  src,
+  alt = '',
+  name,
+  size = 40,
+  className = '',
+  toneKey,
+}) {
   const [imageFailed, setImageFailed] = useState(false);
+  let tone = 0;
+  if (toneKey) {
+    for (const character of toneKey) {
+      tone = (tone * 31 + character.charCodeAt(0)) >>> 0;
+    }
+  }
   const initials = name
     .trim()
     .split(/\s+/u)
@@ -63,7 +77,7 @@ export function Avatar({ src, alt = '', name, size = 40, className = '' }) {
 
   return (
     <span
-      className={`ck-avatar ck-avatar--${size} ${className}`.trim()}
+      className={`ck-avatar ck-avatar--${size} ${toneKey ? `ck-avatar--tone-${tone % 4}` : ''} ${className}`.trim()}
       role={alt ? 'img' : undefined}
       aria-label={alt || undefined}
       title={name}
