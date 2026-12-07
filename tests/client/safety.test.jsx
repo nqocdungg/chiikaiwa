@@ -109,6 +109,7 @@ function createLiveRoomProp() {
       ],
       activeDurationMs: 120000,
       selectionRemainingMs: 0,
+      screenShare: { state: /** @type {'idle'} */ ('idle') },
     },
     messages: [],
     media: /** @type {any} */ ({
@@ -135,6 +136,9 @@ function createLiveRoomProp() {
     connecting: false,
     leaving: false,
     accessDenied: false,
+    screenShare: { action: null },
+    claimScreen: vi.fn(),
+    stopScreen: vi.fn(),
     connect: vi.fn(),
     leave,
     refresh,

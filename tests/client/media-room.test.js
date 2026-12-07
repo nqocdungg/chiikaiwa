@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ConnectionState, RoomEvent } from 'livekit-client';
+import { ConnectionState, RoomEvent, Track } from 'livekit-client';
 import { createMediaRoom } from '../../client/src/features/kaiwa/media-room.js';
 
 function setup() {
@@ -12,7 +12,12 @@ function setup() {
     trackPublications: new Map([['mic', { track: { stop, detach } }]]),
     setMicrophoneEnabled: vi.fn().mockResolvedValue(undefined),
     setCameraEnabled: vi.fn().mockResolvedValue(undefined),
+    publishTrack: vi.fn().mockResolvedValue(undefined),
     publishData: vi.fn().mockResolvedValue(undefined),
+    permissions: {
+      canPublish: true,
+      canPublishSources: [Track.sourceToProto(Track.Source.Camera)],
+    },
   };
   const room = {
     state: ConnectionState.Connected,
@@ -56,6 +61,18 @@ function setup() {
 }
 
 describe('LiveKit media adapter', () => {
+  it('requires explicit screen permission and reacts to LiveKit permission changes', () => {
+    const { media, room, listeners, onChange } = setup();
+    expect(media.canPublishScreen()).toBe(false);
+    room.localParticipant.permissions.canPublishSources.push(
+      Track.sourceToProto(Track.Source.ScreenShare),
+    );
+    listeners.get(RoomEvent.ParticipantPermissionsChanged)?.();
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(media.canPublishScreen()).toBe(true);
+    room.state = ConnectionState.Reconnecting;
+    expect(media.canPublishScreen()).toBe(false);
+  });
   it('connects with server credentials without requesting mic or camera', async () => {
     const { media, room } = setup();
     await media.connect({ url: 'wss://test.invalid', token: 'test-token' });
@@ -65,6 +82,17 @@ describe('LiveKit media adapter', () => {
     );
     expect(room.localParticipant.setMicrophoneEnabled).not.toHaveBeenCalled();
     expect(room.localParticipant.setCameraEnabled).not.toHaveBeenCalled();
+  });
+  it('publishes a microphone prepared before joining without another capture request', async () => {
+    const { media, room } = setup();
+    const track = /** @type {any} */ ({ stop: vi.fn() });
+    await media.setDevice('microphone', true, track);
+    expect(room.localParticipant.publishTrack).toHaveBeenCalledExactlyOnceWith(
+      track,
+      { source: Track.Source.Microphone },
+    );
+    expect(room.localParticipant.setMicrophoneEnabled).not.toHaveBeenCalled();
+    expect(track.stop).not.toHaveBeenCalled();
   });
   it('rejects a media identity outside Session members', async () => {
     const { media, room } = setup();
