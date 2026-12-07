@@ -1,0 +1,8 @@
+
+ RUN  v5.1.1 C:/Users/This MC/.codex/worktrees/qa007/chiikaiwa
+
+
+ Test Files  5 passed (5)
+      Tests  133 passed (133)
+   Start at  22:20:32
+   Duration  10.02s (transform 35%, import 25%, environment 22%, tests 18%)
