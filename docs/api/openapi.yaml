@@ -339,7 +339,7 @@ paths:
       tags: [Sessions]
       operationId: selectSessionDeck
       summary: Chọn và trải một bộ chủ đề
-      description: Trả 404 RESOURCE_NOT_FOUND nếu revision không thuộc bộ đang xuất bản hoặc không còn là revision được chọn mới.
+      description: Chọn bộ trong 15 phút hoạt động ở bước chọn. Nếu thành công, giữ số thời gian chọn còn lại và mở bàn bài trong 60 giây hoạt động để bốc lá đầu. Trả 404 RESOURCE_NOT_FOUND nếu revision không còn được xuất bản.
       security: *a3
       parameters:
         - *a2
@@ -430,6 +430,7 @@ paths:
       tags: [Sessions]
       operationId: drawSessionCard
       summary: Bốc đúng lá ở slot được chọn
+      description: Bốc lá đầu trong thời gian còn lại của bàn bài. Nếu yêu cầu đến sau hạn và bàn bài đã quay về bước chọn bộ, version cũ bị từ chối với 409 VERSION_CONFLICT.
       security: *a3
       parameters:
         - *a2
@@ -3519,7 +3520,20 @@ components:
             - 20
             - 30
         activeDurationMs: *a2
-        selectionRemainingMs: *a2
+        selectionRemainingMs:
+          type: integer
+          minimum: 0
+          description: Thời gian chọn bộ còn lại tính bằng ms, ban đầu 900000 ms. Tạm dừng trong lúc chờ bốc lá đầu hoặc phục hồi kết nối.
+        selectionReminderDue:
+          type: boolean
+          description: Có giá trị true khi phiên đang chọn bộ và đã dùng ít nhất 5 phút trong thời gian chọn.
+        firstDrawRemainingMs:
+          type: integer
+          minimum: 0
+          description: Thời gian bốc lá đầu còn lại tính bằng ms. Chỉ có khi bộ đang chờ bốc lá đầu.
+        firstDrawExpired:
+          type: boolean
+          description: Có giá trị true khi phiên đã quay lại bước chọn bộ do hết thời gian bốc lá đầu.
         reconnectUntil: *a1
         deckVersionId:
           $ref: '#/components/schemas/ObjectId'
@@ -3569,6 +3583,15 @@ components:
         context: *a3
         objective: *a3
         myRole: *a3
+        titleVietnamese:
+          type: string
+          description: Tiêu đề tình huống bằng tiếng Việt, nếu có.
+        contextVietnamese:
+          type: string
+          description: Bối cảnh bằng tiếng Việt, nếu có.
+        objectiveVietnamese:
+          type: string
+          description: Mục tiêu chung bằng tiếng Việt, nếu có.
         myRoleVietnamese:
           type: string
           description: Bản dịch tiếng Việt của vai người gọi, nếu có.

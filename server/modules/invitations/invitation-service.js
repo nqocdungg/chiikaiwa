@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../../middleware/http-error.js';
 import { assertPairNotBlocked } from '../safety/safety-service.js';
 import { reconcileActorSessionMedia } from '../sessions/media-cleanup-service.js';
+import { SELECTION_TIMEOUT_MS } from '../sessions/session-clock.js';
 import {
   connectDatabase,
   withTransaction,
@@ -894,7 +895,7 @@ async function respondInTransaction({
         },
       ],
       activeDurationMs: 0,
-      selectionRemainingMs: 60_000,
+      selectionRemainingMs: SELECTION_TIMEOUT_MS,
       screenShare: { state: 'idle', version: 0 },
       mediaCleanup: { state: 'none', attempts: 0 },
       createdAt: now,

@@ -1,4 +1,4 @@
-import { Button, Icon } from '../../../components/ui/controls.jsx';
+import { Button, Icon, IconButton } from '../../../components/ui/controls.jsx';
 import { KnowledgeItem } from './KnowledgeItem.jsx';
 
 /** @param {{panel: import('../../../demo/kaiwa-fixtures.js').Panel, contentPhase: import('../../../demo/kaiwa-fixtures.js').Phase, hints?: string[], knowledge: (typeof import('../../../demo/kaiwa-fixtures.js').knowledge | import('../session-learning-api.js').HintKnowledge[]), saved: string[], note: string, noteStatus: string, noteError?: string, noteDemo?: boolean, hintsPending?: boolean, hintsError?: string, personalPending?: boolean, personalError?: string, knowledgePending?: Set<string>, knowledgeErrors?: Record<string, string>, onClose: () => void, onToggleSaved: (id: string) => void, onNoteChange: (value: string) => void, onNoteSave: () => void, onRetryHints?: () => void, onRetryPersonal?: () => void, onResolveNoteConflict?: () => void, liveContent?: import('react').ReactNode}} props */
@@ -41,12 +41,10 @@ export function PrivateTools({
               ? 'Ghi chú riêng'
               : 'Chat'}
         </h2>
-        <Button variant="ghost" size="compact" onClick={onClose}>
-          Thu gọn <Icon name="close" size={16} />
-        </Button>
+        <IconButton name="close" label="Đóng công cụ riêng" onClick={onClose} />
       </header>
       <div
-        className="ck-panel-scroll"
+        className="ck-panel-scroll ck-scroll-region"
         tabIndex={0}
         aria-label="Nội dung công cụ riêng"
       >
@@ -140,6 +138,20 @@ function HintsPanel({
         <p>Tình huống này chưa có gợi ý hoặc kiến thức.</p>
       </div>
     );
+  const groups = [
+    {
+      title: 'Từ vựng',
+      items: knowledge.filter(
+        (item) => !('type' in item) || item.type === 'vocabulary',
+      ),
+    },
+    {
+      title: 'Ngữ pháp',
+      items: knowledge.filter(
+        (item) => 'type' in item && item.type === 'grammar',
+      ),
+    },
+  ];
   return (
     <>
       {hints.length > 0 && (
@@ -152,19 +164,26 @@ function HintsPanel({
           </ul>
         </section>
       )}
-      {knowledge.length > 0 && (
-        <h3 className="ck-panel-section-title">Kiến thức trong tình huống</h3>
+      {groups.map(
+        ({ title, items }) =>
+          items.length > 0 && (
+            <section key={title} aria-label={title}>
+              <h3 className="ck-panel-section-title">{title}</h3>
+              {items.map((item) => (
+                <KnowledgeItem
+                  key={item.id}
+                  item={item}
+                  saved={
+                    'isSaved' in item ? item.isSaved : saved.includes(item.id)
+                  }
+                  pending={knowledgePending.has(item.id)}
+                  error={knowledgeErrors[item.id]}
+                  onToggle={() => onToggleSaved(item.id)}
+                />
+              ))}
+            </section>
+          ),
       )}
-      {knowledge.map((item) => (
-        <KnowledgeItem
-          key={item.id}
-          item={item}
-          saved={'isSaved' in item ? item.isSaved : saved.includes(item.id)}
-          pending={knowledgePending.has(item.id)}
-          error={knowledgeErrors[item.id]}
-          onToggle={() => onToggleSaved(item.id)}
-        />
-      ))}
     </>
   );
 }

@@ -15,9 +15,14 @@ export function useSessionRoom(sessionId) {
   );
   const [error, setError] = useState('');
   const [mediaError, setMediaError] = useState('');
-  const [connecting, setConnecting] = useState(false);
+  const [connectionStep, setConnectionStep] = useState(
+    /** @type {'token'|'transport'|'devices'|null} */ (null),
+  );
   const [leaving, setLeaving] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+  const [accessStatus, setAccessStatus] = useState(
+    /** @type {number|null} */ (null),
+  );
   const sessionRef = useRef(
     /** @type {import('./session-api.js').Session|null} */ (null),
   );
@@ -140,6 +145,7 @@ export function useSessionRoom(sessionId) {
           sessionRef.current = null;
           setSession(null);
           setAccessDenied(true);
+          setAccessStatus(status);
           await endMedia();
         } else {
           synchronized = false;
@@ -162,7 +168,7 @@ export function useSessionRoom(sessionId) {
     refreshRef.current = () => {
       void refresh();
     };
-    void refresh();
+    queueMicrotask(refresh);
     const refreshVisible = () => {
       if (document.visibilityState === 'visible') void refresh();
     };
@@ -220,7 +226,7 @@ export function useSessionRoom(sessionId) {
       attempt === connectionGeneration.current;
     /** @type {ReturnType<typeof createMediaRoom>|null} */
     let createdMedia = null;
-    setConnecting(true);
+    setConnectionStep('token');
     setMediaError('');
     try {
       await mediaRef.current?.dispose();
@@ -251,22 +257,27 @@ export function useSessionRoom(sessionId) {
           if (isCurrent() && version > (sessionRef.current?.version ?? -1))
             refreshRef.current();
         },
-        onReconnect: () => {
+        onPresenceChange: () => {
           if (isCurrent()) refreshRef.current();
         },
       });
       mediaRef.current = media;
       setMedia(media);
       createdMedia = media;
+      setConnectionStep('transport');
       await media.connect(result.data);
       if (!isCurrent()) {
         await media.dispose();
         return;
       }
-      for (const [device, track] of pending.splice(0)) {
-        void media.setDevice(device, true, track);
-      }
+      if (pending.length) setConnectionStep('devices');
+      const publishing = Promise.all(
+        pending
+          .splice(0)
+          .map(([device, track]) => media.setDevice(device, true, track)),
+      );
       refreshRef.current();
+      await publishing;
     } catch (failure) {
       await createdMedia?.dispose();
       if (mediaRef.current === createdMedia) {
@@ -284,7 +295,7 @@ export function useSessionRoom(sessionId) {
       stopPending();
       if (stopJoinTracks.current === stopPending) stopJoinTracks.current = null;
       connectingRef.current = false;
-      if (valid()) setConnecting(false);
+      if (valid()) setConnectionStep(null);
     }
   }
   async function leave() {
@@ -327,14 +338,22 @@ export function useSessionRoom(sessionId) {
     media,
     error,
     mediaError,
-    connecting,
+    connecting: connectionStep !== null,
+    connectionStep,
     leaving,
     accessDenied,
     screenShare,
     claimScreen: () => shareRef.current?.claim(),
     stopScreen: () => shareRef.current?.stop(),
+    accessStatus,
     connect,
     leave,
-    refresh: () => refreshRef.current(),
+    refresh: (
+      /** @type {import('./session-api.js').Session|undefined} */ next = undefined,
+    ) => {
+      if (!valid()) return;
+      if (next?.id === sessionId) acceptSessionRef.current(next);
+      refreshRef.current();
+    },
   };
 }

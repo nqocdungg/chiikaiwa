@@ -16,7 +16,12 @@ import {
 } from '../content/content-repository.js';
 import { runIdempotentOperation } from '../coordination/coordination-service.js';
 import { finishSessionEffects } from './media-cleanup-service.js';
-import { sessionClocks, sessionDeadline } from './session-clock.js';
+import {
+  FIRST_DRAW_TIMEOUT_MS,
+  firstDrawDeadline,
+  sessionClocks,
+  sessionDeadline,
+} from './session-clock.js';
 import { reconcileSessionDeadline } from './session-lifecycle-service.js';
 import { projectSession } from './session-projection.js';
 import {
@@ -95,6 +100,7 @@ export async function readDeckOptions({ sessionId, identity, limit, cursor }) {
       { session },
     );
     return {
+      changedSession: current.version !== doc.version ? current : undefined,
       items: items.map(({ item, version }) => {
         if (version.kind !== 'deck' || !item._id.equals(version.contentId)) {
           throw new Error('Invalid published deck revision');
@@ -120,7 +126,9 @@ export async function readDeckOptions({ sessionId, identity, limit, cursor }) {
     await finishSessionEffects(result.endedSession);
     throw sessionEnded();
   }
-  return result;
+  const { changedSession, items, nextCursor } = result;
+  if (changedSession) await finishSessionEffects(changedSession);
+  return { items, nextCursor };
 }
 
 /** @param {{sessionId: string, cardId: string, identity: Identity}} input */
@@ -241,6 +249,8 @@ async function selectDeck(input, deckVersionId) {
     {
       deckVersionId: versionId,
       selectionRemainingMs: sessionClocks(doc, at).selectionRemainingMs,
+      firstDrawRemainingMs: FIRST_DRAW_TIMEOUT_MS,
+      firstDrawRunningSince: at,
     },
     { controller: true, unset: { selectionRunningSince: '' } },
   );
@@ -261,7 +271,11 @@ async function selectDeck(input, deckVersionId) {
 /** @param {Mutation} input @param {number} slot */
 async function drawCard(input, slot) {
   const { db, doc, at, session } = input;
-  if (!doc.deckVersionId || doc.currentCardId)
+  if (
+    !doc.deckVersionId ||
+    doc.currentCardId ||
+    (typeof doc.firstDrawRemainingMs === 'number' && !firstDrawDeadline(doc))
+  )
     throw error('INVALID_SESSION_STATE', 'Phiên chưa sẵn sàng bốc lá.');
   const cards = db.collection('session_cards');
   const card = await cards.findOne(
@@ -280,7 +294,10 @@ async function drawCard(input, slot) {
   const updated = await updateSession(
     input,
     { currentCardId: card._id },
-    { controller: true },
+    {
+      controller: true,
+      unset: { firstDrawRemainingMs: '', firstDrawRunningSince: '' },
+    },
   );
   const result = await cards.updateOne(
     { _id: card._id, sessionId: doc._id, status: 'faceDown' },
@@ -464,6 +481,11 @@ export async function changeSessionCards(
             expiredAt = at;
             throw sessionEnded();
           }
+          const drawDeadline = firstDrawDeadline(doc);
+          if (doc.status !== 'ended' && drawDeadline && drawDeadline <= at) {
+            expiredAt = at;
+            throw sessionVersionConflict();
+          }
           const updated = await applyCommand(
             { db, doc, actorKey: identity.actorKey, at, session },
             command,
@@ -493,10 +515,13 @@ export async function changeSessionCards(
       })
     );
   } catch (cause) {
-    // Closing an expired room must survive the transaction that rejects the command.
+    // Persist the transition outside the rejected command transaction.
     if (expiredAt) {
       const checkedAt = expiredAt;
-      await reconcileSession(id, identity, () => checkedAt);
+      const current = await reconcileSession(id, identity, () => checkedAt);
+      if (current.status === 'ended') throw sessionEnded();
+      if (cause instanceof AppError && cause.code === 'VERSION_CONFLICT')
+        throw sessionVersionConflict(undefined, current.version);
     }
     throw cause;
   }

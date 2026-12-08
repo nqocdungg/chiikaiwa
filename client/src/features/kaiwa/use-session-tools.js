@@ -20,10 +20,11 @@ function errorMessage(error, fallback) {
 /**
  * Personal tools are independent from shared controller state. The hook keeps
  * the note draft mounted while the right panel is switched or collapsed.
- * @param {{sessionId: string, cardId?: string, scenarioVersionId?: string, deckVersionId?: string}} input
+ * @param {{sessionId: string, enabled?: boolean, cardId?: string, scenarioVersionId?: string, deckVersionId?: string}} input
  */
 export function useSessionTools({
   sessionId,
+  enabled = true,
   cardId,
   scenarioVersionId,
   deckVersionId,
@@ -84,6 +85,7 @@ export function useSessionTools({
   }, []);
 
   const loadPersonal = useCallback(async () => {
+    if (!enabled) return;
     const controller = new AbortController();
     setPersonalPending(true);
     setPersonalError('');
@@ -110,7 +112,7 @@ export function useSessionTools({
       if (aliveRef.current) setPersonalPending(false);
     }
     return () => controller.abort();
-  }, [sessionId]);
+  }, [enabled, sessionId]);
 
   useEffect(() => {
     let stopped = false;
@@ -120,9 +122,7 @@ export function useSessionTools({
     return () => {
       stopped = true;
     };
-    // Loading once per session is intentional; draft changes must not refetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId]);
+  }, [loadPersonal]);
 
   useEffect(() => {
     setHints([]);

@@ -86,7 +86,7 @@ export function SessionSummary({
   const sessionId = propSessionId ?? '';
   const hasPractice = drawnCards.length > 0;
   return (
-    <main className="ck-summary" data-screen-id="SC-10">
+    <main className="ck-summary ck-scroll-region" data-screen-id="SC-10">
       {showHistoryLink ? (
         <Link className="ck-summary-back" to="/history">
           <span aria-hidden="true">←</span> Quay lại lịch sử

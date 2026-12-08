@@ -4,29 +4,6 @@ import { ConnectionState } from 'livekit-client';
 import { KaiwaRoom } from '../features/kaiwa/KaiwaRoom.jsx';
 import * as demoData from './kaiwa-fixtures.js';
 
-const previewData = {
-  ...demoData,
-  decks: [
-    {
-      title: 'Ở quán cà phê',
-      japaneseTitle: 'カフェで',
-      level: 'N5–N4',
-      count: 8,
-    },
-    {
-      title: 'Đời sống đại học',
-      japaneseTitle: '大学生活',
-      level: 'N4',
-      count: 6,
-    },
-    {
-      title: 'Việc làm thêm',
-      japaneseTitle: 'アルバイト',
-      level: 'N4–N3',
-      count: 7,
-    },
-  ],
-};
 const states = [
   'connected',
   'preparing',
@@ -225,7 +202,9 @@ function PreviewContent({ view, initialDevices, onView }) {
                   : undefined),
             },
             ...(shareDemo && {
+              deckVersionId: 'preview-deck',
               currentCard: {
+                id: 'preview-card',
                 title: example.vietnameseTitle,
                 context: example.backgroundVi,
                 objective: example.sharedGoalVi,
@@ -242,7 +221,9 @@ function PreviewContent({ view, initialDevices, onView }) {
     error: view === 'denied' ? 'Quyền truy cập phiên đã hết hạn.' : '',
     mediaError: '',
     accessDenied: view === 'denied',
+    accessStatus: null,
     connecting: false,
+    connectionStep: null,
     leaving: false,
     screenShare,
     claimScreen: async () => setShare('share-self'),
@@ -268,7 +249,7 @@ function PreviewContent({ view, initialDevices, onView }) {
           showDemoTools={false}
           onHome={() => navigate('/__dev/components')}
           live={live}
-          demoData={shareDemo ? undefined : previewData}
+          demoData={shareDemo ? undefined : demoData}
           previewShare={
             ownerKey ? { ownerKey, content: <SharedMenu /> } : undefined
           }

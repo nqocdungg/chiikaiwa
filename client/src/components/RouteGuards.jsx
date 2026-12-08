@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation, useParams } from 'react-router';
 import { resolvePostLoginRedirect } from '../features/auth/auth-validation.js';
 import { useAuth } from '../features/auth/use-auth.js';
-import { api } from '../services/api-client.js';
 import { getIdentityEpoch } from '../services/cache.js';
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/u;
@@ -27,8 +25,7 @@ function AccountLockedNotice() {
  * - 'G': Active guest trial
  * - 'A': Active admin
  *
- * Note: Session membership ('M') is NOT granted by identity alone; use SessionMemberRoute
- * so that membership of a specific :sessionId is verified by the backend.
+ * Session pages use SessionRoute and verify membership through their own backend requests.
  *
  * @param {Object} props
  * @param {Array<'U' | 'G' | 'A'>} [props.allowedRoles]
@@ -43,7 +40,7 @@ export function ProtectedRoute({
   const { kind, role, status, isLoading, isCheckingAuth } = useAuth();
   const location = useLocation();
 
-  if (isCheckingAuth || isLoading) {
+  if (kind === 'unauthenticated' && (isCheckingAuth || isLoading)) {
     return (
       <div
         className="flex min-h-[50vh] items-center justify-center"
@@ -106,137 +103,30 @@ export function ProtectedRoute({
   return children ? <>{children}</> : <Outlet />;
 }
 
-/**
- * Route guard for Session Member ('M') routes (07 §2.1 & §6).
- * Being logged in ('U') or having a guest identity ('G') is necessary but NOT sufficient
- * to prove membership in a specific session. Membership must be confirmed by the backend
- * via GET /sessions/:sessionId.
- *
- * @param {Object} props
- * @param {import('react').ReactNode} [props.children]
- */
-export function SessionMemberRoute({ children }) {
+/** Session routes admit a known identity; each page loads its data through a membership-protected API. */
+export function SessionRoute() {
   const { kind, role, status, guest, isLoading, isCheckingAuth } = useAuth();
   const { sessionId } = useParams();
   const location = useLocation();
-  const [verification, setVerification] = useState(
-    /** @type {{ sessionId: string | null, status: 'pending' | 'verified' | 'unauthenticated' | 'denied' }} */ ({
-      sessionId: null,
-      status: 'pending',
-    }),
-  );
 
-  const isAuthBusy = isCheckingAuth || isLoading;
-  const hasValidIdentity =
-    !isAuthBusy &&
-    status === 'active' &&
-    (role === 'learner' || role === 'admin' || role === 'guest');
-  const isValidSessionId = Boolean(
-    sessionId && OBJECT_ID_REGEX.test(sessionId),
-  );
-  const isGuestSessionMismatch =
-    kind === 'guest' &&
-    Boolean(guest?.sessionId) &&
-    guest?.sessionId !== sessionId;
-
-  useEffect(() => {
-    if (
-      !hasValidIdentity ||
-      !isValidSessionId ||
-      isGuestSessionMismatch ||
-      !sessionId
-    ) {
-      return;
-    }
-
-    let cancelled = false;
-    const startEpoch = getIdentityEpoch();
-
-    (async () => {
-      try {
-        const res = await api.get(`/sessions/${encodeURIComponent(sessionId)}`);
-        if (
-          cancelled ||
-          res.epoch !== getIdentityEpoch() ||
-          startEpoch !== getIdentityEpoch()
-        ) {
-          return;
-        }
-        setVerification({ sessionId, status: 'verified' });
-      } catch (err) {
-        if (cancelled || startEpoch !== getIdentityEpoch()) {
-          return;
-        }
-        const errStatus = /** @type {{ status?: number }} */ (err)?.status;
-        if (errStatus === 401) {
-          setVerification({ sessionId, status: 'unauthenticated' });
-        } else {
-          setVerification({ sessionId, status: 'denied' });
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [hasValidIdentity, isGuestSessionMismatch, isValidSessionId, sessionId]);
-
-  if (isAuthBusy) {
-    return (
-      <div
-        className="flex min-h-[50vh] items-center justify-center"
-        role="status"
-        aria-live="polite"
-      >
-        <span className="text-muted">Đang kiểm tra quyền truy cập...</span>
-      </div>
-    );
-  }
-
-  if (status === 'expired') {
-    return <Navigate to="/expired" replace />;
-  }
-
-  if (status === 'locked') {
-    return <AccountLockedNotice />;
-  }
-
+  if (kind === 'unauthenticated' && (isCheckingAuth || isLoading)) return null;
+  if (status === 'locked') return <AccountLockedNotice />;
+  if (status === 'expired') return <Navigate to="/expired" replace />;
   if (kind === 'unauthenticated') {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
-
-  if (!isValidSessionId || isGuestSessionMismatch) {
-    return <Navigate to="/expired" replace />;
-  }
-
   if (
-    verification.sessionId !== sessionId ||
-    verification.status === 'pending'
+    status !== 'active' ||
+    !['learner', 'admin', 'guest'].includes(role) ||
+    !sessionId ||
+    !OBJECT_ID_REGEX.test(sessionId) ||
+    (kind === 'guest' && guest?.sessionId && guest.sessionId !== sessionId)
   ) {
-    return (
-      <div
-        className="flex min-h-[50vh] items-center justify-center"
-        role="status"
-        aria-live="polite"
-      >
-        <span className="text-muted">
-          Đang xác thực quyền thành viên phiên...
-        </span>
-      </div>
-    );
-  }
-
-  if (verification.status === 'unauthenticated') {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  if (verification.status !== 'verified') {
     return <Navigate to="/expired" replace />;
   }
 
-  return children ? <>{children}</> : <Outlet />;
+  return <Outlet key={`${getIdentityEpoch()}:${sessionId}`} />;
 }
-
 /**
  * Route guard that redirects already logged-in users away from guest/auth routes (e.g. login, register).
  *

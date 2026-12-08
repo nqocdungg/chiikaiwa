@@ -794,8 +794,8 @@ function ProfileWorkspace({
                 </p>
                 <h2 className="ck-account-section-title">Hồ sơ của tôi</h2>
                 <p className="ck-account-section-subtitle">
-                  Thông tin này giúp bạn luyện hiểu thêm về bạn trước khi bắt
-                  đầu hội thoại.
+                  Thông tin này giúp người luyện cùng hiểu thêm về bạn trước khi
+                  bắt đầu hội thoại.
                 </p>
               </header>
 

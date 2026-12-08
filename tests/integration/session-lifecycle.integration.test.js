@@ -454,6 +454,70 @@ describe('BE-012 lifecycle on a real replica set', () => {
     }
     expect((await persisted())?.presenceCheck).toBeUndefined();
   });
+  it('issues both media tokens when room polling already owns the presence check', async () => {
+    /** @type {(participants: ParticipantInfo[]) => void} */
+    let resolveRead = () => {};
+    vi.mocked(listMediaParticipants).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRead = resolve;
+        }),
+    );
+    const input = { sessionId: String(SESSION_ID), getIdentity: identity };
+    const polling = readSession({ ...input, now });
+    await vi.waitFor(async () => {
+      expect((await persisted())?.presenceCheck).toBeDefined();
+    });
+    const sign = vi.fn(async ({ expiresAt }) => ({
+      url: 'wss://lifecycle.example.test',
+      token: 'signed',
+      expiresAt,
+    }));
+    const tokens = Promise.all(
+      [0, 1].map((index) =>
+        issueMediaToken(
+          {
+            ...input,
+            getIdentity: () => identity(index),
+            operationId: randomUUID(),
+          },
+          { now, sign },
+        ),
+      ),
+    );
+    const outcome = tokens.then(
+      (value) => ({ value }),
+      (error) => ({ error }),
+    );
+    await Promise.race([
+      outcome,
+      new Promise((resolve) => setTimeout(resolve, 250)),
+    ]);
+    expect(sign).not.toHaveBeenCalled();
+    resolveRead([]);
+    await polling;
+    expect(await outcome).toMatchObject({
+      value: [{ token: 'signed' }, { token: 'signed' }],
+    });
+  });
+  it('refreshes a presence snapshot invalidated by a concurrent Session write', async () => {
+    const version = (await persisted())?.version;
+    if (version === undefined) throw new Error('Missing fixture session');
+    vi.mocked(listMediaParticipants).mockImplementationOnce(async () => {
+      await db
+        .collection('practice_sessions')
+        .updateOne({ _id: SESSION_ID }, { $inc: { version: 1 } });
+      return [];
+    });
+    const result = await readSession({
+      sessionId: String(SESSION_ID),
+      getIdentity: identity,
+      now,
+    });
+    expect(result.data.version).toBe(version + 1);
+    expect(listMediaParticipants).toHaveBeenCalledTimes(2);
+    expect((await persisted())?.presenceCheck).toBeUndefined();
+  });
   it('recovers an abandoned presence check after its lease expires', async () => {
     await start();
     await db.collection('practice_sessions').updateOne(
@@ -531,10 +595,30 @@ describe('BE-012 lifecycle on a real replica set', () => {
       ).toMatchObject({ startedSessions: 0 });
     },
   );
-  it('selection timeout settles at 60 seconds even when GET is late', async () => {
+  it('reminds at five minutes and settles at fifteen minutes when GET is late', async () => {
     const startedAt = new Date(at);
+    await db
+      .collection('practice_sessions')
+      .updateOne(
+        { _id: SESSION_ID },
+        { $set: { selectionRemainingMs: 900_000 } },
+      );
     await start();
-    at = new Date(at.getTime() + 120_000);
+    const readAt = (/** @type {number} */ ms) =>
+      readSession({
+        sessionId: String(SESSION_ID),
+        getIdentity: identity,
+        now: () => new Date(startedAt.getTime() + ms),
+      });
+    expect((await readAt(299_999)).data).not.toHaveProperty(
+      'selectionReminderDue',
+    );
+    expect((await readAt(300_000)).data).toMatchObject({
+      status: 'active',
+      selectionReminderDue: true,
+      selectionRemainingMs: 600_000,
+    });
+    at = new Date(at.getTime() + 1_000_000);
     const result = await readSession({
       sessionId: String(SESSION_ID),
       getIdentity: identity,
@@ -543,8 +627,8 @@ describe('BE-012 lifecycle on a real replica set', () => {
     expect(result.data).toMatchObject({
       status: 'ended',
       endReason: 'selection_timeout',
-      endedAt: new Date(startedAt.getTime() + 60_000).toISOString(),
-      activeDurationMs: 60_000,
+      endedAt: new Date(startedAt.getTime() + 900_000).toISOString(),
+      activeDurationMs: 900_000,
       selectionRemainingMs: 0,
     });
   });
@@ -591,6 +675,54 @@ describe('BE-012 lifecycle on a real replica set', () => {
       activeDurationMs: 20_000,
       endedAt: paused?.presence[0].reconnectUntil,
     });
+  });
+  it('pauses the first draw clock on disconnect and resumes without restarting selection', async () => {
+    await start();
+    const selectedAt = new Date(at);
+    const deckVersionId = new ObjectId();
+    await db.collection('practice_sessions').updateOne(
+      { _id: SESSION_ID },
+      {
+        $set: {
+          deckVersionId,
+          selectionRemainingMs: 90_000,
+          firstDrawRemainingMs: 60_000,
+          firstDrawRunningSince: at,
+        },
+        $unset: { selectionRunningSince: '' },
+      },
+    );
+    at = new Date(selectedAt.getTime() + 20_000);
+    await process(event(0, 'participant_left'));
+    expect(await persisted()).toMatchObject({
+      status: 'reconnecting',
+      deckVersionId,
+      selectionRemainingMs: 90_000,
+      firstDrawRemainingMs: 40_000,
+    });
+    expect(await persisted()).not.toHaveProperty('firstDrawRunningSince');
+    at = new Date(selectedAt.getTime() + 130_000);
+    await process(event(0, 'participant_joined', 'PA_draw'), {
+      readParticipant: async () => 'PA_draw',
+    });
+    expect(await persisted()).toMatchObject({
+      status: 'active',
+      firstDrawRemainingMs: 40_000,
+      firstDrawRunningSince: at,
+    });
+    at = new Date(at.getTime() + 40_000);
+    const result = await readSession({
+      sessionId: String(SESSION_ID),
+      getIdentity: identity,
+      now,
+    });
+    expect(result.data).toMatchObject({
+      status: 'active',
+      selectionRemainingMs: 90_000,
+      firstDrawExpired: true,
+      slots: [],
+    });
+    expect(result.data).not.toHaveProperty('deckVersionId');
   });
   it('resumes before the deadline without resetting clocks, controller or statistics', async () => {
     await start();

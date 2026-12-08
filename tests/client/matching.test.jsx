@@ -165,7 +165,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
       screen.getByRole('heading', { name: 'Luyện nói cùng bạn' }),
     ).toBeVisible();
     expect(screen.getByText('Đang đồng bộ lượt luyện của bạn…')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Tìm bạn luyện' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tìm Tomodachi' })).toBeNull();
 
     await act(async () =>
       resolveCoordination(envelope({ mode: 'idle', version: 1 })),
@@ -192,7 +192,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     ).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(criteriaHeading).toHaveFocus());
-    expect(screen.getByRole('button', { name: 'Tìm bạn luyện' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tìm Tomodachi' })).toBeVisible();
     fireEvent.click(screen.getByRole('link', { name: 'Dùng mã mời' }));
     expect(
       await screen.findByRole('heading', { name: 'Phòng mã mời' }),
@@ -217,7 +217,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     ).toBeVisible();
     // Level not in profile -> start button disabled until user selects a level
     const submitBtn = await screen.findByRole('button', {
-      name: 'Tìm bạn luyện',
+      name: 'Tìm Tomodachi',
     });
     expect(submitBtn).toBeDisabled();
 

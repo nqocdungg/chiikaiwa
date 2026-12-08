@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { SessionRoom } from './features/kaiwa/SessionRoom.jsx';
 import { Link, Outlet, Route, Routes, useLocation } from 'react-router';
 import { LearningLayout } from './components/layout/LearningLayout.jsx';
@@ -14,7 +14,7 @@ import {
   InvitationRoute,
   ProtectedRoute,
   PublicOnlyRoute,
-  SessionMemberRoute,
+  SessionRoute,
 } from './components/RouteGuards.jsx';
 import {
   AdminTopicCreate,
@@ -103,12 +103,21 @@ function RouteShell({
  */
 export function App({ skipInitialAuthCheck = false } = {}) {
   const location = useLocation();
+  const [enteredRoomKey, setEnteredRoomKey] = useState('');
+  const onRoomReady = useCallback(
+    () => setEnteredRoomKey(location.key),
+    [location.key],
+  );
   useEffect(() => {
     activeLocationRef.current = location;
   }, [location]);
   const { pathname } = location;
 
   const isRoom = /^\/room\//u.test(pathname);
+  const roomBackground =
+    isRoom && location.key !== enteredRoomKey
+      ? location.state?.roomBackground
+      : undefined;
   if (RoomPreview && pathname === '/__dev/room') {
     return (
       <Suspense fallback={null}>
@@ -139,8 +148,8 @@ export function App({ skipInitialAuthCheck = false } = {}) {
 
   return (
     <AuthProvider skipInitialCheck={skipInitialAuthCheck}>
-      <div className={`ck-app ${isRoom ? 'ck-app--room ck-room-view' : ''}`}>
-        <Routes>
+      <div className={!isRoom || roomBackground ? 'ck-app' : undefined}>
+        <Routes location={roomBackground}>
           {/* SC-01: Public Landing */}
           <Route path="/" element={<Landing />} />
 
@@ -168,16 +177,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             </Route>
           </Route>
 
-          <Route element={<SessionMemberRoute />}>
-            <Route
-              path="/room/:sessionId"
-              element={
-                <div className="ck-room-route">
-                  <SessionRoom />
-                </div>
-              }
-            />
-          </Route>
+          <Route path="/room/*" element={<></>} />
 
           {/* SC-15: Quiz flow (U, G) — standalone focused layout */}
           <Route element={<ProtectedRoute allowedRoles={['U', 'G']} />}>
@@ -246,8 +246,8 @@ export function App({ skipInitialAuthCheck = false } = {}) {
               />
             </Route>
 
-            {/* SC-07, SC-08, SC-10: Session Member routes (M) — verified with backend */}
-            <Route element={<SessionMemberRoute />}>
+            {/* SC-10: Session summary */}
+            <Route element={<SessionRoute />}>
               <Route
                 path="/sessions/:sessionId/summary"
                 element={<SessionSummaryPage />}
@@ -329,6 +329,24 @@ export function App({ skipInitialAuthCheck = false } = {}) {
           </Route>
         </Routes>
       </div>
+      {isRoom && (
+        <div
+          className={`ck-app ck-app--room ck-room-view${roomBackground ? ' ck-room-overlay' : ''}`}
+        >
+          <Routes>
+            <Route element={<SessionRoute />}>
+              <Route
+                path="/room/:sessionId"
+                element={
+                  <div className="ck-room-route">
+                    <SessionRoom onRoomReady={onRoomReady} />
+                  </div>
+                }
+              />
+            </Route>
+          </Routes>
+        </div>
+      )}
     </AuthProvider>
   );
 }
