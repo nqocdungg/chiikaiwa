@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react';
 import { Icon } from '../../../components/ui/controls.jsx';
 import { Avatar } from '../../../components/ui/surfaces.jsx';
 
-/** @param {{name: string, self: boolean, camera: boolean, paused: boolean, microphone?: boolean, videoTrack?: import('livekit-client').VideoTrack, audioTrack?: import('livekit-client').AudioTrack}} props */
+/** @param {{name: string, self: boolean, camera: boolean, paused: boolean, waiting?: boolean, microphone?: boolean, videoTrack?: import('livekit-client').VideoTrack, audioTrack?: import('livekit-client').AudioTrack}} props */
 export function ParticipantVideo({
   name,
   self,
   camera,
   paused,
+  waiting,
   microphone,
   videoTrack,
   audioTrack,
@@ -52,8 +53,14 @@ export function ParticipantVideo({
         />
         <div className="ck-participant-labels">
           <strong title={name}>{self ? 'Bạn' : name}</strong>
-          <small className={paused ? 'ck-status--warning' : 'ck-status'}>
-            {paused ? 'Đang kết nối lại' : 'Đã kết nối'}
+          <small
+            className={paused || waiting ? 'ck-status--warning' : 'ck-status'}
+          >
+            {waiting
+              ? 'Đang chờ kết nối'
+              : paused
+                ? 'Đang kết nối lại'
+                : 'Đã kết nối'}
           </small>
           {!self && (
             <div className="ck-participant-devices">
