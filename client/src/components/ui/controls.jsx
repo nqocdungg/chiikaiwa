@@ -5,6 +5,8 @@ export function Icon({ name, size = 20, className }) {
     book: 'M12 5C8 2 3 4 3 4v15s5-2 9 1c4-3 9-1 9-1V4s-5-2-9 1Zm0 0v15',
     chat: 'M4 4h16v12H9l-5 4Z M8 8h8 M8 12h5',
     cards: 'm8 3 13 3-4 15-13-3Z M3 5 1 18l3 1',
+    diamond:
+      'M12.3 2.8C14.8 6.3 18 9.4 21.2 11.6C18 14.1 14.3 17.5 11.7 21.2C9.3 17.8 6 14.4 2.9 12.2C6.1 9.8 9.6 6.2 12.3 2.8Z',
     arrow: 'M4 12h16 M14 6l6 6-6 6',
     mic: 'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0Zm-3 6v2a6 6 0 0 0 12 0v-2 M12 18v4 M8 22h8',
     micOff:

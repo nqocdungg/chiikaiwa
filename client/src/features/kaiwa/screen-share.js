@@ -263,7 +263,7 @@ export function createScreenShare({
     else if (ownerKey && !track && !view.action)
       view.status = localOwner
         ? 'Quyền chia sẻ đang được giữ.'
-        : 'Bạn luyện đang giữ quyền chia sẻ.';
+        : `${session?.members.find((member) => member.actorKey === ownerKey)?.displayName?.trim() || 'Người kia'} đang giữ quyền chia sẻ.`;
     onChange(view);
   }
 

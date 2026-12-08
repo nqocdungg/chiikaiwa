@@ -87,7 +87,7 @@ Hai lối vào dùng chung tiến độ FSRS của cùng người học và cùn
 | Ghép bạn | Tiêu chí trình độ và thời gian; ưu tiên mục tiêu, sở thích, tiếng mẹ đẻ. Bộ lọc quốc gia, nhóm tuổi, giới tính tùy chọn nhưng phải được tôn trọng khi bật. |
 | Phòng mời | Mã dùng cho một phiên, hiệu lực 10 phút, tối đa hai người, có bước chấp nhận đối tác. |
 | Phòng luyện | Gọi 1–1, bật/tắt camera/mic, chat trong phiên, một người chia sẻ màn hình tại một thời điểm; khôi phục trạng thái khi kết nối lại. |
-| Thẻ tình huống | Chọn bộ trong 60 giây, bốc lá úp, phân vai ngẫu nhiên, gợi ý, đồng thuận đổi thẻ/đổi vai/chuyển thẻ; tránh lặp lá đã bốc. |
+| Thẻ tình huống | Chọn bộ trong 15 phút hoạt động, nhắc sau 5 phút, bốc lá đầu trong 60 giây, phân vai ngẫu nhiên, gợi ý, đồng thuận đổi thẻ/đổi vai/chuyển thẻ; tránh lặp lá đã bốc. |
 | Lưu và ghi chú | Lưu từ/cấu trúc để học flashcard ngay; một trang ghi chú riêng cho mỗi người trong mỗi phiên, sửa/xóa được sau phiên. |
 | Flashcard | Học toàn bộ chủ đề hoặc mục đã lưu; tổ chức bộ cá nhân và tạo thẻ thủ công. Ba mức Again/Hard/Good, lịch ôn FSRS-6. |
 | Quiz | Trắc nghiệm một đáp án và điền ngắn; tối đa năm câu/lượt theo ngân hàng chủ đề; chấm phía server, giải thích, làm lại và lưu kết quả. |
