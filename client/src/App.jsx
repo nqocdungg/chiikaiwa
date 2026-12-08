@@ -39,6 +39,10 @@ import { BlockListPage } from './features/safety/BlockListPage.jsx';
 import { SessionSummaryPage } from './features/session-summary/SessionSummaryPage.jsx';
 import { AdminContentEditorPage } from './features/admin/AdminContentEditorPage.jsx';
 import { AdminContentListPage } from './features/admin/AdminContentListPage.jsx';
+import {
+  AdminOperations,
+  AdminStatistics,
+} from './features/admin/AdminOperations.jsx';
 import { AdminLayout } from './features/admin/AdminLayout.jsx';
 import { QuizEntryPage } from './features/quiz/QuizEntryPage.jsx';
 import { QuizPage } from './features/quiz/QuizPage.jsx';
@@ -273,73 +277,13 @@ export function App({ skipInitialAuthCheck = false } = {}) {
               <Route path="content/:id" element={<AdminContentEditorPage />} />
               <Route
                 path="users"
-                element={
-                  <section
-                    aria-labelledby="admin-users-heading"
-                    className="ck-admin-section"
-                  >
-                    <header className="ck-admin-page-head">
-                      <div>
-                        <p className="ck-admin-eyebrow">Quản lý tài khoản</p>
-                        <h1 id="admin-users-heading" className="ck-admin-title">
-                          Danh sách tài khoản
-                        </h1>
-                        <p className="ck-admin-subtitle">
-                          Khu vực xem danh sách tài khoản và khóa/mở khóa (thuộc
-                          phạm vi task khác).
-                        </p>
-                      </div>
-                    </header>
-                  </section>
-                }
+                element={<AdminOperations key="users" users />}
               />
               <Route
                 path="reports"
-                element={
-                  <section
-                    aria-labelledby="admin-reports-heading"
-                    className="ck-admin-section"
-                  >
-                    <header className="ck-admin-page-head">
-                      <div>
-                        <p className="ck-admin-eyebrow">Quản lý an toàn</p>
-                        <h1
-                          id="admin-reports-heading"
-                          className="ck-admin-title"
-                        >
-                          Báo cáo vi phạm
-                        </h1>
-                        <p className="ck-admin-subtitle">
-                          Khu vực tiếp nhận và xử lý báo cáo (thuộc phạm vi task
-                          khác).
-                        </p>
-                      </div>
-                    </header>
-                  </section>
-                }
+                element={<AdminOperations key="reports" users={false} />}
               />
-              <Route
-                path="statistics"
-                element={
-                  <section
-                    aria-labelledby="admin-stats-heading"
-                    className="ck-admin-section"
-                  >
-                    <header className="ck-admin-page-head">
-                      <div>
-                        <p className="ck-admin-eyebrow">Vận hành hệ thống</p>
-                        <h1 id="admin-stats-heading" className="ck-admin-title">
-                          Thống kê tổng hợp
-                        </h1>
-                        <p className="ck-admin-subtitle">
-                          Số liệu tài khoản, phiên, review và quiz đã nộp (thuộc
-                          phạm vi task khác).
-                        </p>
-                      </div>
-                    </header>
-                  </section>
-                }
-              />
+              <Route path="statistics" element={<AdminStatistics />} />
             </Route>
           </Route>
 

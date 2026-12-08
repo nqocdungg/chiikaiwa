@@ -691,3 +691,17 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Nạp đủ N1–N5 trên replica set local. Danh mục hoạt động có 20 bộ, 60 tình huống, 403 mục kiến thức và 501 câu quiz.
 - Chuyển con trỏ xuất bản theo nhánh B, giữ revision và tham chiếu lịch sử. CLI mặc định dry-run. Áp dụng demo local có backup và kiểm tra chạy lặp.
 - Đã nạp v3 lên Atlas development `chiikaiwa_dev` sau dry-run và thử phục hồi backup. Xác nhận đủ năm cấp và giữ nguyên revision cũ, mục đã lưu, nguồn đã lưu và quiz. Xem [báo cáo reseed v3](qa/reseed-v3-report.md).
+
+### FE-022 — Giao diện quản trị vận hành (SC-19, UF-13)
+
+- **Tài khoản** — Chọn trạng thái để lọc, dùng **Xem thêm** để lấy trang kế tiếp. Chọn **Xem chi tiết** để kiểm tra tên, email, mã và trạng thái, rồi chọn **Khóa** hoặc **Mở khóa** và xác nhận. Dòng **Tài khoản của bạn** chỉ cho xem. Hủy để quay về danh sách.
+- **Kho học liệu** — Dùng **Trước/Sau** để chuyển từng trang tối đa 20 mục. Lọc nhanh chỉ áp dụng trong trang hiện tại. Mở **Chỉnh sửa** rồi **Quay lại danh sách** để trở về trang và bộ lọc trước đó.
+- **Hồ sơ của tôi** — Mở menu tài khoản góc phải để xem thông tin của chính Admin hoặc đăng xuất. Nhấn Escape để đóng hộp thoại và trả focus về nút tài khoản.
+- **Báo cáo** — Chọn **Xem báo cáo**, đọc lý do và kết quả hiện có, chọn trạng thái rồi **Lưu kết quả**. Kết quả xử lý là trường tùy chọn, tối đa 2.000 ký tự. Các mã người dùng và phiên chỉ là thông tin của báo cáo.
+- **Thống kê** — Hiển thị bốn bộ đếm toàn thời gian từ API. Khi dữ liệu chưa sẵn sàng, dùng **Thử lại**. Số 0 chỉ xuất hiện khi API trả bộ đếm hợp lệ.
+- Khi xung đột phiên bản, danh sách tải lại. Mở lại bản ghi và xem phiên bản hiện hành trước khi quyết định. Khi mất phản hồi, thử lại thao tác đang mở để dùng lại khóa idempotency. Thông tin quản trị viên và đăng xuất nằm ở góc phải vùng nội dung.
+- Kiểm chứng cục bộ trên Edge headless với Express và MongoDB replica set tạm: khóa/mở khóa tài khoản, xung đột 409 giữ nguyên dữ liệu, cập nhật báo cáo đã có kết quả, thống kê 503 và thử lại thành công, chiều rộng 375 px, truy cập khi chưa đăng nhập. Kiểm tra riêng editor bộ chủ đề đã xuất bản khi thiếu nháp: mở từ danh sách, vào URL trực tiếp và tải lại đều hiện nội dung của revision. Test component kiểm tra thêm nguồn nháp và bảo toàn các tham chiếu khi lưu.
+- Kiểm chứng: `npm run check` đạt với 728 unit/HTTP/component tests, 406 integration tests và build. Vite cảnh báo kích thước chunk trên 500 kB.
+- Kiểm tra bổ sung trên Edge 1440 px và 375 px với API thật, database thử riêng: chi tiết tài khoản, chặn tự khóa, hủy xác nhận, hồ sơ chỉ đọc, focus bàn phím, chuyển trang và giữ trang sau khi quay lại từ editor.
+- Kiểm tra bàn phím sau cập nhật tài khoản và báo cáo: focus về nút xem của bản ghi, hoặc bộ lọc trạng thái khi bản ghi ra khỏi danh sách. Kho học liệu chỉ mời tạo mục đầu tiên khi API trả trang đầu rỗng, hết cursor và không có bộ lọc.
+- Chờ người duyệt cuối đối chiếu Task Handoff và nghiệm thu.
