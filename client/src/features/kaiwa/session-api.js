@@ -9,6 +9,7 @@ import { api } from '../../services/api-client.js';
  * @property {SessionMember[]} members
  * @property {number} activeDurationMs
  * @property {number} selectionRemainingMs
+ * @property {{state: 'idle'|'granting'|'active'|'revoking', ownerKey?: string}} screenShare
  * @property {string} [reconnectUntil]
  * @property {string} [controllerKey]
  * @property {string} [deckVersionId]
@@ -46,4 +47,33 @@ export async function leaveSession(id, idempotencyKey) {
     { idempotencyKey },
   );
   return { ...response, data: /** @type {Session} */ (response.data) };
+}
+
+/** @param {string} id @param {number} expectedVersion @param {string} idempotencyKey @param {AbortSignal} signal */
+export function claimScreenShare(id, expectedVersion, idempotencyKey, signal) {
+  return changeScreenShare(
+    id,
+    'claim',
+    { expectedVersion },
+    idempotencyKey,
+    signal,
+  );
+}
+
+/** @param {string} id @param {string} idempotencyKey @param {AbortSignal} signal */
+export function releaseScreenShare(id, idempotencyKey, signal) {
+  return changeScreenShare(id, 'release', {}, idempotencyKey, signal);
+}
+
+/** @param {string} id @param {'claim'|'release'} action @param {{expectedVersion?: number}} body @param {string} idempotencyKey @param {AbortSignal} signal */
+async function changeScreenShare(id, action, body, idempotencyKey, signal) {
+  const response = await api.post(
+    `/sessions/${encodeURIComponent(id)}/screen-share/${action}`,
+    body,
+    { idempotencyKey, signal },
+  );
+  return {
+    ...response,
+    data: /** @type {{session: Session}} */ (response.data).session,
+  };
 }
