@@ -42,6 +42,10 @@ Swagger UI: http://127.0.0.1:3000/api/docs. OpenAPI YAML thô: http://127.0.0.1:
 
 Sản phẩm dùng cấu hình Vercel tại `vercel.json`, Node 24, biến môi trường server và `APP_ORIGIN` HTTPS. Preview dùng database riêng. Xem [kiến trúc](../design/05-system-architecture.md) và [migration guide](../../server/persistence/migrations/README.md) trước triển khai.
 
+## Học liệu v3 khi chạy local
+
+Sau khi chạy migration, xem [quy trình dry-run, backup và nạp v3](content-seed-checklist.md#4-bộ-học-liệu-n5n1-v3). Tài khoản mẫu có lệnh riêng `npm run db:seed -- --fixtures-only`.
+
 ## LiveKit khi chạy local
 
 Cấu hình `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` trong `.env` bằng project test riêng. Các biến này chỉ dành cho server; không đưa credentials vào `VITE_*` hoặc Git. Kiểm thử tự động dùng credential giả và database tạm, không cần dịch vụ thật.

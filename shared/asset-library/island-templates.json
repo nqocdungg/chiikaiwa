@@ -1,0 +1,61 @@
+[
+  {
+    "id": "island_template_chiikaiwa_001",
+    "label": "Đảo Chiikaiwa",
+    "category": "topic-catalog",
+    "tags": ["đảo", "kho chủ đề"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "terrainId": "environment_island_terrain",
+    "visitorId": "mascot_chiikawa_peek",
+    "paths": "M171 277C227 283 259 335 313 346S402 306 449 304M678 187C714 197 759 229 762 257S704 309 667 324",
+    "anchors": [
+      {
+        "x": 21,
+        "y": 35,
+        "narrowX": 28,
+        "narrowY": 28,
+        "visit": "left",
+        "narrowVisit": "left"
+      },
+      {
+        "x": 50,
+        "y": 32,
+        "narrowX": 72,
+        "narrowY": 25,
+        "visit": "below",
+        "narrowVisit": "right"
+      },
+      {
+        "x": 79,
+        "y": 35,
+        "narrowX": 28,
+        "narrowY": 50,
+        "visit": "right",
+        "narrowVisit": "left"
+      },
+      {
+        "x": 35,
+        "y": 67,
+        "narrowX": 72,
+        "narrowY": 48,
+        "visit": "left",
+        "narrowVisit": "right"
+      },
+      {
+        "x": 65,
+        "y": 66,
+        "narrowX": 50,
+        "narrowY": 72,
+        "visit": "right",
+        "narrowVisit": "right"
+      }
+    ],
+    "waterfront": {
+      "boatId": "prop_island_rowboat",
+      "dockId": "prop_island_dock",
+      "anglerId": "mascot_hachiware_fishing",
+      "catchId": "prop_island_fish"
+    }
+  }
+]

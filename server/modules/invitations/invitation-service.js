@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../../middleware/http-error.js';
 import { assertPairNotBlocked } from '../safety/safety-service.js';
 import { reconcileActorSessionMedia } from '../sessions/media-cleanup-service.js';
+import { SELECTION_TIMEOUT_MS } from '../sessions/session-clock.js';
 import {
   connectDatabase,
   withTransaction,
@@ -17,8 +18,6 @@ import {
 } from '../identity/crypto.js';
 
 export const INVITATION_TTL_MS = 10 * 60 * 1000;
-export const INVITATION_CODE_LOOKUP_WINDOW_MS = 5 * 60 * 1000;
-export const INVITATION_CODE_LOOKUP_MAX = 20;
 const CODE_LENGTH = 10;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const { ObjectId } = mongoose.Types;
@@ -896,7 +895,7 @@ async function respondInTransaction({
         },
       ],
       activeDurationMs: 0,
-      selectionRemainingMs: 60_000,
+      selectionRemainingMs: SELECTION_TIMEOUT_MS,
       screenShare: { state: 'idle', version: 0 },
       mediaCleanup: { state: 'none', attempts: 0 },
       createdAt: now,

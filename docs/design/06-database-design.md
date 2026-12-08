@@ -215,7 +215,8 @@ Yêu cầu còn lại được đánh dấu không còn hiệu lực và giải 
 | `presence` | Đúng 2 phần tử: `actorKey`, `connected: Boolean`, `connectionSid?`, `lastEventAt?: Date`, `disconnectedAt?: Date`, `reconnectUntil?: Date`. |
 | `activeDurationMs`, `activeSince?` | Thời lượng đã chốt và Date bắt đầu khoảng cả hai đang kết nối. |
 | `deckVersionId?` | Bản bộ đã chọn, chỉ chọn một lần. |
-| `selectionRemainingMs`, `selectionRunningSince?` | Ban đầu 60.000 ms khi bắt đầu chọn bộ; Date khi bộ đếm đang chạy. |
+| `selectionRemainingMs`, `selectionRunningSince?` | Ban đầu 900.000 ms; mốc chạy chỉ có trong đoạn hoạt động ở bước chọn bộ. |
+| `firstDrawRemainingMs?`, `firstDrawRunningSince?` | Ban đầu 60.000 ms khi chọn bộ. Hết giờ bốc thì lưu 0 và bỏ bộ tạm; khi bốc thành công thì bỏ cả hai trường. |
 | `currentCardId?` | ID lá đang luyện. |
 | `pendingAction?` | `{id: String, kind, cardId, proposedBy: String, proposedAt: Date, baseVersion: Number}`; kind là `swapRoles`, `skip`, `completeAndNext`. |
 | `screenShare` | `{state: idle/granting/active/revoking, ownerKey?, operationId?: String, version}`. |
@@ -223,7 +224,7 @@ Yêu cầu còn lại được đánh dấu không còn hiệu lực và giải 
 
 Lý do kết thúc phân biệt rời chủ động, quá hạn kết nối lại, hết thời gian chọn bộ, chặn/khóa thu hồi quyền và lỗi hệ thống; không gộp thành “hoàn thành”. Mapping thông báo thuộc API.
 
-Khi mất kết nối, chốt khoảng activeSince, giảm thời gian chọn đã trôi, đặt reconnectUntil bằng lúc server phát hiện cộng 5 phút, hủy pendingAction. Khi cả hai trở lại, mở khoảng hoạt động mới, không cấp lại 60 giây. Nhiều deadline cùng tồn tại thì dùng deadline đến trước. Reconcile muộn dùng deadline nghiệp vụ làm mốc kết thúc, không lấy giờ cron chạy.
+Khi mất kết nối, chốt khoảng activeSince và số thời gian còn lại của bước chọn bộ hoặc bốc lá đầu, đặt reconnectUntil bằng lúc server phát hiện cộng 5 phút, hủy pendingAction. Khi cả hai trở lại, mở khoảng hoạt động mới với thời gian đã lưu. Hết giờ bốc lá đầu thì xóa các lá úp của bộ tạm và chạy lại đồng hồ chọn từ mốc hết giờ bốc. Nhiều deadline cùng tồn tại thì xử lý theo thứ tự đến hạn.
 
 Không cộng thời gian chỉ có một người hoặc hiện diện chưa xác nhận. Webhook muộn phải đối chiếu SID kết nối, thời điểm sự kiện và trạng thái; khi mâu thuẫn, đối chiếu LiveKit. Sự kiện cũ không hồi sinh phiên ended. Cấp quyền chia sẻ màn hình phải qua CAS screenShare, thu hồi người cũ trước khi cấp người mới và kiểm tra lại version sau lời gọi LiveKit.
 
@@ -278,7 +279,9 @@ Trường chung: `contentId`, `kind`, `revision: Number` nguyên dương, `paylo
 | `knowledge` | `type: vocabulary/grammar`, `expression: String`, `reading?: String`, `meaning: String`, `examples: Array<{japanese: String, vietnamese: String}>`. |
 | `question` | `type: multipleChoice/shortAnswer`, `prompt: String`, `options?: Array<{id: String, text: String}>`, `correctOptionId?: String`, `acceptedAnswers?: String[]`, `explanation: String`, `knowledgeVersionIds: ObjectId[]`. |
 | `scenario` | `title: String`, `context: String`, `objective: String`, `roleA: String`, `roleB: String`, `hints: String[]`, `knowledgeVersionIds: ObjectId[]`, `questionVersionIds: ObjectId[]`. |
-| `deck` | `title: String`, `topicKey: String`, `level`, `description: String`, `scenarioVersionIds: ObjectId[]`, `knowledgeVersionIds: ObjectId[]`, `questionVersionIds: ObjectId[]`. |
+| `deck` | `title: String`, `topicKey: String`, `level`, `description: String`, `landmarkAssetId?: String`, `scenarioVersionIds: ObjectId[]`, `knowledgeVersionIds: ObjectId[]`, `questionVersionIds: ObjectId[]`. |
+
+`landmarkAssetId` tham chiếu một công trình trong Asset Registry. Bản nháp và revision lưu ID đã chọn. Các revision thiếu ID dùng chế độ chọn hình tự động.
 
 Reference phải đúng kind. Câu trắc nghiệm có đúng một đáp án trong options; câu điền có ít nhất một đáp án chấp nhận. Bộ xuất bản có ít nhất một tình huống hoàn chỉnh; mỗi tình huống có ít nhất ba câu quiz, đủ mục tiêu, hai vai và gợi ý. Kiến thức phải có nghĩa/ví dụ.
 

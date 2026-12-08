@@ -5,6 +5,8 @@ export function Icon({ name, size = 20, className }) {
     book: 'M12 5C8 2 3 4 3 4v15s5-2 9 1c4-3 9-1 9-1V4s-5-2-9 1Zm0 0v15',
     chat: 'M4 4h16v12H9l-5 4Z M8 8h8 M8 12h5',
     cards: 'm8 3 13 3-4 15-13-3Z M3 5 1 18l3 1',
+    diamond:
+      'M12.3 2.8C14.8 6.3 18 9.4 21.2 11.6C18 14.1 14.3 17.5 11.7 21.2C9.3 17.8 6 14.4 2.9 12.2C6.1 9.8 9.6 6.2 12.3 2.8Z',
     arrow: 'M4 12h16 M14 6l6 6-6 6',
     mic: 'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0Zm-3 6v2a6 6 0 0 0 12 0v-2 M12 18v4 M8 22h8',
     micOff:
@@ -25,6 +27,8 @@ export function Icon({ name, size = 20, className }) {
     eyeOff:
       'm3 3 18 18 M10.6 6.1A11 11 0 0 1 12 6c6.5 0 10 6 10 6a16 16 0 0 1-2.1 2.8 M6.7 6.7C3.6 8.4 2 12 2 12s3.5 6 10 6a11 11 0 0 0 4.2-.8 M9.9 9.9a3 3 0 0 0 4.2 4.2',
     search: 'm21 21-4.3-4.3 M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+    shield:
+      'M12 3 5 6v6c0 5 3.5 8 7 9 3.5-1 7-4 7-9V6l-7-3Z M12 8v4 M12 16h.01',
     translate:
       'M3 5h12 M9 2v3 M5 8c1 4 4 7 8 9 M12 5c0 5-3 9-8 12 M14 21l4-11 4 11 M16 17h4',
   };
@@ -52,6 +56,7 @@ export function Icon({ name, size = 20, className }) {
  * @param {{
  * children?: import('react').ReactNode,
  * onClick?: import('react').MouseEventHandler<HTMLButtonElement>,
+ * onFocus?: import('react').FocusEventHandler<HTMLButtonElement>,
  * variant?: 'primary'|'secondary'|'ghost'|'danger',
  * appearance?: 'default'|'sticker',
  * size?: 'compact'|'default'|'hero',
@@ -61,9 +66,11 @@ export function Icon({ name, size = 20, className }) {
  * trailingIcon?: import('react').ReactNode,
  * fullWidth?: boolean,
  * type?: 'button'|'submit'|'reset',
+ * form?: string,
  * className?: string,
  * 'aria-label'?: string,
  * 'aria-pressed'?: boolean,
+ * 'aria-expanded'?: boolean,
  * 'aria-controls'?: string,
  * buttonRef?: import('react').Ref<HTMLButtonElement>,
  * }} props
@@ -71,6 +78,7 @@ export function Icon({ name, size = 20, className }) {
 export function Button({
   children,
   onClick,
+  onFocus,
   variant = 'secondary',
   appearance = 'default',
   size = 'default',
@@ -80,9 +88,11 @@ export function Button({
   trailingIcon,
   fullWidth = false,
   type = 'button',
+  form,
   className = '',
   'aria-label': ariaLabel,
   'aria-pressed': ariaPressed,
+  'aria-expanded': ariaExpanded,
   'aria-controls': ariaControls,
   buttonRef,
 }) {
@@ -101,13 +111,16 @@ export function Button({
     <button
       ref={buttonRef}
       type={type}
+      form={form}
       className={classes}
       onClick={onClick}
+      onFocus={onFocus}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       aria-label={ariaLabel}
       title={ariaLabel}
       aria-pressed={ariaPressed}
+      aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
       data-loading={loading || undefined}
     >

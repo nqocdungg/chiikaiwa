@@ -10,6 +10,8 @@ import {
   endSession,
 } from './session-lifecycle-service.js';
 import { projectSession } from './session-projection.js';
+import { reconcileMediaPresence } from './session-reconcile-service.js';
+import { reconcileScreenShare } from './screen-share-service.js';
 import {
   cleanupSessionMedia,
   finishSessionEffects,
@@ -68,18 +70,49 @@ export async function authorizedSession(id, identity, at, session) {
   return doc;
 }
 
-/** Commit expiry before a caller rejects its now-ended resource. @param {any} id @param {Identity} identity @param {() => Date} now */
-export async function reconcileSession(id, identity, now = () => new Date()) {
-  let changed = false;
-  const doc = await withTransaction(async (session) => {
+/** Commit expiry before a caller rejects its now-ended resource.
+ * @param {any} id
+ * @param {Identity} identity
+ * @param {() => Date} now
+ * @param {{waitForPresence?: boolean}} [options]
+ */
+export async function reconcileSession(
+  id,
+  identity,
+  now = () => new Date(),
+  { waitForPresence = false } = {},
+) {
+  const result = await withTransaction(async (session) => {
     const before = await authorizedSession(id, identity, now(), session);
-    const after = await reconcileSessionDeadline(before, now(), session);
-    changed = after.version !== before.version;
-    return after;
+    if (waitForPresence && before.status !== 'ended' && before.presenceCheck)
+      return { pending: before };
+    const doc = await reconcileSessionDeadline(before, now(), session);
+    return { doc, changed: doc.version !== before.version };
   });
+  if (result.pending) {
+    const reconciled = await reconcileMediaPresence(result.pending, now);
+    if (reconciled.version !== result.pending.version)
+      await finishSessionEffects(reconciled);
+    return reconcileSession(id, identity, now);
+  }
+  const { doc, changed } = result;
   if (changed) await finishSessionEffects(doc);
   else if (doc.status === 'ended') await cleanupSessionMedia(id);
   return doc;
+}
+
+/** @param {any} id @param {Identity} identity @param {() => Date} now */
+export async function reconcileRoomSession(
+  id,
+  identity,
+  now = () => new Date(),
+) {
+  const before = await authorizedSession(id, identity, now());
+  const after = await reconcileMediaPresence(before, now);
+  if (after.version !== before.version) await finishSessionEffects(after);
+  await reconcileScreenShare(
+    await reconcileSession(id, identity, now, { waitForPresence: true }),
+  );
 }
 
 /** @param {{sessionId: string, getIdentity: () => Promise<Identity>, now?: () => Date}} input */
@@ -89,17 +122,21 @@ export async function readSession({
   now = () => new Date(),
 }) {
   const id = sessionObjectId(sessionId);
-  await reconcileSession(id, await getIdentity(), now);
+  const identity = await getIdentity();
+  await reconcileRoomSession(id, identity, now);
   return sessionSnapshot(id, await getIdentity(), now);
 }
 
 /** Read the session, its cards and revisions from the same authoritative snapshot.
  * @param {any} id @param {Identity} identity @param {() => Date} now
+ * @returns {Promise<{data: Awaited<ReturnType<typeof projectSession>>, at: Date}>}
  */
-async function sessionSnapshot(id, identity, now) {
+async function sessionSnapshot(id, identity, now, waitForPresence = true) {
   const snapshot = await withTransaction(async (session) => {
     const at = now();
     const before = await authorizedSession(id, identity, at, session);
+    if (waitForPresence && before.status !== 'ended' && before.presenceCheck)
+      return { pending: before };
     const doc = await reconcileSessionDeadline(before, at, session);
     return {
       data: await projectSession(doc, identity.actorKey, at, session),
@@ -108,6 +145,10 @@ async function sessionSnapshot(id, identity, now) {
       changed: doc.version !== before.version,
     };
   });
+  if (snapshot.pending) {
+    await reconcileSession(id, identity, now, { waitForPresence: true });
+    return sessionSnapshot(id, identity, now, false);
+  }
   if (snapshot.changed) await finishSessionEffects(snapshot.doc);
   // Expiry must stay committed even when this ends an already-expired trial.
   if (identity.kind === 'guest') await authorizedSession(id, identity, now());

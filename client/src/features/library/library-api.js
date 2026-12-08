@@ -1,8 +1,8 @@
 import { api } from '../../services/api-client.js';
 import { getIdentityEpoch } from '../../services/cache.js';
 
-/** @typedef {{ id: string, versionId: string, title: string, level: string, description: string }} Topic */
-/** @typedef {{ id: string, contentId: string, title: string, level: string, description: string, knowledgeCount: number, questionCount: number }} TopicDetail */
+/** @typedef {{ id: string, versionId: string, title: string, level: string, description: string, landmarkAssetId?: string, topicKey?: string }} Topic */
+/** @typedef {{ id: string, contentId: string, title: string, level: string, description: string, knowledgeCount: number, questionCount: number, landmarkAssetId?: string, topicKey?: string }} TopicDetail */
 /** @typedef {{ id: string, versionId: string, type: 'vocabulary'|'grammar', expression: string, reading?: string, meaning: string, examples: { japanese: string, vietnamese: string }[] }} Knowledge */
 /** @typedef {{ id: string, knowledge: Knowledge, version: number }} SavedItem */
 /** @typedef {{ knowledgeVersionId: string, deckVersionId: string, sessionId?: string, scenarioVersionId?: string, createdAt: string }} SavedSource */

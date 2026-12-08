@@ -1,16 +1,24 @@
-import { ConnectionState, Room, RoomEvent } from 'livekit-client';
+import {
+  ConnectionState,
+  createLocalScreenTracks,
+  Room,
+  RoomEvent,
+  Track,
+} from 'livekit-client';
+import { mediaDeviceError } from './media-device-error.js';
 
 const CHAT_TOPIC = 'chiikaiwa.chat.v1';
 const MAX_PACKET_BYTES = 15000;
 
 /** Owns one SDK room; business state remains in the Session API.
- * @param {{sessionId: string, memberKeys: string[], onChange: () => void, onMessage: (message: {id: string, sender: string, text: string}) => void, onSessionUpdate: (version: number) => void, room?: Room}} options */
+ * @param {{sessionId: string, memberKeys: string[], onChange: () => void, onMessage: (message: {id: string, sender: string, text: string}) => void, onSessionUpdate: (version: number) => void, onPresenceChange?: () => void, room?: Room}} options */
 export function createMediaRoom({
   sessionId,
   memberKeys,
   onChange,
   onMessage,
   onSessionUpdate,
+  onPresenceChange,
   room = new Room(),
 }) {
   let disposed = false;
@@ -21,6 +29,9 @@ export function createMediaRoom({
   const pendingDevices = new Set();
   /** @type {Map<string, string>} */
   const deviceErrors = new Map();
+  const publishingInputs = new Set(
+    /** @type {import('./use-prejoin-media.js').InputTrack[]} */ ([]),
+  );
   /** @type {Array<() => void>} */
   const cleanups = [];
   /** @param {keyof import('livekit-client').RoomEventCallbacks} event @param {(...args: any[]) => void} listener */
@@ -31,16 +42,22 @@ export function createMediaRoom({
   function changed() {
     if (!disposed) onChange();
   }
+  if (onPresenceChange) {
+    listen(RoomEvent.Reconnected, onPresenceChange);
+    listen(RoomEvent.ParticipantConnected, onPresenceChange);
+  }
   for (const event of [
     RoomEvent.ConnectionStateChanged,
     RoomEvent.ParticipantConnected,
     RoomEvent.ParticipantDisconnected,
+    RoomEvent.ActiveSpeakersChanged,
     RoomEvent.TrackSubscribed,
     RoomEvent.TrackUnsubscribed,
     RoomEvent.TrackMuted,
     RoomEvent.TrackUnmuted,
     RoomEvent.LocalTrackPublished,
     RoomEvent.LocalTrackUnpublished,
+    RoomEvent.ParticipantPermissionsChanged,
     RoomEvent.MediaDevicesChanged,
     RoomEvent.AudioPlaybackStatusChanged,
   ])
@@ -92,6 +109,48 @@ export function createMediaRoom({
     room,
     pendingDevices,
     deviceErrors,
+    canCaptureScreen: () =>
+      typeof navigator.mediaDevices?.getDisplayMedia === 'function',
+    canPublishScreen() {
+      const permissions = room.localParticipant.permissions;
+      return (
+        !disposed &&
+        room.state === ConnectionState.Connected &&
+        !!permissions?.canPublish &&
+        permissions.canPublishSources.includes(
+          Track.sourceToProto(Track.Source.ScreenShare),
+        )
+      );
+    },
+    async captureScreen() {
+      const [track] = await createLocalScreenTracks({ audio: false });
+      return /** @type {import('livekit-client').LocalVideoTrack} */ (track);
+    },
+    /** @param {import('livekit-client').LocalVideoTrack} track */
+    publishScreen(track) {
+      return room.localParticipant.publishTrack(track);
+    },
+    /** @param {import('livekit-client').LocalVideoTrack} track */
+    async stopScreen(track) {
+      track.stop();
+      await room.localParticipant.unpublishTrack(track, false);
+    },
+    /** @param {string} owner */
+    screenTrack(owner) {
+      const participant =
+        owner === room.localParticipant.identity
+          ? room.localParticipant
+          : room.remoteParticipants.get(owner);
+      const publication = participant?.getTrackPublication(
+        Track.Source.ScreenShare,
+      );
+      const track = publication?.videoTrack;
+      return !disposed &&
+        !publication?.isMuted &&
+        track?.mediaStreamTrack.readyState === 'live'
+        ? track
+        : undefined;
+    },
     /** @param {{url: string, token: string}} credentials */
     async connect({ url, token }) {
       const attempt = ++generation;
@@ -106,36 +165,38 @@ export function createMediaRoom({
       }
       changed();
     },
-    /** @param {'microphone'|'camera'} device @param {boolean} enabled */
-    async setDevice(device, enabled) {
+    /** @param {'microphone'|'camera'} device @param {boolean} enabled @param {import('./use-prejoin-media.js').InputTrack} [prepared] */
+    async setDevice(device, enabled, prepared) {
       if (
         disposed ||
         pendingDevices.has(device) ||
         room.state !== ConnectionState.Connected
-      )
+      ) {
+        prepared?.stop();
         return;
+      }
+      if (prepared) publishingInputs.add(prepared);
       pendingDevices.add(device);
       deviceErrors.delete(device);
       changed();
       try {
-        if (device === 'camera')
+        if (prepared) {
+          if (prepared.isStopped) throw new Error('Thiết bị đã dừng.');
+          await room.localParticipant.publishTrack(prepared, {
+            source:
+              device === 'camera'
+                ? Track.Source.Camera
+                : Track.Source.Microphone,
+          });
+        } else if (device === 'camera')
           await room.localParticipant.setCameraEnabled(enabled);
         else await room.localParticipant.setMicrophoneEnabled(enabled);
         if (disposed) await room.disconnect(true);
       } catch (error) {
-        const name =
-          error && typeof error === 'object' && 'name' in error
-            ? error.name
-            : '';
-        deviceErrors.set(
-          device,
-          name === 'NotAllowedError' || name === 'PermissionDeniedError'
-            ? 'Trình duyệt từ chối thiết bị. Kiểm tra quyền ở thanh địa chỉ; bạn vẫn có thể chat và rời phòng.'
-            : name === 'NotFoundError' || name === 'DevicesNotFoundError'
-              ? 'Không tìm thấy thiết bị. Bạn vẫn có thể tiếp tục không mic/camera.'
-              : 'Không bật được thiết bị. Kiểm tra thiết bị đang được ứng dụng khác sử dụng.',
-        );
+        prepared?.stop();
+        deviceErrors.set(device, mediaDeviceError(error));
       } finally {
+        if (prepared) publishingInputs.delete(prepared);
         pendingDevices.delete(device);
         changed();
       }
@@ -169,6 +230,8 @@ export function createMediaRoom({
       disposed = true;
       generation++;
       cleanups.splice(0).forEach((cleanup) => cleanup());
+      for (const track of publishingInputs) track.stop();
+      publishingInputs.clear();
       detachTracks();
       await room.disconnect(true);
       deviceErrors.clear();

@@ -85,7 +85,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
       epoch: getIdentityEpoch(),
     });
     renderHome();
-    await screen.findByRole('button', { name: 'Tìm bạn luyện nói' });
+    await screen.findByRole('button', { name: 'Tìm Tomodachi' });
     const mascot = screen.getByRole('button', {
       name: 'Đổi lời chào của mascot',
     });
@@ -259,7 +259,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
 
     // Nút tìm bạn luyện bị disabled khi đang chờ coordination check
     const startBtn = screen.getByRole('button', {
-      name: /Tìm bạn luyện nói/i,
+      name: /Tìm Tomodachi/i,
     });
     expect(startBtn).toBeDisabled();
 
@@ -297,7 +297,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
 
     // Nút tìm bạn mới và các CTA mã mời bị disabled để chống tạo luồng thứ hai
     expect(
-      screen.getByRole('button', { name: /Tìm bạn luyện nói/i }),
+      screen.getByRole('button', { name: /Tìm Tomodachi/i }),
     ).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Tạo mã mời' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Nhập mã' })).toBeDisabled();
@@ -313,9 +313,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
     renderHome();
 
     expect(
-      await screen.findByText(
-        /Bạn đang trong hàng đợi tìm bạn luyện Tomodachi/i,
-      ),
+      await screen.findByText(/Đang tìm người luyện cùng bạn/i),
     ).toBeVisible();
 
     const queueBtn = screen.getByRole('link', { name: /Xem trạng thái/i });
@@ -342,7 +340,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
 
     // Start button disabled during error
     const startBtn = screen.getByRole('button', {
-      name: /Tìm bạn luyện nói/i,
+      name: /Tìm Tomodachi/i,
     });
     expect(startBtn).toBeDisabled();
 
@@ -379,7 +377,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
     ).toBeVisible();
 
     const startBtn = screen.getByRole('button', {
-      name: /Tìm bạn luyện nói/i,
+      name: /Tìm Tomodachi/i,
     });
     expect(startBtn).toBeDisabled();
   });
@@ -400,7 +398,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
     ).toBeVisible();
 
     const startBtn = screen.getByRole('button', {
-      name: /Tìm bạn luyện nói/i,
+      name: /Tìm Tomodachi/i,
     });
     expect(startBtn).toBeDisabled();
   });
@@ -421,7 +419,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
     ).toBeVisible();
 
     const startBtn = screen.getByRole('button', {
-      name: /Tìm bạn luyện nói/i,
+      name: /Tìm Tomodachi/i,
     });
     expect(startBtn).toBeDisabled();
   });

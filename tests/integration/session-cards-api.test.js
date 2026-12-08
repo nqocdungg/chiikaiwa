@@ -4,7 +4,10 @@ import { ParticipantInfo, Room, WebhookEvent } from 'livekit-server-sdk';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createApp } from '../../server/app.js';
-import { notifyMediaSession } from '../../server/integrations/livekit/room-service.js';
+import {
+  listMediaParticipants,
+  notifyMediaSession,
+} from '../../server/integrations/livekit/room-service.js';
 import { resolveIdentityFromCookies } from '../../server/modules/identity/identity-service.js';
 import { processLivekitWebhook } from '../../server/modules/sessions/livekit-webhook-service.js';
 import { changeSessionCards } from '../../server/modules/sessions/session-card-service.js';
@@ -38,6 +41,19 @@ import {
 import { seedContractFixtures } from '../helpers/db-test-helpers.js';
 
 vi.mock('../../server/integrations/livekit/room-service.js', () => ({
+  listMediaParticipants: vi.fn(async () => {
+    const doc = await sessionDoc();
+    return (doc?.presence ?? [])
+      .filter((/** @type {any} */ item) => item.connected)
+      .map(
+        (/** @type {any} */ item) =>
+          new ParticipantInfo({
+            identity: item.actorKey,
+            sid: item.connectionSid,
+            state: 2,
+          }),
+      );
+  }),
   readMediaParticipant: vi.fn(async () => null),
   removeMediaParticipant: vi.fn(async () => {}),
   closeMediaRoom: vi.fn(async () => {}),
@@ -351,6 +367,25 @@ it('returns the same published deck counts and scopes the cursor and writes to m
   await select(selected.version).expect(409);
 });
 
+it('pauses selection and refuses a stale card write when Room Service fails', async () => {
+  const initial = await sessionDoc();
+  vi.mocked(listMediaParticipants).mockRejectedValueOnce(new Error('timeout'));
+  assertErrorEnvelope(await select(initial?.version), {
+    expectedStatus: 409,
+    expectedCode: 'VERSION_CONFLICT',
+  });
+  const paused = await sessionDoc();
+  expect(paused).toMatchObject({
+    status: 'active',
+    presenceUnverified: true,
+    selectionRemainingMs: initial?.selectionRemainingMs,
+    version: initial?.version + 1,
+  });
+  expect(paused).not.toHaveProperty('selectionRunningSince');
+  expect(paused).not.toHaveProperty('presenceCheck');
+  expect(await db.collection('session_cards').countDocuments()).toBe(0);
+});
+
 it('keeps the selection deadline on claim, rejects a stale controller and never reclaims on replay', async () => {
   const initial = await sessionDoc();
   const version = initial?.version;
@@ -636,6 +671,66 @@ it('accepts selection one millisecond before the selection cutoff', async () => 
     slots: scenarios.map((_, slot) => ({ slot, status: 'faceDown' })),
   });
   expect(await sessionDoc()).not.toHaveProperty('selectionRunningSince');
+});
+
+it('returns both members to selection after 60 seconds without a first draw', async () => {
+  await db
+    .collection('practice_sessions')
+    .updateOne(
+      { _id: SESSION_ID },
+      { $set: { selectionRemainingMs: 900_000 } },
+    );
+  const version = (await sessionDoc())?.version;
+  const chosenAt = new Date(startedAt.getTime() + 14 * 60_000);
+  const selected = await selectAt(
+    version,
+    chosenAt,
+    createTestIdempotencyKey(),
+  );
+  expect(selected.data).toMatchObject({
+    selectionRemainingMs: 60_000,
+    firstDrawRemainingMs: 60_000,
+  });
+  const drawCutoff = new Date(chosenAt.getTime() + 60_000);
+  await expect(
+    changeSessionCards(
+      {
+        sessionId: String(SESSION_ID),
+        operationId: createTestIdempotencyKey(),
+        now: () => drawCutoff,
+        getIdentity: () =>
+          resolveIdentityFromCookies({
+            authCookie: account('learnerA'),
+            guestCookie: undefined,
+            now: drawCutoff,
+          }),
+      },
+      { kind: 'draw', expectedVersion: selected.data.version, slot: 0 },
+    ),
+  ).rejects.toMatchObject({
+    code: 'VERSION_CONFLICT',
+  });
+  expect(await sessionDoc()).toMatchObject({
+    status: 'active',
+    version: selected.data.version + 1,
+    selectionRemainingMs: 60_000,
+    selectionRunningSince: drawCutoff,
+  });
+  expect(await sessionDoc()).not.toHaveProperty('deckVersionId');
+  expect(
+    await db
+      .collection('session_cards')
+      .countDocuments({ sessionId: SESSION_ID }),
+  ).toBe(0);
+  const reselected = await selectAt(
+    selected.data.version + 1,
+    new Date(drawCutoff.getTime() + 1000),
+    createTestIdempotencyKey(),
+  );
+  expect(reselected.data).toMatchObject({
+    selectionRemainingMs: 59_000,
+    firstDrawRemainingMs: 60_000,
+  });
 });
 
 it('closes at the selection cutoff without storing a deck, card or receipt', async () => {

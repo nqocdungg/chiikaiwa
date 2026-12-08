@@ -72,3 +72,25 @@ Dùng lại component hiện có trước khi tạo mới. Component nhận dữ
 Chỉ bộ cà phê có ba tình huống tương tác. Chat, ghép bạn, mã mời, học liệu và thiết bị chưa kết nối dịch vụ. Ghi chú/kiến thức lưu trong bộ nhớ, reload sẽ mất. Hình minh họa là asset demo; cần xác nhận quyền sử dụng trước phát hành sản phẩm.
 
 Yêu cầu sản phẩm đầy đủ: [UI/UX](../design/04-ui-ux-design.md), [SRS](../design/02-srs.md), [API](../design/07-api-specification.md).
+
+## Học theo chủ đề
+
+`/topics/:topicVersionId` mở thẳng Kiến thức. Ba lối Kiến thức, Flashcard và Quiz dùng chung breadcrumb, tiêu đề, badge và các sticker trong Asset Library. Tab dùng `PillMotion` để giữ hiệu ứng bong bóng và chế độ giảm chuyển động.
+
+- Kiến thức tách Từ vựng/Ngữ pháp, phân trang trong khung desktop. Mỗi card giữ cách đọc, nghĩa, toàn bộ ví dụ song ngữ và trạng thái lưu. Bookmark tô màu và co giãn ngay khi bấm, không hiện spinner; bóng sáng bay theo vòng cung về nút Đã lưu, để lại đuôi chấm. Lỗi lưu hoàn lại trạng thái; thao tác đang gửi không tạo yêu cầu trùng. Chế độ giảm chuyển động bỏ các hiệu ứng này. Nút Đã lưu ở góc phải lọc theo trạng thái lưu trong tab đang chọn; bỏ lưu sẽ loại mục khỏi danh sách đang lọc. Liên kết nguồn vẫn đọc đúng revision.
+- Flashcard bấm trực tiếp để lật 3D theo trục dọc, hai mặt dùng chung kích thước; reduced motion chuyển mặt tức thời. Ba số hiển thị thẻ mới, đang học/học lại và thẻ review đã đến hạn trong tập chủ đề. Mở đáp án và đánh giá tiếp tục dùng vé và lịch do server cấp; chỉ đánh giá mới ghi tiến độ. Again/Hard/Good nằm ngoài thẻ, với mô tả và hạn ôn trong tên truy cập.
+- Quiz dùng sidebar chứa tiến độ và các số câu có thể chọn trực tiếp. Trước, Câu tiếp theo và Nộp bài luôn nằm ở cuối vùng câu hỏi. Nộp toàn bài một lần theo contract; kết quả cho xem từng câu, đáp án đúng, đáp án đã chọn và giải thích. Không chấm ở trình duyệt. Đáp án nháp và vị trí câu được giữ trong bộ nhớ khi chuyển giữa các tab của cùng bộ chủ đề; tải lại trang không cam kết phục hồi đáp án chưa nộp.
+
+Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiều cao theo nội dung; Flashcard và Quiz dùng phần chiều cao còn lại dưới header, giữ điều hướng trong khung. Header giữ vị trí khi chuyển mục học, dùng landmark trên ô pastel theo trình độ; breadcrumb không lặp badge. Từ vựng/Ngữ pháp dùng một pill switch, các nút chuyển nội dung dùng hồng flat.
+
+## Lịch sử luyện tập
+
+`/history` dành cho người học có tài khoản, hiển thị phiên đã kết thúc từ `GET /me/sessions` và kết quả quiz đã nộp từ `GET /me/quizzes`, gồm cả quiz độc lập. Ô thống kê lấy `totalCount` của phiên ended từ server, không suy ra từ số mục đã tải. Hai danh sách có nút tải thêm và cursor riêng. Một phiên mở lại `/sessions/:sessionId/summary`; kết quả quiz mở `/quiz/:id`. Trạng thái đang tải, rỗng và lỗi được hiển thị riêng cho từng danh sách. Khách không có lịch sử tài khoản.
+
+Màn tổng kết phiên dùng chung cho lúc vừa kết thúc và khi mở lại từ lịch sử. Phần đầu nhấn vào thành viên và thời lượng; lý do kết thúc, bộ hội thoại, tình huống, mục đã lưu, ghi chú riêng và tự đánh giá vẫn lấy từ summary thật. Phiên kết thúc trước khi bốc tình huống dùng lời dẫn trung tính. Người học có nút quay lại lịch sử ở đầu màn; khách chỉ xem tổng kết trong thời hạn được cấp.
+
+API danh sách hiện chưa hỗ trợ tìm kiếm hoặc lọc theo thời gian trên toàn bộ lịch sử, nên màn này chưa có hai control đó. Danh sách rút gọn cũng chưa trả tên bộ chủ đề hoặc tổng số kết quả quiz; không suy ra các giá trị này từ một trang dữ liệu đã tải.
+
+## Luyện nói
+
+`/match` mở màn thiết lập hai cột theo luồng luyện nói: tiêu chí ở trái, mascot và hướng dẫn ngắn ở phải. Tab mã mời dùng cùng phần giới thiệu và cột mascot; phần trái chia hai cách tạo/nhập mã cho người học, còn khách chỉ nhập mã. Trong lúc chờ trạng thái điều phối từ server, hai route hiển thị ngay khung trang và placeholder ở vùng nội dung; các thao tác tạo lượt chỉ xuất hiện sau khi xác nhận trạng thái. Bộ lọc bổ sung mở trong khung bo góc thông thường và giữ các ưu tiên hồ sơ ở bên trong. Sau khi bắt đầu, các bước đang tìm, đề nghị ghép, chờ đối phương, chờ lâu và hết hạn hiển thị thành màn tập trung trên nền hồng; tiêu chí, quyền và mốc thời gian vẫn do server quyết định. Sau hai phút, người học có thể tiếp tục, sửa tiêu chí, chuyển sang mã mời hoặc ôn tập; chuyển cách chỉ sau khi hủy lượt tìm được xác nhận. Hủy, từ chối hoặc hết hạn không tự tìm lại. Trang không tự khởi tạo lượt tìm hoặc yêu cầu quyền micro khi chỉ mở `/match`.

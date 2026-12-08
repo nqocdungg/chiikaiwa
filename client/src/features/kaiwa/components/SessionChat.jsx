@@ -31,7 +31,7 @@ export function SessionChat({
   return (
     <div className="ck-session-chat">
       <div
-        className="ck-chat-log"
+        className="ck-chat-log ck-scroll-region"
         ref={log}
         role="log"
         aria-label="Tin nhắn trong phiên"

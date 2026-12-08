@@ -1,20 +1,20 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { AccountMenu } from './AccountMenu.jsx';
+import { Link, NavLink, useNavigate } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
-import tabMascot from '../../assets/mascots/header-chiikawa.png';
+import { AssetImage } from '../assets/AssetImage.jsx';
 import { chiikawa } from '../../assets/mascots/mascots.js';
 import { Mascot } from '../Mascot.jsx';
 import { useAuth } from '../../features/auth/use-auth.js';
 import { PillMotion } from '../ui/PillMotion.jsx';
-import { Avatar, Badge } from '../ui/surfaces.jsx';
+import { Badge } from '../ui/surfaces.jsx';
 import './learning-header.css';
 
 /** @param {{to: string, children: import('react').ReactNode}} props */
 function LearningLink({ to, children }) {
   return (
     <NavLink to={to} className="ck-nav-tab-link">
-      <img
-        src={tabMascot}
+      <AssetImage
+        assetId="mascot_chiikawa_nav"
         alt=""
         className="ck-nav-tab-mascot"
         data-pill-icon=""
@@ -41,60 +41,11 @@ export function LearningHeader({
   onLogout,
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
   const { user, kind } = useAuth();
   const guestView = kind === 'guest';
   const displayName =
     user?.displayName || (guestView ? 'Khách dùng thử' : 'Người học');
   const level = user?.profile?.level;
-  const [menuLocation, setMenuLocation] = useState(
-    /** @type {typeof location | null} */ (null),
-  );
-  const isDropdownOpen = menuLocation === location;
-  const dropdownRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const menuId = useId();
-
-  if (menuLocation && !isDropdownOpen) {
-    setMenuLocation(null);
-  }
-
-  useEffect(() => {
-    if (!isDropdownOpen) return;
-
-    /** @param {MouseEvent} event */
-    const handleClickOutside = (event) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(/** @type {Node} */ (event.target))
-      ) {
-        setMenuLocation(null);
-      }
-    };
-
-    /** @param {KeyboardEvent} event */
-    const handleKeyDown = (event) => {
-      if (event.key !== 'Escape') return;
-      const focusInside = dropdownRef.current?.contains(document.activeElement);
-      setMenuLocation(null);
-      if (focusInside) {
-        triggerRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isDropdownOpen, triggerRef]);
-
-  const handleMenuLogout = () => {
-    setMenuLocation(null);
-    onLogout();
-  };
-
   return (
     <header className="ck-learning-header">
       <div className="ck-learning-header__inner">
@@ -153,46 +104,12 @@ export function LearningHeader({
               {level}
             </Badge>
           )}
-          <div className="ck-profile-dropdown-container" ref={dropdownRef}>
-            <button
-              ref={triggerRef}
-              type="button"
-              className="ck-profile-pill"
-              onClick={() => setMenuLocation(isDropdownOpen ? null : location)}
-              aria-expanded={isDropdownOpen}
-              aria-controls={isDropdownOpen ? menuId : undefined}
-              aria-label={`Menu tài khoản: ${displayName}`}
-            >
-              <Avatar name={displayName} size={32} />
-              <span className="ck-profile-name font-semibold">
-                {displayName}
-              </span>
-              <span className="text-xs text-muted" aria-hidden="true">
-                ▾
-              </span>
-            </button>
-
-            {isDropdownOpen && (
-              <div id={menuId} className="ck-profile-dropdown">
-                {!guestView && (
-                  <Link
-                    to="/profile"
-                    className="ck-profile-dropdown-item"
-                    onClick={() => setMenuLocation(null)}
-                  >
-                    <span>Hồ sơ của tôi</span>
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  className="ck-profile-dropdown-item ck-profile-dropdown-item--danger"
-                  onClick={handleMenuLogout}
-                >
-                  <span>Đăng xuất</span>
-                </button>
-              </div>
-            )}
-          </div>
+          <AccountMenu
+            displayName={displayName}
+            guestView={guestView}
+            triggerRef={triggerRef}
+            onLogout={onLogout}
+          />
         </div>
       </div>
     </header>

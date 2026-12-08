@@ -100,6 +100,8 @@ Dùng một lớp gọi API bằng Fetch để thống nhất cookie, timeout, m
 
 React Router xử lý điều hướng SPA. Refresh một đường dẫn giao diện trả về ứng dụng; đường dẫn API hoặc asset không tồn tại không được bị rewrite thành HTML của SPA. Không cache dữ liệu cá nhân ở CDN; xóa cache trong bộ nhớ khi đổi tài khoản hoặc lượt khách.
 
+Kho chủ đề và các thành phần minh họa dùng chung sử dụng [Asset Library](../frontend/asset-library.md). Registry được dựng từ manifest dùng chung giữa client và server. Trình quản trị chỉ ghi Asset ID vào nháp. Khi xuất bản, ID đi cùng revision và được API cung cấp cho đúng revision đó. React dùng resolver để chọn hình ưu tiên theo ID, ánh xạ tương thích hoặc metadata. Các tệp ảnh được phục vụ tĩnh cùng build Vite, độc lập với cơ sở dữ liệu học liệu.
+
 ### 4.2. Backend
 
 Luồng xử lý thông thường:
@@ -267,7 +269,8 @@ Tạo hoặc chuyển cách tìm phải cập nhật cùng bản ghi điều ph�
 | Đề nghị ghép 30 giây | Thời điểm tạo và hết hạn | Mọi lần đọc/chấp nhận/hủy đề nghị. |
 | Gợi ý sau 2 phút | Thời điểm bắt đầu lượt tìm | Khi trả trạng thái chờ; không tự nới bộ lọc. |
 | Mã mời 10 phút | Thời điểm hết hạn của mã | Khi xin vào, chấp nhận hoặc chuyển luồng. |
-| Chọn bộ 60 giây hoạt động | Phần thời gian còn lại và mốc bắt đầu đoạn có đủ hai người | Khi đồng bộ/chọn bộ hoặc xử lý hiện diện. |
+| Chọn bộ 15 phút hoạt động, nhắc sau 5 phút | Thời gian chọn còn lại và mốc bắt đầu đoạn có đủ hai người | Khi đồng bộ, chọn bộ hoặc xử lý hiện diện. |
+| Bốc lá đầu 60 giây hoạt động | Thời gian bốc còn lại và mốc bắt đầu đoạn có đủ hai người | Nếu hết hạn, bỏ bộ tạm và mở lại bước chọn với thời gian chọn còn lại. |
 | Phục hồi tối đa 5 phút | Mốc server xác định mất kết nối và hạn phục hồi | Webhook, đồng bộ phòng, cấp token hoặc yêu cầu vào lại. |
 | Ôn thử 15 phút | Thời điểm kết thúc hợp lệ cộng 15 phút | Mọi API dữ liệu khách, kể cả dữ liệu chưa bị xóa vật lý. |
 
@@ -387,7 +390,7 @@ Thiết kế dùng một tác vụ bảo trì hằng ngày, có xác thực serv
 - Hoàn thiện dấu hết hạn và dọn dữ liệu khách, token dùng một lần, bộ đếm rate limit hoặc metadata chống lặp đã đủ điều kiện xóa.
 - Ghi số lượng xử lý/lỗi và con trỏ tiếp tục nếu một lần chạy chưa hết dữ liệu.
 
-Vercel Hobby giới hạn mỗi lịch cron ở mức một lần mỗi ngày, không bảo đảm đúng phút chạy. Tác vụ này chỉ xử lý dữ liệu tồn đọng; không chịu trách nhiệm cho thời hạn 30 giây, 60 giây, 5 phút hoặc hết quyền khách. Cron chạy lặp không được nhân đôi kết quả, và thất bại không mở lại quyền đã hết. [REF-03]
+Vercel Hobby giới hạn mỗi lịch cron ở mức một lần mỗi ngày, không bảo đảm đúng phút chạy. Tác vụ này chỉ xử lý dữ liệu tồn đọng; không chịu trách nhiệm cho thời hạn xác nhận ghép, chọn bộ, bốc lá đầu, phục hồi kết nối hoặc hết quyền khách. Cron chạy lặp không được nhân đôi kết quả, và thất bại không mở lại quyền đã hết. [REF-03]
 
 Nếu cả hai client đã đóng và không còn request, bản ghi kết thúc vật lý có thể được cập nhật muộn. Khi API hoặc bảo trì truy cập lại, phải dùng mốc sự kiện/thời hạn đã lưu để kết thúc logic, không cộng thời gian vắng mặt vào hoạt động. Mất webhook cần đối soát; không tạo số phút luyện bằng cách lấy toàn bộ thời gian từ lúc bắt đầu tới lúc cron chạy.
 

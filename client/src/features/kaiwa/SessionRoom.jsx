@@ -1,32 +1,111 @@
-import { useNavigate, useParams } from 'react-router';
-import { useEffect } from 'react';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Button } from '../../components/ui/controls.jsx';
+import { Dialog } from '../../components/ui/Dialog.jsx';
 import { KaiwaRoom } from './KaiwaRoom.jsx';
 import { useSessionRoom } from './use-session-room.js';
+import { useSessionTools } from './use-session-tools.js';
+import { useAuth } from '../auth/use-auth.js';
+import { resolveSessionPartner } from '../safety/safety-api.js';
 
-export function SessionRoom() {
+/** @param {{onRoomReady?: () => void}} props */
+export function SessionRoom({ onRoomReady } = {}) {
   const { sessionId = '' } = useParams();
-  return <SessionRoomContent key={sessionId} sessionId={sessionId} />;
+  return (
+    <SessionRoomContent
+      key={sessionId}
+      sessionId={sessionId}
+      onRoomReady={onRoomReady}
+    />
+  );
 }
 
-/** @param {{sessionId: string}} props */
-function SessionRoomContent({ sessionId }) {
+/** @param {{sessionId: string, onRoomReady?: () => void}} props */
+function SessionRoomContent({ sessionId, onRoomReady }) {
   const live = useSessionRoom(sessionId);
+  const [showSummary, setShowSummary] = useState(false);
+  const selectionTimedOut =
+    live.session?.status === 'ended' &&
+    live.session.endReason === 'selection_timeout';
+  const tools = useSessionTools({
+    sessionId,
+    enabled: Boolean(live.session) && !live.accessDenied,
+    cardId: live.session?.currentCard?.id,
+    scenarioVersionId: live.session?.currentCard?.scenarioVersionId,
+    deckVersionId: live.session?.deckVersionId,
+  });
   const navigate = useNavigate();
+  const location = useLocation();
+  const { invalidateSession, kind, user } = useAuth();
+  const partner = resolveSessionPartner(live.session?.members, {
+    identityKey: live.media?.room.localParticipant.identity,
+    kind,
+    userId: user?.id,
+  });
+  const { savePendingNote, getPendingNote } = tools;
   useEffect(() => {
-    if (live.session?.status === 'ended')
+    if (live.accessStatus !== 401) return;
+    invalidateSession?.('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    navigate('/login', { replace: true, state: { from: location } });
+  }, [live.accessStatus, invalidateSession, location, navigate]);
+  useEffect(() => {
+    if (live.session?.status !== 'ended' || (selectionTimedOut && !showSummary))
+      return undefined;
+    let active = true;
+    void savePendingNote().then(() => {
+      if (!active) return;
       navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`, {
         replace: true,
+        state: { sessionId, ...getPendingNote() },
       });
-  }, [live.session?.status, navigate, sessionId]);
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    live.session?.status,
+    selectionTimedOut,
+    showSummary,
+    navigate,
+    sessionId,
+    savePendingNote,
+    getPendingNote,
+  ]);
+  if (live.accessStatus && live.accessStatus !== 401) {
+    return <Navigate to="/expired" replace />;
+  }
+  if (live.accessStatus === 401) return null;
   return (
-    <KaiwaRoom
-      initialStage="selecting"
-      initialPanel={null}
-      longContent={false}
-      initialNoteError={false}
-      showDemoTools={false}
-      onHome={() => navigate('/')}
-      live={live}
-    />
+    <>
+      <KaiwaRoom
+        initialStage="selecting"
+        initialPanel={null}
+        longContent={false}
+        initialNoteError={false}
+        showDemoTools={false}
+        onHome={() => navigate('/')}
+        onRoomReady={onRoomReady}
+        live={live}
+        tools={tools}
+        partner={partner}
+      />
+      {selectionTimedOut && (
+        <Dialog
+          open
+          friendly
+          align="center"
+          closeDisabled
+          onClose={() => setShowSummary(true)}
+          title="Phiên đã kết thúc"
+          footer={
+            <Button variant="primary" onClick={() => setShowSummary(true)}>
+              Xem tổng kết
+            </Button>
+          }
+        >
+          <p>Hai bạn chưa chọn bộ hội thoại trong thời gian cho phép.</p>
+        </Dialog>
+      )}
+    </>
   );
 }

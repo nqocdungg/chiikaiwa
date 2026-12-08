@@ -5,32 +5,47 @@ const actionNames = {
   complete: 'Hoàn thành và tiếp tục',
 };
 
-/** @param {{consent: {action: 'swap'|'skip'|'complete', incoming: boolean}, scenarioTitle: string, onRespond: (accepted: boolean) => void, onCancel: () => void}} props */
-export function ConsentBanner({ consent, scenarioTitle, onRespond, onCancel }) {
+/** @param {{consent: {action: 'swap'|'skip'|'complete', incoming: boolean}, scenarioTitle: string, onRespond: (accepted: boolean) => void, onCancel?: () => void, disabled?: boolean, partnerName?: string}} props */
+export function ConsentBanner({
+  consent,
+  scenarioTitle,
+  onRespond,
+  onCancel,
+  disabled = false,
+  partnerName = 'Haru',
+}) {
   return (
     <div className="ck-consent" role="status">
       <div>
         <strong>
-          {consent.incoming ? 'Haru đề nghị' : 'Bạn đề nghị'}:{' '}
+          {consent.incoming ? `${partnerName} đề nghị` : 'Bạn đề nghị'}:{' '}
           {actionNames[consent.action]}
         </strong>
         <p>
           {scenarioTitle} ·{' '}
-          {consent.incoming ? 'Chờ phản hồi của bạn.' : 'Đang chờ Haru đồng ý.'}
+          {consent.incoming
+            ? 'Chờ phản hồi của bạn.'
+            : `Đang chờ ${partnerName} đồng ý.`}
         </p>
       </div>
       {consent.incoming ? (
         <div className="ck-actions">
-          <Button onClick={() => onRespond(false)}>Từ chối</Button>
-          <Button variant="primary" onClick={() => onRespond(true)}>
+          <Button disabled={disabled} onClick={() => onRespond(false)}>
+            Từ chối
+          </Button>
+          <Button
+            disabled={disabled}
+            variant="primary"
+            onClick={() => onRespond(true)}
+          >
             Đồng ý
           </Button>
         </div>
-      ) : (
+      ) : onCancel ? (
         <button className="ck-text-button" onClick={onCancel}>
           Hủy
         </button>
-      )}
+      ) : null}
     </div>
   );
 }
