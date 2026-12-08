@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/use-auth.js';
 import { api, createIdempotencyKey } from '../../services/api-client.js';
 import { ApiError } from '../../services/errors.js';
@@ -81,6 +81,7 @@ function isRetryable(caught) {
 export function useInvitationFlow() {
   const { kind, user, refreshSession } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const requestedMode = searchParams.get('mode');
   const [phase, setPhase] = useState('loading');
@@ -101,6 +102,7 @@ export function useInvitationFlow() {
   const [endedReason, setEndedReason] = useState('cancelled');
   const intentKeysRef = useRef(new Map());
   const pendingRef = useRef(false);
+  const enteredSession = useRef('');
 
   const setFailure = useCallback(
     (/** @type {unknown} */ caught, /** @type {() => void} */ retry) => {
@@ -144,16 +146,21 @@ export function useInvitationFlow() {
 
   const enterSession = useCallback(
     async (/** @type {string} */ sessionId) => {
+      if (enteredSession.current === sessionId) return;
+      enteredSession.current = sessionId;
       if (kind === 'guest') {
         try {
           await refreshSession();
         } catch {
-          // SessionMemberRoute still verifies membership against the server.
+          // The room API verifies membership before exposing session data.
         }
       }
-      navigate(`/room/${encodeURIComponent(sessionId)}`, { replace: true });
+      navigate(`/room/${encodeURIComponent(sessionId)}`, {
+        replace: true,
+        state: { roomBackground: location },
+      });
     },
-    [kind, navigate, refreshSession],
+    [kind, location, navigate, refreshSession],
   );
 
   const loadHostState = useCallback(

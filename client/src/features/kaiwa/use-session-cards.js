@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, createIdempotencyKey } from '../../services/api-client.js';
 import { getIdentityEpoch } from '../../services/cache.js';
 
-/** @param {import('./session-api.js').Session|null} session @param {(next?: import('./session-api.js').Session) => void} refresh */
+/** @param {import('./session-api.js').Session|null} session @param {(next?: import('./session-api.js').Session) => void} [refresh] */
 export function useSessionCards(session, refresh) {
   const [decks, setDecks] = useState(
     /** @type {Array<{versionId: string, title: string, level: string, scenarioCount: number}>} */ ([]),
@@ -97,7 +97,7 @@ export function useSessionCards(session, refresh) {
           response.data
         );
       retry.current = null;
-      refresh(data.session ?? data);
+      refresh?.(data.session ?? data);
     } catch (failure) {
       if (!valid()) return;
       const status = /** @type {{status?: number}} */ (failure)?.status;
@@ -107,7 +107,7 @@ export function useSessionCards(session, refresh) {
           ? failure.message
           : 'Chưa xác nhận được thao tác. Hãy thử lại.',
       );
-      refresh();
+      refresh?.();
     } finally {
       busy.current = false;
       if (valid()) setPending(false);

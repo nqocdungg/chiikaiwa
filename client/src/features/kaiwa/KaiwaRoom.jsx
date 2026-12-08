@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ConnectionState, Track } from 'livekit-client';
 import { Button, Icon, IconButton } from '../../components/ui/controls.jsx';
 import { PillMotion } from '../../components/ui/PillMotion.jsx';
+import { Dialog } from '../../components/ui/Dialog.jsx';
 import { LiveSessionCards } from './components/LiveSessionCards.jsx';
+import { useSessionCards } from './use-session-cards.js';
 import { CardTable } from './components/CardTable.jsx';
 import { ConsentBanner } from './components/ConsentBanner.jsx';
-import { DeckPicker } from './components/DeckPicker.jsx';
 import { LeaveDialog } from './components/LeaveDialog.jsx';
 import { ParticipantVideo } from './components/ParticipantVideo.jsx';
 import { PrivateTools } from './components/PrivateTools.jsx';
@@ -22,7 +23,45 @@ import roomLogo from '../../assets/brand/chii-logo.svg';
 /** @typedef {import('../../demo/kaiwa-fixtures.js').Panel} Panel */
 /** @typedef {{action: 'swap'|'skip'|'complete', incoming: boolean}|null} Consent */
 
-/** @param {{initialStage: Stage, initialPanel: Panel|null, longContent: boolean, initialNoteError: boolean, showDemoTools: boolean, onHome: () => void, live?: ReturnType<typeof import('./use-session-room.js').useSessionRoom>, tools?: ReturnType<typeof import('./use-session-tools.js').useSessionTools>, demoData?: typeof import('../../demo/kaiwa-fixtures.js'), previewShare?: {ownerKey: string, content: import('react').ReactNode}}} props */
+/** @param {{storageKey: string}} props */
+function SelectionReminder({ storageKey }) {
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return window.sessionStorage.getItem(storageKey) === 'shown';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(storageKey, 'shown');
+    } catch {
+      // The dialog can still be dismissed without session storage.
+    }
+  }, [storageKey]);
+  const dismiss = () => setDismissed(true);
+  return (
+    <Dialog
+      open={!dismissed}
+      friendly
+      align="center"
+      title="Chọn bộ hội thoại"
+      onClose={dismiss}
+      footer={
+        <Button variant="primary" onClick={dismiss}>
+          Đã hiểu
+        </Button>
+      }
+    >
+      <p>
+        Hai bạn chưa chọn bộ hội thoại. Phiên sẽ kết thúc khi hết thời gian chọn
+        bộ.
+      </p>
+    </Dialog>
+  );
+}
+
+/** @param {{initialStage: Stage, initialPanel: Panel|null, longContent: boolean, initialNoteError: boolean, showDemoTools: boolean, onHome: () => void, onRoomReady?: () => void, live?: ReturnType<typeof import('./use-session-room.js').useSessionRoom>, tools?: ReturnType<typeof import('./use-session-tools.js').useSessionTools>, partner?: import('../safety/safety-api.js').SafetyPartner|null, demoData?: typeof import('../../demo/kaiwa-fixtures.js'), previewShare?: {ownerKey: string, content: import('react').ReactNode}}} props */
 export function KaiwaRoom({
   initialStage,
   initialPanel,
@@ -30,17 +69,14 @@ export function KaiwaRoom({
   initialNoteError,
   showDemoTools,
   onHome,
+  onRoomReady,
   live,
   tools,
+  partner: sessionPartner,
   demoData,
   previewShare,
 }) {
-  const {
-    decks = [],
-    knowledge = [],
-    scenarios = [],
-    stages = {},
-  } = demoData ?? {};
+  const { knowledge = [], scenarios = [], stages = {} } = demoData ?? {};
   const [demoStage, setStage] = useState(initialStage);
   const stage = live
     ? live.session?.status === 'reconnecting'
@@ -88,13 +124,28 @@ export function KaiwaRoom({
   const selfMember = live?.session?.members.find(
     (member) => member.actorKey === identity,
   );
-  const partner = live?.session?.members.find(
-    (member) => member.actorKey !== identity,
-  );
+  const partner =
+    sessionPartner ??
+    (identity
+      ? live?.session?.members.find((member) => member.actorKey !== identity)
+      : undefined);
+  const partnerName = live ? partner?.displayName?.trim() : 'Haru';
   const remote =
     partner && media?.room.remoteParticipants.get(partner.actorKey);
   const connected = media?.room.state === ConnectionState.Connected;
-  const waitingForPartner = live?.session?.status === 'preparing';
+  const showPrejoin =
+    !!live &&
+    !(
+      live.session?.status === 'ended' &&
+      live.session.endReason === 'selection_timeout'
+    ) &&
+    (live.connecting ||
+      !live.session ||
+      live.session.status === 'preparing' ||
+      !identity);
+  useEffect(() => {
+    if (!showPrejoin) onRoomReady?.();
+  }, [onRoomReady, showPrejoin]);
   const screenShare = live?.screenShare;
   const shareAction = screenShare?.action;
   const shareVideo = screenShare?.video;
@@ -105,7 +156,7 @@ export function KaiwaRoom({
   const shareTitle =
     shareOwner === identity
       ? 'Bạn đang chia sẻ'
-      : `${shareOwnerName ?? 'Bạn luyện'} đang chia sẻ`;
+      : `${shareOwnerName?.trim() || 'Người kia'} đang chia sẻ`;
   const actualMic = live
     ? !!media?.room.localParticipant.isMicrophoneEnabled
     : mic;
@@ -117,6 +168,14 @@ export function KaiwaRoom({
   );
   const scenario = scenarios[cardIndex];
   const paused = stage === 'reconnecting' || (!!live && !connected);
+  const cardSession =
+    !showPrejoin && !demoData ? (live?.session ?? null) : null;
+  const cards = useSessionCards(cardSession, live?.refresh);
+  const cardActionsPaused =
+    paused || !remote || !!live?.error || !!live?.leaving;
+  const isController = live
+    ? !!identity && live.session?.controllerKey === identity
+    : controller;
   const contentPhase =
     live && !demoData
       ? live.session?.currentCard
@@ -128,6 +187,38 @@ export function KaiwaRoom({
         ? 'exhausted'
         : phase;
   const active = contentPhase === 'practice' && !paused && stage !== 'ended';
+  const selectionSeconds = Math.ceil(
+    (live?.session?.selectionRemainingMs ?? 0) / 1000,
+  );
+  const firstDrawRemainingMs = live?.session?.firstDrawRemainingMs;
+  const showCardControls =
+    contentPhase === 'selecting' ||
+    (contentPhase === 'drawing' &&
+      (!cardSession ||
+        cardSession.slots?.some((slot) => slot.status === 'faceDown')));
+  const scenarioActionsDisabled = cardSession
+    ? cardActionsPaused ||
+      cards.pending ||
+      cardSession.status !== 'active' ||
+      !!cardSession.pendingAction
+    : paused || !!consent;
+
+  /** @param {'swap'|'skip'|'complete'} action */
+  function proposeCardAction(action) {
+    if (cardSession) {
+      const cardId = cardSession.currentCard?.id;
+      if (cardId) {
+        const kinds = {
+          swap: 'swapRoles',
+          skip: 'skip',
+          complete: 'completeAndNext',
+        };
+        void cards.command('actions', { kind: kinds[action], cardId });
+      }
+    } else {
+      setConsent({ action, incoming: false });
+    }
+  }
   /** @param {Stage} next */
   function changeStage(next) {
     if (
@@ -222,7 +313,7 @@ export function KaiwaRoom({
             onClick={() => togglePanel(key)}
           >
             <Icon name={icon} />
-            {label}
+            <span className="ck-room-tool-label">{label}</span>
             {key === 'chat' &&
               live &&
               panel !== 'chat' &&
@@ -239,7 +330,7 @@ export function KaiwaRoom({
   const deviceControls = (
     <div className="ck-device-controls" aria-label="Thiết bị của bạn">
       <Button
-        variant="ghost"
+        variant="secondary"
         size="compact"
         leadingIcon={<Icon name={actualMic ? 'mic' : 'micOff'} />}
         loading={media?.pendingDevices.has('microphone')}
@@ -257,7 +348,7 @@ export function KaiwaRoom({
         }}
       />
       <Button
-        variant="ghost"
+        variant="secondary"
         size="compact"
         leadingIcon={<Icon name={actualCamera ? 'camera' : 'cameraOff'} />}
         loading={media?.pendingDevices.has('camera')}
@@ -272,13 +363,37 @@ export function KaiwaRoom({
           setCamera(!camera);
         }}
       />
+      <Button
+        variant="secondary"
+        size="compact"
+        leadingIcon={<Icon name="screen" />}
+        aria-label={
+          shareAction === 'stop'
+            ? 'Dừng chia sẻ'
+            : shareAction === 'retry-release'
+              ? 'Thử trả quyền'
+              : 'Chia sẻ màn hình'
+        }
+        disabled={paused || (live ? !shareAction : stage === 'sharing')}
+        onClick={() => {
+          if (!live) {
+            setFeedback('Chia sẻ màn hình chưa kết nối trong bản xem thử.');
+          } else if (
+            shareAction === 'stop' ||
+            shareAction === 'retry-release'
+          ) {
+            void live.stopScreen();
+          } else if (shareAction === 'claim') {
+            void live.claimScreen();
+          }
+        }}
+      />
     </div>
   );
-  if (
-    live &&
-    (!live.session || !identity || (waitingForPartner && !connected))
-  ) {
-    return <ConnectionRoom live={live} onHome={onHome} />;
+  if (live && showPrejoin) {
+    return (
+      <ConnectionRoom live={live} onHome={onHome} partnerName={partnerName} />
+    );
   }
   return (
     <>
@@ -360,51 +475,18 @@ export function KaiwaRoom({
         </div>
         {stage !== 'ended' && (
           <div className="ck-room-actions">
-            <Button
-              className="ck-share-control"
-              variant={shareAction === 'stop' ? 'secondary' : 'ghost'}
-              size="compact"
-              leadingIcon={<Icon name="screen" />}
-              disabled={paused || (live ? !shareAction : stage === 'sharing')}
-              onClick={() => {
-                if (!live) {
-                  setFeedback(
-                    'Chia sẻ màn hình chưa kết nối trong bản xem thử.',
-                  );
-                } else if (
-                  shareAction === 'stop' ||
-                  shareAction === 'retry-release'
-                ) {
-                  void live.stopScreen();
-                } else if (shareAction === 'claim') {
-                  void live.claimScreen();
-                }
-              }}
-            >
-              {shareAction === 'stop'
-                ? 'Dừng chia sẻ'
-                : shareAction === 'retry-release'
-                  ? 'Thử trả quyền'
-                  : 'Chia sẻ'}
-            </Button>
             {toolButtons}
             {live?.session && partner ? (
               <Button
                 variant="ghost"
                 size="compact"
                 leadingIcon={<Icon name="shield" size={18} />}
+                aria-label="Báo cáo / Chặn"
                 onClick={() => setSafetyOpen(true)}
               >
-                Báo cáo / Chặn
+                <span className="ck-room-tool-label">Báo cáo / Chặn</span>
               </Button>
             ) : null}
-            <Button
-              variant="danger"
-              size="compact"
-              onClick={() => setLeave(true)}
-            >
-              Rời phòng
-            </Button>
           </div>
         )}
       </header>
@@ -444,7 +526,25 @@ export function KaiwaRoom({
             className={`ck-workspace ${panel ? '' : 'ck-workspace--wide'}`}
             aria-label="Phòng luyện hội thoại"
           >
-            <aside className="ck-participants" aria-label="Hai người luyện">
+            <aside
+              className="ck-participants ck-scroll-region"
+              aria-label="Hai người luyện"
+            >
+              <ParticipantVideo
+                name={partnerName || 'Người kia'}
+                self={false}
+                camera={live ? !!remote?.isCameraEnabled : false}
+                paused={live ? !connected || !remote : paused}
+                videoTrack={
+                  remote?.getTrackPublication(Track.Source.Camera)?.videoTrack
+                }
+                audioTrack={
+                  remote?.getTrackPublication(Track.Source.Microphone)
+                    ?.audioTrack
+                }
+                microphone={!!remote?.isMicrophoneEnabled}
+                speaking={remote?.isSpeaking}
+              />
               <ParticipantVideo
                 name={live ? (selfMember?.displayName ?? 'Bạn') : 'Minh Anh'}
                 self
@@ -455,73 +555,120 @@ export function KaiwaRoom({
                     Track.Source.Camera,
                   )?.videoTrack
                 }
-                microphone={live ? actualMic : undefined}
+                microphone={actualMic}
+                speaking={media?.room.localParticipant.isSpeaking}
               />
-              {deviceControls}
-              <ParticipantVideo
-                name={live ? (partner?.displayName ?? 'Bạn luyện') : 'Haru'}
-                self={false}
-                camera={live ? !!remote?.isCameraEnabled : false}
-                paused={live ? !connected || !remote : paused}
-                waiting={waitingForPartner && !remote}
-                videoTrack={
-                  remote?.getTrackPublication(Track.Source.Camera)?.videoTrack
-                }
-                audioTrack={
-                  remote?.getTrackPublication(Track.Source.Microphone)
-                    ?.audioTrack
-                }
-                microphone={live ? !!remote?.isMicrophoneEnabled : undefined}
-              />
-              <span className="ck-private-caption">
-                <Icon name="lock" size={12} />
-                Không ghi âm / ghi hình
-              </span>
             </aside>
-            <section className="ck-scenario" aria-label="Thẻ tình huống">
-              {!waitingForPartner && (
-                <div className="ck-scenario-header">
-                  {contentPhase === 'selecting' && (
-                    <div className="ck-section-heading">
-                      <span className="ck-step-label">BƯỚC 1</span>
-                      <h2>Chọn bộ hội thoại</h2>
-                      <p>Chọn một bộ phù hợp với trình độ của hai bạn.</p>
-                    </div>
-                  )}
-                  <div className="ck-scenario-toolbar">
-                    <span>
-                      <Icon name="cards" size={16} />
-                      {(
-                        live
-                          ? live.session?.controllerKey === identity
-                          : controller
-                      )
-                        ? 'Bạn đang điều khiển'
-                        : 'Bạn luyện đang điều khiển'}
-                    </span>
-                    {!live && !controller && (
-                      <button
-                        className="ck-text-button"
-                        disabled={paused}
-                        onClick={() => setController(true)}
-                      >
-                        Lấy quyền điều khiển
-                      </button>
-                    )}
-                    {contentPhase === 'selecting' && (
-                      <span className="ck-level">
-                        {live
-                          ? `Còn ${Math.ceil((live.session?.selectionRemainingMs ?? 0) / 1000)} giây chọn bộ`
-                          : phase === 'selecting'
-                            ? 'Chọn trong 60 giây'
-                            : 'N4 · Đời sống'}
-                      </span>
-                    )}
-                  </div>
+            <section
+              className={`ck-scenario ck-scenario--${contentPhase}`}
+              aria-label="Thẻ tình huống"
+            >
+              {contentPhase === 'practice' ? (
+                <div
+                  className="ck-scenario-header ck-practice-actions"
+                  role="group"
+                  aria-label="Thao tác tình huống"
+                >
+                  <Button
+                    size="compact"
+                    disabled={scenarioActionsDisabled}
+                    onClick={() => proposeCardAction('swap')}
+                  >
+                    Đề nghị đổi vai
+                  </Button>
+                  <Button
+                    size="compact"
+                    disabled={scenarioActionsDisabled}
+                    onClick={() => proposeCardAction('skip')}
+                  >
+                    Bỏ qua tình huống
+                  </Button>
+                  <Button
+                    size="compact"
+                    variant="primary"
+                    disabled={scenarioActionsDisabled}
+                    onClick={() => proposeCardAction('complete')}
+                  >
+                    Hoàn thành và tiếp tục
+                  </Button>
                 </div>
+              ) : (
+                showCardControls && (
+                  <div className="ck-scenario-header">
+                    <div className="ck-section-heading">
+                      {contentPhase === 'selecting' ? (
+                        <>
+                          <h2>Chọn bộ hội thoại</h2>
+                          <p>Chọn một bộ phù hợp với trình độ của hai bạn.</p>
+                        </>
+                      ) : (
+                        <>
+                          <h2>Chọn một câu chuyện.</h2>
+                          <p>
+                            {live
+                              ? 'Bộ hội thoại đã chọn'
+                              : 'Một buổi hẹn cà phê'}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                    <div className="ck-scenario-controls">
+                      {!isController && (!live || cardSession) && (
+                        <Button
+                          size="compact"
+                          disabled={
+                            live
+                              ? cardActionsPaused ||
+                                cards.pending ||
+                                cardSession?.status !== 'active'
+                              : paused
+                          }
+                          onClick={() => {
+                            if (live) void cards.command('control/claim');
+                            else setController(true);
+                          }}
+                        >
+                          Lấy quyền điều khiển
+                        </Button>
+                      )}
+                      <div className="ck-scenario-toolbar">
+                        <span>
+                          <Icon name="cards" size={16} />
+                          {isController
+                            ? 'Bạn đang điều khiển'
+                            : `${partnerName || 'Người kia'} đang điều khiển`}
+                        </span>
+                        {contentPhase === 'selecting' && (
+                          <span className="ck-level">
+                            {live
+                              ? `Còn ${Math.floor(selectionSeconds / 60)}:${String(selectionSeconds % 60).padStart(2, '0')} chọn bộ`
+                              : phase === 'selecting'
+                                ? 'Chọn trong 15 phút'
+                                : 'N4 · Đời sống'}
+                          </span>
+                        )}
+                        {contentPhase === 'drawing' &&
+                          firstDrawRemainingMs !== undefined && (
+                            <span className="ck-level">
+                              Còn {Math.ceil(firstDrawRemainingMs / 1000)} giây
+                              bốc lá đầu
+                            </span>
+                          )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              )}
+              {consent && (
+                <ConsentBanner
+                  consent={consent}
+                  scenarioTitle={scenario.vietnameseTitle}
+                  onRespond={respond}
+                  onCancel={() => setConsent(null)}
+                />
               )}
               <div
-                className="ck-scenario-scroll"
+                className="ck-scenario-scroll ck-scroll-region"
                 tabIndex={0}
                 aria-label="Nội dung tình huống"
               >
@@ -540,29 +687,22 @@ export function KaiwaRoom({
                     <span>Nội dung chia sẻ màn hình</span>
                   </div>
                 )}
-                {waitingForPartner ? (
-                  <div className="ck-empty" role="status">
-                    <Icon name="clock" size={38} />
-                    <h2>Đang chờ bạn luyện</h2>
-                    <p>Phiên bắt đầu khi cả hai đã kết nối.</p>
-                  </div>
-                ) : live && !demoData ? (
+                {live && !demoData ? (
                   <LiveSessionCards
-                    live={live}
+                    session={cardSession}
+                    cards={cards}
                     identity={identity}
-                    paused={paused || !remote || !!live.error || live.leaving}
+                    paused={cardActionsPaused}
                   />
                 ) : contentPhase === 'selecting' ? (
-                  <DeckPicker
-                    decks={decks}
-                    disabled={paused || !controller}
-                    onSelect={() => advancePhase('drawing')}
-                    previewOnly={!!live && !!demoData}
-                  />
+                  <p className="ck-muted">
+                    Vào phòng thật để xem bộ hội thoại đã xuất bản.
+                  </p>
                 ) : contentPhase === 'drawing' ? (
                   <CardTable
                     count={scenarios.length}
                     used={used}
+                    animateDeal={used.length === 0}
                     disabled={paused || !controller}
                     onDraw={(index) => {
                       setCardIndex(index);
@@ -590,47 +730,6 @@ export function KaiwaRoom({
                   />
                 )}
               </div>
-              {!live && contentPhase === 'practice' && (
-                <div className="ck-scenario-actions">
-                  <IconButton
-                    name="swap"
-                    label="Đề nghị đổi vai"
-                    disabled={paused || !!consent}
-                    onClick={() =>
-                      setConsent({ action: 'swap', incoming: false })
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="ck-text-button"
-                    aria-label="Bỏ qua tình huống"
-                    title="Bỏ qua tình huống"
-                    disabled={paused || !!consent}
-                    onClick={() =>
-                      setConsent({ action: 'skip', incoming: false })
-                    }
-                  >
-                    Bỏ qua
-                  </button>
-                  <Button
-                    variant="primary"
-                    disabled={paused || !!consent}
-                    onClick={() =>
-                      setConsent({ action: 'complete', incoming: false })
-                    }
-                  >
-                    Hoàn thành và tiếp tục <Icon name="arrow" size={17} />
-                  </Button>
-                </div>
-              )}
-              {consent && (
-                <ConsentBanner
-                  consent={consent}
-                  scenarioTitle={scenario.vietnameseTitle}
-                  onRespond={respond}
-                  onCancel={() => setConsent(null)}
-                />
-              )}
             </section>
             {panel && (
               <PrivateTools
@@ -711,7 +810,10 @@ export function KaiwaRoom({
             )}
           </main>
           {live && (
-            <div className="ck-room-notices" aria-live="polite">
+            <div
+              className="ck-room-notices ck-scroll-region"
+              aria-live="polite"
+            >
               {[
                 live.error,
                 live.mediaError,
@@ -748,6 +850,21 @@ export function KaiwaRoom({
               )}
             </div>
           )}
+          <footer className="ck-call-footer" aria-label="Điều khiển cuộc gọi">
+            <span className="ck-private-caption">
+              <Icon name="lock" size={14} />
+              Không ghi âm / ghi hình
+            </span>
+            {deviceControls}
+            <Button
+              variant="danger"
+              size="compact"
+              leadingIcon={<Icon name="exit" size={17} />}
+              onClick={() => setLeave(true)}
+            >
+              Rời phòng
+            </Button>
+          </footer>
         </>
       )}
       {feedback && (
@@ -797,9 +914,17 @@ export function KaiwaRoom({
           }
           pending={live?.leaving}
           hasPendingNote={Boolean(tools?.getPendingNote())}
-          partnerName={live ? (partner?.displayName ?? 'bạn luyện') : undefined}
+          partnerName={partnerName}
         />
       )}
+      {live?.session?.selectionReminderDue &&
+        !paused &&
+        !leave &&
+        !safetyOpen && (
+          <SelectionReminder
+            storageKey={`chiikaiwa.selection-reminder.${live.session.id}.${identity}`}
+          />
+        )}
     </>
   );
 }

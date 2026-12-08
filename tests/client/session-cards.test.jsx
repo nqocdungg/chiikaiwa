@@ -32,6 +32,7 @@ it('loads all deck pages and keeps the committed session until the server respon
     members: [],
     activeDurationMs: 0,
     selectionRemainingMs: 60000,
+    screenShare: { state: 'idle' },
   };
   const refresh = vi.fn();
   const { result } = renderHook(() => useSessionCards(session, refresh));
@@ -67,6 +68,7 @@ it('reuses the same operation key after a lost response and blocks double submis
     members: [],
     activeDurationMs: 0,
     selectionRemainingMs: 0,
+    screenShare: { state: 'idle' },
   };
   const refresh = vi.fn();
   const { result } = renderHook(() => useSessionCards(session, refresh));
@@ -102,6 +104,7 @@ it('refreshes on a version conflict without automatically replaying the intent',
     members: [],
     activeDurationMs: 0,
     selectionRemainingMs: 0,
+    screenShare: { state: 'idle' },
   };
   const refresh = vi.fn();
   const { result } = renderHook(() => useSessionCards(session, refresh));
@@ -115,6 +118,19 @@ it('refreshes on a version conflict without automatically replaying the intent',
 });
 import { fireEvent, render, screen } from '@testing-library/react';
 import { LiveSessionCards } from '../../client/src/features/kaiwa/components/LiveSessionCards.jsx';
+
+/** @param {{live: ReturnType<typeof import('../../client/src/features/kaiwa/use-session-room.js').useSessionRoom>, identity: string, paused: boolean}} props */
+function SessionCards({ live, identity, paused }) {
+  const cards = useSessionCards(live.session, live.refresh);
+  return (
+    <LiveSessionCards
+      session={live.session}
+      cards={cards}
+      identity={identity}
+      paused={paused}
+    />
+  );
+}
 
 function liveSession(extra = {}) {
   return /** @type {ReturnType<typeof import('../../client/src/features/kaiwa/use-session-room.js').useSessionRoom>} */ (
@@ -154,7 +170,7 @@ it('shows every published deck and sends the selected revision', async () => {
     epoch: getIdentityEpoch(),
   });
   render(
-    <LiveSessionCards live={liveSession()} identity="user:a" paused={false} />,
+    <SessionCards live={liveSession()} identity="user:a" paused={false} />,
   );
   fireEvent.click(await screen.findByRole('button', { name: /Đại học/ }));
   await waitFor(() =>
@@ -168,7 +184,7 @@ it('shows every published deck and sends the selected revision', async () => {
 
 it('renders actual face-down slot numbers and disables drawing for the other member', () => {
   render(
-    <LiveSessionCards
+    <SessionCards
       live={liveSession({
         deckVersionId: 'deck',
         slots: [
@@ -182,9 +198,6 @@ it('renders actual face-down slot numbers and disables drawing for the other mem
   );
   expect(screen.queryByRole('button', { name: 'Bốc lá 3' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Bốc lá 8' })).toBeDisabled();
-  expect(
-    screen.getByRole('button', { name: 'Lấy quyền điều khiển' }),
-  ).toBeEnabled();
 });
 
 it('shows only the supplied private role and lets only the partner respond to consent', async () => {
@@ -193,8 +206,11 @@ it('shows only the supplied private role and lets only the partner respond to co
     currentCard: {
       id: 'card',
       title: 'カフェ',
+      titleVietnamese: 'Quán cà phê',
       context: '店',
+      contextVietnamese: 'Trong quán',
       objective: '注文',
+      objectiveVietnamese: 'Gọi đồ uống',
       myRole: '店員です',
       myRoleVietnamese: 'Bạn là nhân viên',
     },
@@ -211,10 +227,21 @@ it('shows only the supplied private role and lets only the partner respond to co
     epoch: getIdentityEpoch(),
   });
   const { rerender } = render(
-    <LiveSessionCards live={live} identity="user:a" paused={false} />,
+    <SessionCards live={live} identity="user:a" paused={false} />,
   );
   expect(screen.getByText('店員です')).toBeInTheDocument();
+  expect(screen.getByText('共通の場面')).toBeVisible();
+  expect(screen.getByText('あなたの役割')).toBeVisible();
+  expect(screen.getByText('あなただけに表示')).toBeVisible();
   expect(screen.queryByText('Bạn là nhân viên')).toBeNull();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Dịch thẻ sang tiếng Việt' }),
+  );
+  expect(screen.getByRole('heading', { name: 'Quán cà phê' })).toBeVisible();
+  expect(screen.getByText('Trong quán')).toBeVisible();
+  expect(screen.getAllByText('Gọi đồ uống')).toHaveLength(2);
+  expect(screen.getByText('Bạn là nhân viên')).toBeVisible();
+  expect(screen.getByText('Vai của bạn')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Đồng ý' }));
   await waitFor(() =>
     expect(api.post).toHaveBeenCalledWith(
@@ -223,7 +250,7 @@ it('shows only the supplied private role and lets only the partner respond to co
       expect.anything(),
     ),
   );
-  rerender(<LiveSessionCards live={live} identity="user:b" paused={false} />);
+  rerender(<SessionCards live={live} identity="user:b" paused={false} />);
   expect(screen.queryByRole('button', { name: 'Đồng ý' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Hủy' })).toBeNull();
 });

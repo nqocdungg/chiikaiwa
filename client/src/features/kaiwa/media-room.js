@@ -5,19 +5,20 @@ import {
   RoomEvent,
   Track,
 } from 'livekit-client';
+import { mediaDeviceError } from './media-device-error.js';
 
 const CHAT_TOPIC = 'chiikaiwa.chat.v1';
 const MAX_PACKET_BYTES = 15000;
 
 /** Owns one SDK room; business state remains in the Session API.
- * @param {{sessionId: string, memberKeys: string[], onChange: () => void, onMessage: (message: {id: string, sender: string, text: string}) => void, onSessionUpdate: (version: number) => void, onReconnect?: () => void, room?: Room}} options */
+ * @param {{sessionId: string, memberKeys: string[], onChange: () => void, onMessage: (message: {id: string, sender: string, text: string}) => void, onSessionUpdate: (version: number) => void, onPresenceChange?: () => void, room?: Room}} options */
 export function createMediaRoom({
   sessionId,
   memberKeys,
   onChange,
   onMessage,
   onSessionUpdate,
-  onReconnect,
+  onPresenceChange,
   room = new Room(),
 }) {
   let disposed = false;
@@ -41,11 +42,15 @@ export function createMediaRoom({
   function changed() {
     if (!disposed) onChange();
   }
-  if (onReconnect) listen(RoomEvent.Reconnected, onReconnect);
+  if (onPresenceChange) {
+    listen(RoomEvent.Reconnected, onPresenceChange);
+    listen(RoomEvent.ParticipantConnected, onPresenceChange);
+  }
   for (const event of [
     RoomEvent.ConnectionStateChanged,
     RoomEvent.ParticipantConnected,
     RoomEvent.ParticipantDisconnected,
+    RoomEvent.ActiveSpeakersChanged,
     RoomEvent.TrackSubscribed,
     RoomEvent.TrackUnsubscribed,
     RoomEvent.TrackMuted,
@@ -189,18 +194,7 @@ export function createMediaRoom({
         if (disposed) await room.disconnect(true);
       } catch (error) {
         prepared?.stop();
-        const name =
-          error && typeof error === 'object' && 'name' in error
-            ? error.name
-            : '';
-        deviceErrors.set(
-          device,
-          name === 'NotAllowedError' || name === 'PermissionDeniedError'
-            ? 'Trình duyệt từ chối thiết bị. Kiểm tra quyền ở thanh địa chỉ; bạn vẫn có thể chat và rời phòng.'
-            : name === 'NotFoundError' || name === 'DevicesNotFoundError'
-              ? 'Không tìm thấy thiết bị. Bạn vẫn có thể tiếp tục không mic/camera.'
-              : 'Không bật được thiết bị. Kiểm tra thiết bị đang được ứng dụng khác sử dụng.',
-        );
+        deviceErrors.set(device, mediaDeviceError(error));
       } finally {
         if (prepared) publishingInputs.delete(prepared);
         pendingDevices.delete(device);

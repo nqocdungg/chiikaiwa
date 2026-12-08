@@ -9,13 +9,17 @@ import { api } from '../../services/api-client.js';
  * @property {SessionMember[]} members
  * @property {number} activeDurationMs
  * @property {number} selectionRemainingMs
+ * @property {boolean} [selectionReminderDue]
+ * @property {number} [firstDrawRemainingMs]
+ * @property {boolean} [firstDrawExpired]
+ * @property {string} [endReason]
  * @property {{state: 'idle'|'granting'|'active'|'revoking', ownerKey?: string}} screenShare
  * @property {string} [reconnectUntil]
  * @property {string} [controllerKey]
  * @property {Array<{slot: number, status: 'faceDown'|'current'|'skipped'|'completed'}>} [slots]
  * @property {{id: string, kind: 'swapRoles'|'skip'|'completeAndNext', cardId: string, proposedBy: string}} [pendingAction]
  * @property {string} [deckVersionId]
- * @property {{id?: string, scenarioVersionId?: string, title: string, context: string, objective: string, myRole: string, myRoleVietnamese?: string}} [currentCard]
+ * @property {{id?: string, scenarioVersionId?: string, title: string, titleVietnamese?: string, context: string, contextVietnamese?: string, objective: string, objectiveVietnamese?: string, myRole: string, myRoleVietnamese?: string}} [currentCard]
  */
 
 /** @param {string} id @param {AbortSignal} [signal] */

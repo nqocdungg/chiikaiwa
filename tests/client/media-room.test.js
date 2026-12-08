@@ -73,6 +73,13 @@ describe('LiveKit media adapter', () => {
     room.state = ConnectionState.Reconnecting;
     expect(media.canPublishScreen()).toBe(false);
   });
+  it('updates the room view when the active speakers change', async () => {
+    const { listeners, onChange, media } = setup();
+    listeners.get(RoomEvent.ActiveSpeakersChanged)?.([]);
+    expect(onChange).toHaveBeenCalledOnce();
+    await media.dispose();
+    expect(listeners.has(RoomEvent.ActiveSpeakersChanged)).toBe(false);
+  });
   it('connects with server credentials without requesting mic or camera', async () => {
     const { media, room } = setup();
     await media.connect({ url: 'wss://test.invalid', token: 'test-token' });

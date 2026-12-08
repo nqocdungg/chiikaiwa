@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Button } from '../../../components/ui/controls.jsx';
-import { useSessionCards } from '../use-session-cards.js';
+import { TopicLevelFilter } from '../../../components/ui/TopicLevelFilter.jsx';
 import { DeckPicker } from './DeckPicker.jsx';
 import { CardTable } from './CardTable.jsx';
 import { ConsentBanner } from './ConsentBanner.jsx';
 import { RoleCard } from './RoleCard.jsx';
 
-/** @param {{live: ReturnType<typeof import('../use-session-room.js').useSessionRoom>, identity: string, paused: boolean}} props */
-export function LiveSessionCards({ live, identity, paused }) {
-  const session = live.session;
-  const cards = useSessionCards(session, live.refresh);
+/** @param {{session: import('../session-api.js').Session|null, cards: ReturnType<typeof import('../use-session-cards.js').useSessionCards>, identity: string, paused: boolean}} props */
+export function LiveSessionCards({ session, cards, identity, paused }) {
   const [translated, setTranslated] = useState(false);
+  const [level, setLevel] = useState('');
+  const [enteredWithDeck] = useState(Boolean(session?.deckVersionId));
   if (!session) return null;
   const disabled = paused || cards.pending || session.status !== 'active';
   const controller = !!identity && session.controllerKey === identity;
@@ -24,6 +24,15 @@ export function LiveSessionCards({ live, identity, paused }) {
     .filter((slot) => slot.status === 'faceDown')
     .map((slot) => slot.slot);
   const command = cards.command;
+  const visibleDecks = level
+    ? cards.decks.filter((deck) => deck.level === level)
+    : cards.decks;
+  const canTranslate = [
+    current?.titleVietnamese,
+    current?.contextVietnamese,
+    current?.objectiveVietnamese,
+    current?.myRoleVietnamese,
+  ].some((text) => text?.trim());
   const actions = {
     swapRoles: 'swap',
     skip: 'skip',
@@ -31,11 +40,6 @@ export function LiveSessionCards({ live, identity, paused }) {
   };
   return (
     <div className="ck-live-card" aria-busy={cards.pending || cards.loading}>
-      {!controller && (
-        <Button disabled={disabled} onClick={() => command('control/claim')}>
-          Lấy quyền điều khiển
-        </Button>
-      )}
       {cards.error && (
         <div role="alert">
           <p>{cards.error}</p>
@@ -48,12 +52,26 @@ export function LiveSessionCards({ live, identity, paused }) {
       )}
       {!session.deckVersionId ? (
         <>
+          {session.firstDrawExpired && (
+            <p role="status">
+              Chưa có thẻ nào được bốc. Hai bạn có thể chọn lại chủ đề.
+            </p>
+          )}
+          {cards.decks.length > 0 && (
+            <div className="ck-deck-filters">
+              <TopicLevelFilter level={level} onChange={setLevel} />
+            </div>
+          )}
           {cards.loading && <p role="status">Đang tải bộ hội thoại…</p>}
-          {!cards.loading && !cards.error && cards.decks.length === 0 && (
-            <p>Chưa có bộ hội thoại có thể chọn.</p>
+          {!cards.loading && !cards.error && visibleDecks.length === 0 && (
+            <p>
+              {level
+                ? `Chưa có bộ hội thoại ở trình độ ${level}.`
+                : 'Chưa có bộ hội thoại có thể chọn.'}
+            </p>
           )}
           <DeckPicker
-            decks={cards.decks.map((deck) => ({
+            decks={visibleDecks.map((deck) => ({
               ...deck,
               count: deck.scenarioCount,
             }))}
@@ -67,64 +85,6 @@ export function LiveSessionCards({ live, identity, paused }) {
         </>
       ) : current ? (
         <>
-          <RoleCard
-            privateRole
-            canTranslate={!!current.myRoleVietnamese}
-            key={current.id}
-            scenario={{
-              title: current.title,
-              vietnameseTitle: current.title,
-              background: current.context,
-              backgroundVi: current.context,
-              sharedGoal: current.objective,
-              sharedGoalVi: current.objective,
-              roles: [
-                {
-                  name: 'Vai của bạn',
-                  nameVi: 'Vai của bạn',
-                  situation: current.myRole,
-                  situationVi: current.myRoleVietnamese ?? current.myRole,
-                  goal: current.objective,
-                  goalVi: current.objective,
-                  starter: '',
-                },
-              ],
-            }}
-            roleIndex={0}
-            translated={translated && !!current.myRoleVietnamese}
-            onTranslate={() => setTranslated((value) => !value)}
-            longContent={false}
-          />
-          <div className="ck-scenario-actions">
-            <Button
-              disabled={disabled || !!pending}
-              onClick={() =>
-                command('actions', { kind: 'swapRoles', cardId: current.id })
-              }
-            >
-              Đề nghị đổi vai
-            </Button>
-            <Button
-              disabled={disabled || !!pending}
-              onClick={() =>
-                command('actions', { kind: 'skip', cardId: current.id })
-              }
-            >
-              Bỏ qua tình huống
-            </Button>
-            <Button
-              variant="primary"
-              disabled={disabled || !!pending}
-              onClick={() =>
-                command('actions', {
-                  kind: 'completeAndNext',
-                  cardId: current.id,
-                })
-              }
-            >
-              Hoàn thành và tiếp tục
-            </Button>
-          </div>
           {pending && pending.cardId === current.id && (
             <ConsentBanner
               consent={{
@@ -133,7 +93,7 @@ export function LiveSessionCards({ live, identity, paused }) {
                 ),
                 incoming: pending.proposedBy !== identity,
               }}
-              partnerName={partner?.displayName ?? 'Bạn luyện'}
+              partnerName={partner?.displayName?.trim() || 'Người kia'}
               scenarioTitle={current.title}
               disabled={disabled}
               onRespond={(accepted) =>
@@ -143,14 +103,44 @@ export function LiveSessionCards({ live, identity, paused }) {
               }
             />
           )}
+          <RoleCard
+            privateRole
+            canTranslate={canTranslate}
+            key={current.id}
+            scenario={{
+              title: current.title,
+              vietnameseTitle: current.titleVietnamese,
+              background: current.context,
+              backgroundVi: current.contextVietnamese,
+              sharedGoal: current.objective,
+              sharedGoalVi: current.objectiveVietnamese,
+              roles: [
+                {
+                  name: 'Vai của bạn',
+                  nameVi: 'Vai của bạn',
+                  situation: current.myRole,
+                  situationVi: current.myRoleVietnamese,
+                  goal: current.objective,
+                  goalVi: current.objectiveVietnamese,
+                  starter: '',
+                },
+              ],
+            }}
+            roleIndex={0}
+            translated={translated && canTranslate}
+            onTranslate={() => setTranslated((value) => !value)}
+            longContent={false}
+          />
         </>
       ) : available.length ? (
         <CardTable
           count={slots.length}
           slots={available}
           used={[]}
-          disabled={disabled || !controller}
-          title="Bộ hội thoại đã chọn"
+          disabled={
+            disabled || !controller || session.firstDrawRemainingMs === 0
+          }
+          animateDeal={!enteredWithDeck && available.length === slots.length}
           onDraw={(slot) => command('draws', { slot })}
         />
       ) : (

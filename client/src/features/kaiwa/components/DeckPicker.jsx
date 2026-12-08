@@ -1,17 +1,17 @@
 import { Icon } from '../../../components/ui/controls.jsx';
 import { Badge, Card } from '../../../components/ui/surfaces.jsx';
 
-/** @param {{decks: Array<{title: string, level: string, count: number, japaneseTitle?: string, versionId?: string}>, disabled: boolean, onSelect: (versionId?: string) => void, previewOnly?: boolean}} props */
-export function DeckPicker({ decks, disabled, onSelect, previewOnly = false }) {
+/** @param {{decks: Array<{title: string, level: string, count: number, versionId: string}>, disabled: boolean, onSelect: (versionId: string) => void}} props */
+export function DeckPicker({ decks, disabled, onSelect }) {
   return (
     <>
       <div className="ck-deck-list">
-        {decks.map((deck, index) => (
+        {decks.map((deck) => (
           <Card
-            key={deck.versionId ?? deck.title}
+            key={deck.versionId}
             className="ck-conversation-set"
-            interactive={!previewOnly}
-            disabled={disabled || (!deck.versionId && index !== 0)}
+            interactive
+            disabled={disabled}
             onClick={() => onSelect(deck.versionId)}
           >
             <Badge>{deck.level}</Badge>
@@ -20,10 +20,7 @@ export function DeckPicker({ decks, disabled, onSelect, previewOnly = false }) {
               <i />
               <i />
             </div>
-            <h3 lang={deck.japaneseTitle ? 'ja' : undefined}>
-              {deck.japaneseTitle ?? deck.title}
-            </h3>
-            {deck.japaneseTitle && <p>{deck.title}</p>}
+            <h3>{deck.title}</h3>
             <div className="ck-deck-card-footer">
               <strong>{deck.count} tình huống</strong>
               <Icon name="arrow" size={16} />

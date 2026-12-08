@@ -1,10 +1,11 @@
-﻿import {
+import {
   act,
   cleanup,
   fireEvent,
   render,
   renderHook,
   screen,
+  within,
 } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,7 @@ import {
   releaseScreenShare,
 } from '../../client/src/features/kaiwa/session-api.js';
 import { createMediaRoom } from '../../client/src/features/kaiwa/media-room.js';
+import { api } from '../../client/src/services/api-client.js';
 import {
   clearPrivateCache,
   getIdentityEpoch,
@@ -568,7 +570,7 @@ describe('Screen sharing preview', () => {
         <RoomPreview />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ màn hình' }));
     expect(
       screen.getByRole('figure', { name: 'Bạn đang chia sẻ' }),
     ).toBeVisible();
@@ -679,11 +681,14 @@ function renderRoom(overrides = {}) {
     error: '',
     mediaError: '',
     connecting: false,
+    connectionStep:
+      /** @type {ReturnType<typeof useSessionRoom>['connectionStep']} */ (null),
     leaving: false,
     accessDenied: false,
     screenShare: { action: null },
     claimScreen: vi.fn(),
     stopScreen: vi.fn(),
+    accessStatus: null,
     connect: vi.fn(),
     leave: vi.fn(),
     refresh: vi.fn(),
@@ -702,36 +707,36 @@ function renderRoom(overrides = {}) {
   return { live, media, props, ...view };
 }
 
-describe('Camera preview before entering the room', () => {
-  function fakeCamera() {
-    return /** @type {any} */ ({
-      attach: vi.fn(),
-      detach: vi.fn(),
-      on: vi.fn(),
-      off: vi.fn(),
-      stop: vi.fn(),
-    });
-  }
+function fakeCamera() {
+  return /** @type {any} */ ({
+    attach: vi.fn(),
+    detach: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    stop: vi.fn(),
+  });
+}
 
+describe('Camera preview before entering the room', () => {
   it('passes the microphone and camera choices to the join action', async () => {
     const { live } = renderRoom({ session: preparing, media: null });
-    const mic = screen.getByRole('button', { name: 'Micrô' });
+    const mic = screen.getByRole('switch', { name: 'Micrô' });
     const audio = fakeCamera();
     const camera = fakeCamera();
     vi.mocked(createLocalAudioTrack).mockResolvedValue(audio);
     vi.mocked(createLocalVideoTrack).mockResolvedValue(camera);
-    expect(mic).toHaveAttribute('aria-pressed', 'false');
+    expect(mic).not.toBeChecked();
     await act(async () => fireEvent.click(mic));
     expect(createLocalAudioTrack).toHaveBeenCalledOnce();
-    expect(mic).toHaveAttribute('aria-pressed', 'true');
+    expect(mic).toBeChecked();
     fireEvent.click(mic);
     expect(audio.stop).toHaveBeenCalledOnce();
-    expect(mic).toHaveAttribute('aria-pressed', 'false');
+    expect(mic).not.toBeChecked();
     const replacement = fakeCamera();
     vi.mocked(createLocalAudioTrack).mockResolvedValue(replacement);
     await act(async () => fireEvent.click(mic));
     await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Camera' })),
+      fireEvent.click(screen.getByRole('switch', { name: 'Máy ảnh' })),
     );
     expect(live.connect).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Vào phòng' }));
@@ -752,7 +757,7 @@ describe('Camera preview before entering the room', () => {
           <RoomPreview />
         </MemoryRouter>,
       );
-      const camera = screen.getByRole('button', { name: 'Camera' });
+      const camera = screen.getByRole('switch', { name: 'Máy ảnh' });
       await act(async () => fireEvent.click(camera));
       if (!selected) fireEvent.click(camera);
       await act(async () =>
@@ -773,7 +778,7 @@ describe('Camera preview before entering the room', () => {
     expect(createLocalVideoTrack).not.toHaveBeenCalled();
 
     await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Camera' })),
+      fireEvent.click(screen.getByRole('switch', { name: 'Máy ảnh' })),
     );
     const video = screen.getByLabelText('Hình ảnh xem trước từ camera');
     expect(video).toBeVisible();
@@ -781,11 +786,8 @@ describe('Camera preview before entering the room', () => {
     expect(live.connect).not.toHaveBeenCalled();
     expect(getMediaToken).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Camera' }));
-    expect(screen.getByRole('button', { name: 'Camera' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Máy ảnh' }));
+    expect(screen.getByRole('switch', { name: 'Máy ảnh' })).not.toBeChecked();
     expect(video).not.toBeVisible();
     expect(track.detach).toHaveBeenCalledWith(video);
     expect(track.stop).toHaveBeenCalledOnce();
@@ -799,7 +801,7 @@ describe('Camera preview before entering the room', () => {
     const track = fakeCamera();
     vi.mocked(createLocalAudioTrack).mockResolvedValue(track);
     await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Micrô' })),
+      fireEvent.click(screen.getByRole('switch', { name: 'Micrô' })),
     );
     rerender(
       <KaiwaRoom
@@ -808,7 +810,7 @@ describe('Camera preview before entering the room', () => {
       />,
     );
     expect(track.stop).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: 'Micrô' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Micrô' })).toBeNull();
   });
 
   it('stops a pending camera track when the user continues into the room', async () => {
@@ -819,7 +821,7 @@ describe('Camera preview before entering the room', () => {
         <RoomPreview />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Camera' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Máy ảnh' }));
     expect(createLocalVideoTrack).toHaveBeenCalledOnce();
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'Vào phòng' })),
@@ -832,7 +834,7 @@ describe('Camera preview before entering the room', () => {
   });
 
   it.each([
-    { name: 'Camera', label: 'camera', createTrack: createLocalVideoTrack },
+    { name: 'Máy ảnh', label: 'camera', createTrack: createLocalVideoTrack },
     { name: 'Micrô', label: 'micrô', createTrack: createLocalAudioTrack },
   ])(
     'reports denied $name permission before joining',
@@ -842,7 +844,7 @@ describe('Camera preview before entering the room', () => {
         new DOMException('denied', 'NotAllowedError'),
       );
       await act(async () =>
-        fireEvent.click(screen.getByRole('button', { name })),
+        fireEvent.click(screen.getByRole('switch', { name })),
       );
       expect(screen.getByRole('alert')).toHaveTextContent(
         `Trình duyệt từ chối ${label}`,
@@ -858,27 +860,197 @@ describe('Camera preview before entering the room', () => {
 });
 
 describe('Connected room UI', () => {
-  it('closes the ready dialog and waits for the partner inside the room', () => {
-    const { media, props, live, rerender } = renderRoom({
-      session: preparing,
-      media: null,
+  it('keeps the claim control in the heading and sends a single claim for the current version', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue(response());
+    const session = {
+      ...preparing,
+      status: /** @type {const} */ ('active'),
+      controllerKey: 'user:b',
+    };
+    const { props, live, media, rerender } = renderRoom({ session });
+    media.room.remoteParticipants.set('user:b', {
+      ...media.room.localParticipant,
+      sid: 'partner-sid',
     });
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    rerender(<KaiwaRoom {...props} />);
+    const heading = screen.getByRole('heading', { name: 'Chọn bộ hội thoại' });
+    const header = /** @type {HTMLElement|null} */ (
+      heading.closest('.ck-scenario-header')
+    );
+    if (!header) throw new Error('Missing scenario header');
+    expect(within(header).getByText('An Nhiên đang điều khiển')).toBeVisible();
+    const claim = within(header).getByRole('button', {
+      name: 'Lấy quyền điều khiển',
+    });
+    expect(claim).toBeEnabled();
+    expect(
+      within(screen.getByLabelText('Nội dung tình huống')).queryByRole(
+        'button',
+        { name: 'Lấy quyền điều khiển' },
+      ),
+    ).toBeNull();
+    await act(async () => fireEvent.click(claim));
+    expect(post).toHaveBeenCalledWith(
+      '/sessions/session-a/control/claim',
+      { expectedVersion: session.version },
+      expect.anything(),
+    );
+    expect(post).toHaveBeenCalledTimes(1);
     rerender(
       <KaiwaRoom
         {...props}
-        live={{ ...live, media: /** @type {any} */ (media) }}
+        live={{
+          ...live,
+          session: {
+            ...session,
+            deckVersionId: 'deck',
+            currentCard: {
+              id: 'card',
+              title: '店',
+              context: '店内',
+              objective: '注文',
+              myRole: '店員',
+            },
+          },
+        }}
       />,
     );
-    expect(screen.queryByRole('dialog')).toBeNull();
     expect(
-      screen.getByRole('heading', { name: 'Đang chờ bạn luyện' }),
-    ).toBeVisible();
-    expect(screen.queryByText(/giây chọn bộ/u)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Camera' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Micro' }));
-    expect(media.setDevice).toHaveBeenNthCalledWith(1, 'camera', true);
-    expect(media.setDevice).toHaveBeenNthCalledWith(2, 'microphone', true);
+      screen.queryByRole('button', { name: 'Lấy quyền điều khiển' }),
+    ).toBeNull();
+    expect(screen.queryByText('An Nhiên đang điều khiển')).toBeNull();
+    const actions = screen.getByRole('group', { name: 'Thao tác tình huống' });
+    const skip = within(actions).getByRole('button', {
+      name: 'Bỏ qua tình huống',
+    });
+    expect(skip).toBeEnabled();
+    await act(async () => fireEvent.click(skip));
+    expect(post).toHaveBeenLastCalledWith(
+      '/sessions/session-a/actions',
+      { expectedVersion: session.version, kind: 'skip', cardId: 'card' },
+      expect.anything(),
+    );
+    rerender(
+      <KaiwaRoom
+        {...props}
+        live={{ ...live, session: { ...session, controllerKey: 'user:a' } }}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Lấy quyền điều khiển' }),
+    ).toBeNull();
+  });
+
+  it('shows the selection reminder once and restores the selection clock after a draw timeout', () => {
+    const session = {
+      ...preparing,
+      status: /** @type {const} */ ('active'),
+      selectionRemainingMs: 600_000,
+      selectionReminderDue: true,
+    };
+    const { props, live, rerender } = renderRoom({ session });
+    const reminder = screen.getByRole('dialog', { name: 'Chọn bộ hội thoại' });
+    fireEvent.click(within(reminder).getByRole('button', { name: 'Đã hiểu' }));
+    rerender(
+      <KaiwaRoom
+        {...props}
+        live={{
+          ...live,
+          session: {
+            ...session,
+            selectionReminderDue: false,
+            deckVersionId: 'deck',
+            firstDrawRemainingMs: 60_000,
+            slots: [{ slot: 0, status: 'faceDown' }],
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('Còn 60 giây bốc lá đầu')).toBeVisible();
+    rerender(
+      <KaiwaRoom
+        {...props}
+        live={{ ...live, session: { ...session, firstDrawExpired: true } }}
+      />,
+    );
+    expect(screen.getByText('Còn 10:00 chọn bộ')).toBeVisible();
+    expect(screen.getByText(/Chưa có thẻ nào được bốc/u)).toBeVisible();
+    expect(
+      screen.queryByRole('dialog', { name: 'Chọn bộ hội thoại' }),
+    ).toBeNull();
+  });
+  it('filters only decks returned by the session API without another request', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [
+          { title: 'Bộ sơ cấp', level: 'N5', versionId: 'a', scenarioCount: 3 },
+          {
+            title: 'Bộ nâng cao',
+            level: 'N1',
+            versionId: 'b',
+            scenarioCount: 4,
+          },
+        ],
+        nextCursor: null,
+      },
+      epoch: getIdentityEpoch(),
+      meta: {},
+    });
+    try {
+      renderRoom();
+      await act(async () => {});
+      expect(screen.getByText('Bộ sơ cấp')).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: /^N1$/u }));
+      expect(screen.queryByText('Bộ sơ cấp')).toBeNull();
+      expect(screen.getByText('Bộ nâng cao')).toBeDefined();
+      expect(get).toHaveBeenCalledTimes(1);
+    } finally {
+      get.mockRestore();
+    }
+  });
+
+  it('places call controls in the footer and keeps their actions available', () => {
+    const { media } = renderRoom();
+    const footer = within(screen.getByRole('contentinfo'));
+    fireEvent.click(footer.getByRole('button', { name: 'Micro' }));
+    fireEvent.click(footer.getByRole('button', { name: 'Camera' }));
+    expect(media.setDevice).toHaveBeenCalledWith('microphone', true);
+    expect(media.setDevice).toHaveBeenCalledWith('camera', true);
+    expect(
+      footer
+        .getByRole('button', { name: 'Chia sẻ màn hình' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.click(footer.getByRole('button', { name: 'Rời phòng' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Rời phòng cho cả hai?' }),
+    ).toBeDefined();
+  });
+
+  it('shows both device states and highlights only an unmuted connected speaker', () => {
+    const media = fakeMedia();
+    const partner = {
+      ...media.room.localParticipant,
+      identity: 'user:b',
+      isMicrophoneEnabled: true,
+      isSpeaking: true,
+    };
+    media.room.remoteParticipants.set('user:b', partner);
+    const { props, rerender } = renderRoom({
+      media: /** @type {any} */ (media),
+    });
+    const ownTile = screen.getByRole('region', { name: 'Video của bạn' });
+    const partnerTile = screen.getByRole('region', {
+      name: 'Video của An Nhiên',
+    });
+    expect(within(ownTile).getByLabelText('Micro tắt')).toBeDefined();
+    expect(within(ownTile).getByLabelText('Camera tắt')).toBeDefined();
+    expect(within(partnerTile).getByLabelText('Micro bật')).toBeDefined();
+    expect(within(partnerTile).getByText('Đang nói')).toBeDefined();
+    expect(within(ownTile).queryByText('Đang nói')).toBeNull();
+    partner.isMicrophoneEnabled = false;
+    rerender(<KaiwaRoom {...props} />);
+    expect(within(partnerTile).queryByText('Đang nói')).toBeNull();
   });
 
   it('uses one connection or leave dialog and restores body scroll after exit', () => {
@@ -932,13 +1104,27 @@ describe('Connected room UI', () => {
       mediaError: 'Không cấp được quyền media.',
     });
     expect(screen.getByText('Sẵn sàng vào phòng?')).toBeDefined();
-    expect(screen.getByText('Bạn luyện: Đang chờ kết nối')).toBeDefined();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Không cấp được quyền media.',
+    );
+    expect(screen.queryByText('Đang chờ An Nhiên vào phòng')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Thử lại kết nối' }),
     ).toBeDefined();
     expect(
       screen.getByRole('button', { name: 'Hủy và rời phiên' }),
     ).toBeDefined();
+  });
+  it('distinguishes waiting for the partner from server confirmation', () => {
+    const { media, props, rerender } = renderRoom({ session: preparing });
+    expect(screen.getByRole('status').textContent).toBe(
+      'Đang chờ An Nhiên vào phòng',
+    );
+    media.room.remoteParticipants.set('user:b', media.room.localParticipant);
+    rerender(<KaiwaRoom {...props} />);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Đang xác nhận hai người đã kết nối',
+    );
   });
   it('renders chat markup as text and a visible new-message indicator', () => {
     const text = '<script>alert(1)</script>';
@@ -993,16 +1179,17 @@ describe('Connected room UI', () => {
 });
 
 describe('Vite UI preview', () => {
-  it('reuses the room and three design cards without calling media or Session services', () => {
+  it('previews the room without injecting sample decks into the catalog', () => {
     render(
       <MemoryRouter initialEntries={['/__dev/room?state=chat']}>
         <RoomPreview />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Phòng Kaiwa' })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'カフェで' })).toBeDefined();
-    expect(screen.getByRole('heading', { name: '大学生活' })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'アルバイト' })).toBeDefined();
+    expect(screen.queryByText('N5–N4')).toBeNull();
+    expect(
+      screen.getByText('Vào phòng thật để xem bộ hội thoại đã xuất bản.'),
+    ).toBeDefined();
     expect(screen.getByText('よろしくお願いします！')).toBeDefined();
     expect(getSession).not.toHaveBeenCalled();
     expect(createMediaRoom).not.toHaveBeenCalled();
@@ -1022,4 +1209,63 @@ it('locks drawing immediately when the partner transport is absent while the ser
   expect(
     screen.getByRole('button', { name: 'Bốc lá 5' }).hasAttribute('disabled'),
   ).toBe(true);
+});
+
+describe('Pre-join device check', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the camera preview in the same dialog while requesting the ticket', async () => {
+    const track = fakeCamera();
+    vi.mocked(createLocalVideoTrack).mockResolvedValue(track);
+    const { props, rerender } = renderRoom({ session: preparing, media: null });
+    await act(async () =>
+      fireEvent.click(screen.getByRole('switch', { name: 'Máy ảnh' })),
+    );
+    const dialog = screen.getByRole('dialog');
+    const camera = screen.getByLabelText('Hình ảnh xem trước từ camera');
+    const logo = dialog.querySelector('.ck-join-progress img');
+    expect(logo?.getAttribute('src')).toContain('chii-logo.svg');
+    fireEvent.click(screen.getByRole('button', { name: 'Vào phòng' }));
+    rerender(
+      <KaiwaRoom
+        {...props}
+        live={{ ...props.live, connecting: true, connectionStep: 'token' }}
+      />,
+    );
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(screen.getByLabelText('Hình ảnh xem trước từ camera')).toBe(camera);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Đang xin vé vào phòng',
+    );
+    expect(screen.getByRole('status').querySelector('img')).toBe(logo);
+    expect(track.stop).not.toHaveBeenCalled();
+  });
+
+  it('publishes only selected devices after the SDK connects', async () => {
+    const connection = deferred();
+    const devices = deferred();
+    const track = fakeCamera();
+    const media = fakeMedia();
+    media.connect.mockReturnValue(connection.promise);
+    media.setDevice.mockReturnValue(devices.promise);
+    vi.mocked(createMediaRoom).mockReturnValue(/** @type {any} */ (media));
+    const { result } = renderHook(() => useSessionRoom('session-a'));
+    await act(async () => {});
+    /** @type {Promise<void>|undefined} */
+    let joining;
+    await act(async () => {
+      joining = result.current.connect([['microphone', track]]);
+    });
+    expect(result.current.connectionStep).toBe('transport');
+    expect(media.setDevice).not.toHaveBeenCalled();
+    vi.mocked(getSession).mockClear();
+    await act(async () => connection.resolve(undefined));
+    expect(result.current.connectionStep).toBe('devices');
+    expect(media.setDevice.mock.calls).toEqual([['microphone', true, track]]);
+    expect(getSession).toHaveBeenCalledOnce();
+    await act(async () => {
+      devices.resolve(undefined);
+      await joining;
+    });
+  });
 });

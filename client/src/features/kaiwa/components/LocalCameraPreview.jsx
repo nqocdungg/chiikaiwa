@@ -25,8 +25,8 @@ export function LocalCameraPreview({ track, pending }) {
       />
       {!track && (
         <div className="ck-camera-preview__placeholder" aria-live="polite">
-          <Icon name="cameraOff" size={28} />
-          <span>{pending ? 'Đang mở camera…' : 'Camera đang tắt'}</span>
+          <Icon name="camera" size={32} />
+          <span>{pending ? 'Đang xin quyền camera…' : 'Camera đang tắt'}</span>
         </div>
       )}
     </div>
