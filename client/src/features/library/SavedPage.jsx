@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { ApiError } from '../../services/errors.js';
+import { useAuth } from '../auth/use-auth.js';
 import {
   collectLibraryItems,
   libraryPath,
@@ -26,12 +27,18 @@ import {
 const sourceDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' });
 
 export function SavedPage() {
+  const { role } = useAuth();
   const [params, setParams] = useSearchParams();
   const filter = params.get('q') ?? '';
 
   return (
     <section data-screen-id="SC-12">
       <LibraryIntro saved />
+      {role === 'learner' && (
+        <Link className="ck-library-text-link" to="/decks">
+          Bộ riêng và thẻ thủ công <span aria-hidden="true">›</span>
+        </Link>
+      )}
       <form
         className="ck-library-saved-search"
         onSubmit={(event) => {

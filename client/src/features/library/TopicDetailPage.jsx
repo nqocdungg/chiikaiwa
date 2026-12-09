@@ -14,6 +14,8 @@ import { LibraryStatus } from './LibraryParts.jsx';
 import { PillMotion } from '../../components/ui/PillMotion.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { KnowledgeSaveFlight } from './KnowledgeSaveFlight.jsx';
+import { useAuth } from '../auth/use-auth.js';
+import { AddKnowledgeToDeck } from '../personal-decks/AddKnowledgeToDeck.jsx';
 import './topic-island.css';
 
 /** @typedef {import('./library-api.js').Knowledge} Knowledge */
@@ -311,7 +313,9 @@ function TopicKnowledgeCard({
   onSave,
   trackSave,
 }) {
+  const { role } = useAuth();
   const { write, pending, error } = useLibraryWrite();
+  const [addingToDeck, setAddingToDeck] = useState(false);
   const [optimisticSaved, setOptimisticSaved] = useState(
     /** @type {boolean|null} */ (null),
   );
@@ -340,6 +344,17 @@ function TopicKnowledgeCard({
           </div>
         </div>
       </div>
+      {role === 'learner' && (
+        <div className="ck-knowledge-card__deck">
+          <Button
+            size="compact"
+            variant="ghost"
+            onClick={() => setAddingToDeck(true)}
+          >
+            Thêm vào bộ
+          </Button>
+        </div>
+      )}
       <div className="ck-knowledge-card__save">
         <Button
           variant="secondary"
@@ -399,6 +414,12 @@ function TopicKnowledgeCard({
         <p className="ck-library-action-error" role="alert">
           {error}
         </p>
+      )}
+      {addingToDeck && (
+        <AddKnowledgeToDeck
+          knowledge={item}
+          onClose={() => setAddingToDeck(false)}
+        />
       )}
     </article>
   );

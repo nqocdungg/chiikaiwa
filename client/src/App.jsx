@@ -39,6 +39,7 @@ import { BlockListPage } from './features/safety/BlockListPage.jsx';
 import { SessionSummaryPage } from './features/session-summary/SessionSummaryPage.jsx';
 import { QuizEntryPage } from './features/quiz/QuizEntryPage.jsx';
 import { QuizPage } from './features/quiz/QuizPage.jsx';
+import { PersonalDecksPage } from './features/personal-decks/PersonalDecksPage.jsx';
 
 const ComponentPreview = import.meta.env.DEV
   ? lazy(() =>
@@ -193,10 +194,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             <Route element={<ProtectedRoute allowedRoles={['U']} />}>
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/match" element={<MatchPage />} />
-              <Route
-                path="/decks"
-                element={<RouteShell screenId="SC-13" title="Bộ thẻ cá nhân" />}
-              />
+              <Route path="/decks" element={<PersonalDecksPage />} />
               <Route
                 path="/history"
                 element={

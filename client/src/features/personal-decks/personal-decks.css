@@ -1,0 +1,327 @@
+.ck-personal {
+  min-height: calc(100vh - var(--header-height));
+  padding: var(--space-8) var(--page-gutter) var(--space-16);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.ck-personal-hero,
+.ck-personal-panel {
+  max-width: var(--page-max-width);
+  margin-inline: auto;
+}
+
+.ck-personal-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 13rem;
+  overflow: hidden;
+  padding: var(--space-8);
+  border-radius: 2rem;
+  background: var(--color-selected);
+}
+
+.ck-personal-hero h1 {
+  position: relative;
+  z-index: 1;
+  margin: var(--space-2) 0;
+  font: 900 var(--font-size-hero) / var(--line-height-hero) var(--font-heading);
+}
+
+.ck-personal-hero p {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+
+.ck-personal-breadcrumb,
+.ck-personal-breadcrumb a {
+  color: var(--color-accent);
+  font-size: var(--font-size-label);
+}
+
+.ck-personal-hero-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 15rem;
+  height: 12rem;
+  margin-bottom: -2rem;
+  background: radial-gradient(
+    circle at 72% 55%,
+    #fff2c9 0 5.5rem,
+    transparent 5.6rem
+  );
+}
+
+.ck-personal-hero-art img {
+  width: 10rem;
+  height: 10rem;
+  object-fit: contain;
+}
+
+.ck-personal-hero-art img + img {
+  margin-left: -1.5rem;
+}
+
+.ck-personal-panel {
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-dialog);
+  background: var(--color-surface-raised);
+}
+
+.ck-personal-panel h2 {
+  margin: var(--space-4) 0;
+  font: 900 var(--font-size-section) / var(--line-height-section)
+    var(--font-heading);
+}
+
+.ck-personal-toolbar,
+.ck-personal-detail-head,
+.ck-personal-detail-actions,
+.ck-personal-picker-tabs,
+.ck-personal-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.ck-personal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ck-personal-tabs button {
+  min-height: var(--control-height);
+  padding-inline: var(--space-6);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ck-personal-tabs button[aria-selected='true'] {
+  background: var(--color-selected);
+  color: var(--color-accent);
+}
+
+.ck-personal-deck-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.ck-personal-deck {
+  display: grid;
+  min-width: 0;
+  min-height: 14rem;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: #fff3cc;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ck-personal-deck:nth-child(3n + 2) {
+  background: var(--color-info-bg);
+}
+.ck-personal-deck:nth-child(3n) {
+  background: var(--color-success-bg);
+}
+.ck-personal-deck:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.ck-personal-deck img {
+  width: 6.5rem;
+  height: 6.5rem;
+  justify-self: end;
+  object-fit: contain;
+}
+.ck-personal-deck strong {
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+.ck-personal-deck span {
+  margin-top: var(--space-2);
+  color: var(--color-accent);
+  font-weight: 800;
+}
+
+.ck-personal-manual-list,
+.ck-personal-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ck-personal-manual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+}
+
+.ck-personal-manual > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ck-personal-manual small {
+  display: block;
+  color: var(--color-text-muted);
+}
+.ck-personal-manual strong {
+  font-size: var(--font-size-japanese);
+}
+.ck-personal-manual p {
+  margin: 0;
+}
+.ck-personal-row-actions {
+  justify-content: flex-end;
+}
+
+.ck-personal-detail-head {
+  border-bottom: 1px solid var(--color-border);
+}
+.ck-personal-detail-head h2 {
+  margin: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+.ck-personal-detail-actions {
+  justify-content: flex-start;
+  margin-block: var(--space-5);
+}
+.ck-personal-detail-actions a {
+  text-decoration: none;
+}
+.ck-personal-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+.ck-personal-state img {
+  width: 9rem;
+  height: 9rem;
+  object-fit: contain;
+}
+
+.ck-personal-fields label {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: 800;
+}
+.ck-personal-fields textarea {
+  width: 100%;
+  min-height: 8rem;
+  resize: vertical;
+  padding: var(--space-3);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-input);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.ck-personal-fields [aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+.ck-personal-fields p,
+.ck-personal-alert {
+  color: var(--color-danger);
+}
+.ck-personal-alert {
+  margin-block: var(--space-3);
+}
+.ck-personal-picker-tabs {
+  justify-content: flex-start;
+}
+.ck-personal-picker-tabs [aria-pressed='true'] {
+  background: var(--color-selected);
+}
+.ck-personal-picker-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.ck-personal-picker-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.ck-personal-picker-list span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ck-personal-picker-foot {
+  display: flex;
+  gap: var(--space-2);
+}
+.ck-personal-picker-foot a,
+.ck-personal-picker-foot button {
+  color: var(--color-accent);
+}
+.ck-personal-picker-foot button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+@media (max-width: 850px) {
+  .ck-personal-deck-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ck-personal-manual {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .ck-personal-hero {
+    padding: var(--space-5);
+    align-items: flex-start;
+    min-height: 15rem;
+  }
+  .ck-personal-hero h1 {
+    font-size: var(--font-size-title);
+    line-height: var(--line-height-title);
+  }
+  .ck-personal-hero-art {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    min-width: 0;
+    width: 11rem;
+    height: 6rem;
+    opacity: 0.55;
+  }
+  .ck-personal-hero-art img {
+    width: 6rem;
+    height: 6rem;
+  }
+  .ck-personal-panel {
+    padding: var(--space-4);
+  }
+  .ck-personal-deck-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

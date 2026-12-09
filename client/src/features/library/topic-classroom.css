@@ -230,6 +230,10 @@
   right: 14px;
   top: 12px;
 }
+.ck-knowledge-card__deck {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
 .ck-knowledge-card__save .ck-button {
   padding: 0;
   min-width: 30px;

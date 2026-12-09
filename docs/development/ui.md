@@ -83,6 +83,12 @@ Yêu cầu sản phẩm đầy đủ: [UI/UX](../design/04-ui-ux-design.md), [SR
 
 Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiều cao theo nội dung; Flashcard và Quiz dùng phần chiều cao còn lại dưới header, giữ điều hướng trong khung. Header giữ vị trí khi chuyển mục học, dùng landmark trên ô pastel theo trình độ; breadcrumb không lặp badge. Từ vựng/Ngữ pháp dùng một pill switch, các nút chuyển nội dung dùng hồng flat.
 
+## Bộ riêng và thẻ thủ công
+
+`/decks` dành cho người học có tài khoản, mở từ Ôn cá nhân. Hai vùng Bộ riêng và Thẻ thủ công có danh sách phân trang, trạng thái tải/rỗng/lỗi riêng. Người học tạo, đổi tên và xóa bộ; tạo, sửa và xóa thẻ thủ công; chọn thẻ đã lưu hoặc thẻ thủ công để thêm vào bộ. Một mục kiến thức trong Kho chủ đề cũng có lối thêm trực tiếp vào bộ. Mục đã nằm trong bộ không được thêm lần nữa.
+
+Xác nhận xóa phân biệt xóa bộ, xóa thẻ thủ công và chỉ bỏ quan hệ bộ–thẻ. Sau phản hồi `202 deleting`, giao diện hiển thị trạng thái đang xóa và khóa thao tác mới trên tài nguyên đó. Các thao tác gửi `expectedVersion` và khóa idempotency; lỗi version tải lại trạng thái, còn lỗi mạng giữ ý định để thử lại. Liên kết học bộ trỏ tới `/study` theo phạm vi `personalDeck`; nghiệm thu học bộ cần màn SC-14 và API BE-035 hoàn tất.
+
 ## Lịch sử luyện tập
 
 `/history` dành cho người học có tài khoản, hiển thị phiên đã kết thúc từ `GET /me/sessions` và kết quả quiz đã nộp từ `GET /me/quizzes`, gồm cả quiz độc lập. Ô thống kê lấy `totalCount` của phiên ended từ server, không suy ra từ số mục đã tải. Hai danh sách có nút tải thêm và cursor riêng. Một phiên mở lại `/sessions/:sessionId/summary`; kết quả quiz mở `/quiz/:id`. Trạng thái đang tải, rỗng và lỗi được hiển thị riêng cho từng danh sách. Khách không có lịch sử tài khoản.
