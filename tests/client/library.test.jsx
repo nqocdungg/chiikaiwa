@@ -304,6 +304,13 @@ it('keeps one learner header mounted when navigating from home to library and hi
   expect(
     await screen.findByText('Bạn chưa lưu mục kiến thức nào.'),
   ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Mở thẻ của tôi' })).toHaveAttribute(
+    'href',
+    '/decks',
+  );
+  expect(
+    screen.queryByRole('searchbox', { name: 'Tìm trong kiến thức đã lưu' }),
+  ).toBeNull();
   expect(screen.getByRole('navigation', { name: 'Điều hướng chính' })).toBe(
     nav,
   );
