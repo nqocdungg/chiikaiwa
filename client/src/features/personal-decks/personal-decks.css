@@ -412,6 +412,77 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.ck-personal-source-picker .ck-personal-picker-list {
+  margin-block: var(--space-3);
+}
+.ck-personal-source-picker {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  width: min(22rem, calc(100vw - 2 * var(--page-gutter)));
+  max-height: min(26rem, 65vh);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-dialog);
+  text-align: left;
+}
+.ck-personal-source-picker--above {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+}
+.ck-personal-source-picker__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-text);
+}
+.ck-personal-source-picker__heading strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ck-personal-source-picker__heading .ck-icon-button {
+  flex: none;
+}
+.ck-personal-source-picker .ck-library-state {
+  padding: var(--space-4);
+}
+.ck-personal-source-picker .ck-library-more {
+  margin-top: var(--space-2);
+}
+.ck-personal-source-picker .ck-personal-source-row {
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+}
+.ck-personal-source-row__name {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.ck-personal-source-row__status {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+.ck-personal-source-row .ck-icon-button {
+  flex: none;
+  color: var(--color-accent);
+}
+.ck-personal-source-row .ck-icon-button:not(:disabled):hover {
+  border-color: var(--color-accent);
+  background: var(--color-selected);
+}
+.ck-personal-source-row .ck-personal-source-row__added.ck-icon-button {
+  border-color: var(--color-success);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  opacity: 1;
+}
 .ck-personal-picker-foot {
   margin-bottom: 0;
 }

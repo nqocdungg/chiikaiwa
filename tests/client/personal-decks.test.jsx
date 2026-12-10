@@ -127,7 +127,9 @@ it('uses SC-14 and the server review ticket for a manual card in a personal deck
     throw new Error(`Unexpected POST ${path}: ${JSON.stringify(body)}`);
   });
   open(`/study?scope=personalDeck&deckId=${deckId}&mode=all`);
-  expect(await screen.findByText('Học bộ riêng')).toBeVisible();
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Học bộ riêng' }),
+  ).toBeVisible();
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith(
       '/study/cards/query',

@@ -85,7 +85,7 @@ Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiề
 
 ## Bộ riêng và thẻ thủ công
 
-`/decks` dành cho người học có tài khoản, mở từ Ôn cá nhân. Hai vùng Bộ riêng và Thẻ thủ công có danh sách phân trang, trạng thái tải/rỗng/lỗi riêng. Người học tạo, đổi tên và xóa bộ; tạo, sửa và xóa thẻ thủ công; chọn thẻ đã lưu hoặc thẻ thủ công để thêm vào bộ. Một mục kiến thức trong Kho chủ đề cũng có lối thêm trực tiếp vào bộ. Mục đã nằm trong bộ không được thêm lần nữa.
+`/decks` dành cho người học có tài khoản, mở từ Ôn cá nhân. Hai vùng Bộ riêng và Thẻ thủ công có danh sách phân trang, trạng thái tải/rỗng/lỗi riêng. Người học tạo, đổi tên và xóa bộ; tạo, sửa và xóa thẻ thủ công; chọn thẻ đã lưu hoặc thẻ thủ công để thêm vào bộ. Một mục kiến thức trong Kho chủ đề có nút dấu cộng mở danh sách bộ ngay tại card để thêm nhanh. Danh sách kiểm tra từng bộ, hiện dấu cộng khi có thể thêm và dấu kiểm khi thẻ đã nằm trong bộ; một thẻ vẫn có thể thuộc nhiều bộ.
 
 Ôn cá nhân luôn có lối vào Bộ riêng và Thẻ thủ công cho người học có tài khoản. Khi chưa lưu kiến thức nguồn, màn hình hướng người học tới Kho chủ đề; ô tìm kiếm chỉ hiện khi có mục đã lưu hoặc đang lọc. Bộ rỗng đặt hành động Thêm thẻ cạnh hướng dẫn, còn danh sách thẻ thủ công trình bày mặt hỏi và mặt đáp theo cặp.
 
@@ -93,7 +93,7 @@ Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiề
 
 Trên `/decks`, thanh hai tab chia đều bề ngang và có nút về Ôn cá nhân; header vẫn đánh dấu Ôn cá nhân khi xem bộ hoặc học ở `/study`. Các hộp thoại quản lý bộ/thẻ và chọn thẻ dùng `Dialog` mặc định với nút đóng hoặc hủy ở footer. Nút tạo, sửa và xóa trên thanh công cụ/thẻ dùng icon có tên truy cập và tooltip; nút tạo chỉ nổi bật khi hover hoặc focus.
 
-Xác nhận xóa phân biệt xóa bộ, xóa thẻ thủ công và chỉ bỏ quan hệ bộ–thẻ. Sau phản hồi `202 deleting`, giao diện hiển thị trạng thái đang xóa và khóa thao tác mới trên tài nguyên đó. Các thao tác gửi `expectedVersion` và khóa idempotency; lỗi version tải lại trạng thái, còn lỗi mạng giữ ý định để thử lại. Liên kết học bộ trỏ tới `/study` theo phạm vi `personalDeck`; nghiệm thu học bộ cần màn SC-14 và API BE-035 hoàn tất.
+Xác nhận xóa phân biệt xóa bộ, xóa thẻ thủ công và chỉ bỏ quan hệ bộ–thẻ. Sau phản hồi `202 deleting`, giao diện hiển thị trạng thái đang xóa và khóa thao tác mới trên tài nguyên đó. Các thao tác gửi `expectedVersion` và khóa idempotency; lỗi version tải lại trạng thái, còn lỗi mạng giữ ý định để thử lại. Liên kết học bộ trỏ tới `/study` theo phạm vi `personalDeck`; màn ôn thẻ đã lưu và học bộ riêng dùng chung bố cục flashcard của Kho chủ đề với nhãn phạm vi và lối về nguồn. Nghiệm thu học bộ cần màn SC-14 và API BE-035 hoàn tất.
 
 ## Lịch sử luyện tập
 

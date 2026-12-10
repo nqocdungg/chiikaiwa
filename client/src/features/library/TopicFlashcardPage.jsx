@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { Button } from '../../components/ui/controls.jsx';
+import { Button, Icon } from '../../components/ui/controls.jsx';
 import { ApiError } from '../../services/errors.js';
 import { LibraryMore, LibraryStatus } from './LibraryParts.jsx';
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
@@ -68,30 +68,46 @@ export function StudyPage() {
     return null;
   }, [kind, deckId]);
   const returnTo = kind === 'personalDeck' ? '/decks' : '/saved';
+  const title = kind === 'personalDeck' ? 'Học bộ riêng' : 'Ôn thẻ đã lưu';
 
   return (
     <section
-      className="ck-topic-study ck-topic-flashcards"
+      className="ck-classroom ck-classroom--fixed ck-classroom--personal-study"
       data-screen-id="SC-14"
     >
-      <Link className="ck-library-text-link" to={returnTo}>
-        ‹ Trở về {kind === 'personalDeck' ? 'bộ riêng' : 'ôn cá nhân'}
-      </Link>
-      <h1>
-        {kind === 'personalDeck' ? 'Học bộ riêng' : 'Ôn thẻ đã lưu'}
-        {mode === 'due' ? ' · Đến hạn' : ''}
-      </h1>
-      {scope ? (
-        <StudyFlashcards
-          key={`${kind}:${deckId ?? ''}:${mode}`}
-          scope={scope}
-          mode={mode}
-        />
-      ) : (
-        <p role="alert">
-          Phạm vi học không hợp lệ. Hãy chọn lại từ góc ôn cá nhân.
-        </p>
-      )}
+      <nav className="ck-classroom__breadcrumb" aria-label="Đường dẫn">
+        <Link to={returnTo}>
+          <Icon name="home" size={22} />
+          <span>{kind === 'personalDeck' ? 'Bộ riêng' : 'Ôn cá nhân'}</span>
+        </Link>
+        <span>/</span>
+        <strong>{title}</strong>
+      </nav>
+      <header className="ck-classroom__header">
+        <div className="ck-classroom__title">
+          <AssetImage assetId="sticker_study_flashcard" alt="" />
+          <h1>
+            {title}
+            {mode === 'due' ? ' · Đến hạn' : ''}
+          </h1>
+        </div>
+        <span className="ck-personal-study__mode">Flashcard</span>
+      </header>
+      <div className="ck-classroom__body">
+        <section className="ck-topic-study ck-topic-flashcards">
+          {scope ? (
+            <StudyFlashcards
+              key={`${kind}:${deckId ?? ''}:${mode}`}
+              scope={scope}
+              mode={mode}
+            />
+          ) : (
+            <p role="alert">
+              Phạm vi học không hợp lệ. Hãy chọn lại từ góc ôn cá nhân.
+            </p>
+          )}
+        </section>
+      </div>
     </section>
   );
 }
@@ -217,16 +233,21 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
       ) : cards.hasMore ? (
         <LibraryMore {...cards} />
       ) : (
-        <div className="ck-topic-study__card">
-          <h2>Đã xem hết thẻ</h2>
-          <Button
-            onClick={() => {
-              setIndex(0);
-              void cards.reload();
-            }}
-          >
-            Ôn lại
-          </Button>
+        <div className="ck-flashcard-complete">
+          <AssetImage assetId="mascot_chiikawa_card_stack" alt="" />
+          <div className="ck-flashcard-complete__content">
+            <h2>Đã xem hết thẻ</h2>
+            <p>Bạn đã đi qua tất cả thẻ trong lượt này.</p>
+            <Button
+              leadingIcon={<Icon name="repeat" size={20} />}
+              onClick={() => {
+                setIndex(0);
+                void cards.reload();
+              }}
+            >
+              Ôn lại
+            </Button>
+          </div>
         </div>
       )}
     </LibraryStatus>

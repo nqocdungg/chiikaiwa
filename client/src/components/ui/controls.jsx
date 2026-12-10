@@ -17,6 +17,7 @@ export function Icon({ name, size = 20, className }) {
     exit: 'M9 4H3v16h6 M9 12h12 m-5-5 5 5-5 5',
     note: 'M5 3h14v18H5Z M8 8h8 M8 12h8 M8 16h5',
     plus: 'M12 5v14 M5 12h14',
+    repeat: 'M20 4v7h-7 M20 11a8 8 0 1 0-2.4 6.6',
     edit: 'M4 20h4L19 9l-4-4L4 16v4Z M13 7l4 4',
     trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 14h10l1-14 M10 11v6 M14 11v6',
     star: 'm12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L2.9 9.6l6.3-.9Z',
