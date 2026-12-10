@@ -12,6 +12,8 @@ import {
 } from '../../server/modules/safety/admin-service.js';
 
 const expectedPaths = [
+  '/maintenance/reconcile',
+  '/maintenance/cron',
   '/webhooks/livekit',
   '/health',
   '/invitations',
