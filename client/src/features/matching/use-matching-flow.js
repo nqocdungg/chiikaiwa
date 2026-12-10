@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { createIdempotencyKey } from '../../services/api-client.js';
 import { getIdentityEpoch } from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
@@ -128,6 +128,7 @@ function formFromActiveSearch(search) {
 export function useMatchingFlow({ matchingApi = defaultMatchingApi } = {}) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [phase, setPhase] = useState(/** @type {MatchPhase} */ ('loading'));
   const [reloadKey, setReloadKey] = useState(0);
@@ -163,6 +164,7 @@ export function useMatchingFlow({ matchingApi = defaultMatchingApi } = {}) {
   const pendingRef = useRef(false);
   const syncSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  const enteredSession = useRef('');
   const phaseRef = useRef(phase);
   const coordinationRef = useRef(coordination);
   const proposalRef = useRef(proposal);
@@ -209,9 +211,14 @@ export function useMatchingFlow({ matchingApi = defaultMatchingApi } = {}) {
 
   const enterSession = useCallback(
     (/** @type {string} */ sessionId) => {
-      navigate(`/room/${encodeURIComponent(sessionId)}`, { replace: true });
+      if (enteredSession.current === sessionId) return;
+      enteredSession.current = sessionId;
+      navigate(`/room/${encodeURIComponent(sessionId)}`, {
+        replace: true,
+        state: { roomBackground: location },
+      });
     },
-    [navigate],
+    [location, navigate],
   );
 
   const applyProposalState = useCallback(

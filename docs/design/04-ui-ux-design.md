@@ -37,7 +37,7 @@ Chưa chốt danh sách nhân vật, phân vai cho từng nhân vật hoặc tà
 
 ### 2.4. Design Constraints
 
-Nghiệm thu trên Windows/Chrome, viewport từ 1366 × 768 CSS pixel; đây là vùng nội dung trình duyệt, không phải độ phân giải vật lý của màn hình. Kiểm tra cả kích thước tối thiểu, kích thước lớn hơn và khi thay đổi cửa sổ. MVP hỗ trợ web trên laptop/desktop; không thiết kế hoặc nghiệm thu giao diện mobile và không xây ứng dụng di động. Các thời hạn 30 giây xác nhận, 60 giây chọn bộ, 10 phút mã mời, 5 phút phục hồi và 15 phút ôn thử lấy theo trạng thái server. Animation không dừng hoặc gia hạn thời hạn. Giữ giới hạn MVP và ma trận quyền của SRS.
+Nghiệm thu trên Windows/Chrome, viewport từ 1366 × 768 CSS pixel; đây là vùng nội dung trình duyệt, không phải độ phân giải vật lý của màn hình. Kiểm tra cả kích thước tối thiểu, kích thước lớn hơn và khi thay đổi cửa sổ. MVP hỗ trợ web trên laptop/desktop; không thiết kế hoặc nghiệm thu giao diện mobile và không xây ứng dụng di động. Các thời hạn 30 giây xác nhận, 5 phút nhắc chọn, 15 phút chọn bộ, 60 giây bốc lá đầu, 10 phút mã mời, 5 phút phục hồi và 15 phút ôn thử lấy theo trạng thái server. Animation không dừng hoặc gia hạn thời hạn. Giữ giới hạn MVP và ma trận quyền của SRS.
 
 ### 2.5. Giao diện đã chốt
 
@@ -102,7 +102,7 @@ Mỗi hàng ghi điểm vào/điều kiện, chuỗi tương tác và kết qu�
 | UF-02 Ghép tự động | Trang chính, tài khoản rảnh | Chọn trình độ/thời lượng; mở bộ lọc tùy chọn; kiểm tra thiết bị có thể bỏ qua → tìm → xem đối tác/điểm chung/thời lượng → đồng ý → chờ người kia → vào phòng | Hủy/từ chối/hết 30 giây giải phóng, không tự tìm lại; sau 2 phút cho chờ, sửa tiêu chí, mã mời hoặc ôn; sửa hủy lượt cũ trước tìm mới |
 | UF-03 Mã mời | Trang chính hoặc nhập mã từ landing | Chủ tạo mã → sao chép mã → người học/khách nhập → chờ chấp nhận → chủ nhận một đối tác → cả hai kết nối | Sai/hết hạn/đã dùng/chặn không cấp phòng; nhiều yêu cầu chỉ nhận một; người xin có thể hủy; chủ hủy vô hiệu mã; lỗi kết nối có đường thoát |
 | UF-04 Phòng và thiết bị | Đã có quyền của cặp | Kết nối → đủ hai người bắt đầu phiên → bật/tắt thiết bị chủ động, chat, chia sẻ → rời → tổng kết | Không cấp mic/cam vẫn tham gia; chia sẻ bị từ chối không ảnh hưởng thẻ/chat; một người chia sẻ; mất mạng chờ tối đa 5 phút, đối tác được rời trước |
-| UF-05 Chọn và bốc | Hai thành viên đã kết nối | Cùng xem bộ → random người điều khiển → người giữ quyền chọn trong 60 giây → bàn bài úp → người giữ quyền bốc → nhận tình huống chung/vai riêng | Bấm đồng thời chỉ một kết quả, đồng bộ lại; hết thời gian chọn kết thúc có lý do; không phân lượt bốc; không lộ nội dung lá úp |
+| UF-05 Chọn và bốc | Hai thành viên đã kết nối | Cùng xem bộ → random người điều khiển → người giữ quyền chọn trong 15 phút hoạt động → bàn bài úp → người giữ quyền bốc lá đầu trong 60 giây → nhận tình huống chung/vai riêng | Bấm đồng thời chỉ một kết quả, đồng bộ lại; nhắc sau 5 phút chọn; hết giờ bốc lá đầu thì quay lại chọn; hết giờ chọn thì thông báo kết thúc; không phân lượt bốc; không lộ nội dung lá úp |
 | UF-06 Luyện và đồng thuận | Có lá hiện hành | Đọc vai → gọi/chat, tự mở gợi ý → đề nghị đổi vai/bỏ qua/hoàn thành → đối tác đồng ý → đổi trạng thái đã xác nhận | Từ chối giữ nguyên; chỉ một đề nghị; disconnect vô hiệu đề nghị chưa hoàn tất; hết lá vẫn gọi/chat, không tự đổi bộ |
 | UF-07 Lưu và ghi chú | Học liệu hoặc phòng đúng quyền | Lưu từng từ/cấu trúc → phản hồi đã lưu; nhập note riêng → đang lưu → đã lưu → mở lại trong tổng kết | Lưu trùng giữ một mục và các nguồn; bỏ lưu không reset FSRS; lỗi note giữ bản nhập trong màn hình và cho thử lại, không giả thành công |
 | UF-08 Flashcard và bộ riêng | Chủ đề, đã lưu, đến hạn hoặc bộ cá nhân | Chọn phạm vi → mặt hỏi → mở đáp → xem Again/Hard/Good và hạn dự kiến → đánh giá → xác nhận lịch mới → tiếp tục/kết thúc | Chỉ xem không đánh giá; stale/retry không ghi hai lần; rỗng có đường tới học liệu. Tạo/đổi tên/xóa bộ, thêm/bỏ thẻ, tạo/sửa/xóa thẻ thủ công có phản hồi riêng |
@@ -116,8 +116,10 @@ Mỗi hàng ghi điểm vào/điều kiện, chuỗi tương tác và kết qu�
 flowchart TD
     A[Tìm bạn hoặc nhập mã] --> B[Cặp được chấp nhận]
     B --> C[Kết nối đúng hai thành viên]
-    C --> D[Chọn bộ trong 60 giây hoạt động]
+    C --> D[Chọn bộ trong 15 phút hoạt động]
+    D -->|Nhắc sau 5 phút| D
     D --> E[Bàn bài úp]
+    E -->|Chưa bốc lá đầu sau 60 giây| D
     E --> F[Tình huống chung và vai riêng]
     F --> G[Đề nghị đổi vai / bỏ qua / hoàn thành]
     G -->|Từ chối| F
@@ -145,7 +147,7 @@ Mọi SC áp dụng trạng thái chung ở mục 6; cột trạng thái dưới
 | SC-05 Tìm Tomodachi | Người học đang rảnh | Trình độ, thời lượng, chênh một cấp; mục tiêu/sở thích/tiếng mẹ đẻ; bộ lọc riêng; kiểm tra thiết bị tùy chọn; tìm/hủy; đề nghị hiển thị đối tác, điểm chung, thời lượng và đồng hồ; nhận → SC-07 | Đang tìm, chờ lâu, đang chờ bạn đồng ý, đang chờ đối tác, từ chối/hết hạn; không hiển thị điểm phù hợp giả |
 | SC-06 Phòng mời | Người học tạo/nhập; khách chỉ nhập | Mã và hạn, sao chép, hủy; form nhập mã; hướng dẫn khách và thời hạn dữ liệu; thiết bị tùy chọn; chủ thấy yêu cầu và nhận/từ chối; được nhận → SC-07 | Mã không dùng được, yêu cầu đang chờ, bị từ chối, mất chỗ; không tiết lộ tình trạng riêng của phòng khác |
 | SC-07 Kết nối phòng | Cặp được cấp quyền từ SC-05/06 | Trạng thái kết nối mình/đối tác, thiết bị thực tế, tiếp tục không mic/cam, thử lại/hủy; đủ kết nối → SC-08 | Không bắt đầu đồng hồ chọn bộ trước khi đủ hai người; lỗi cấp quyền/media, chờ phục hồi |
-| SC-08 Phòng Kaiwa | Hai thành viên | Video, điều khiển mic/cam/chia sẻ/rời; trạng thái kết nối và thời lượng; danh sách bộ → bàn bài → tình huống/mục tiêu/vai; đổi vai/bỏ qua/hoàn thành; lấy quyền điều khiển; mở SC-09/17 | Chọn bộ có thời gian; chờ bốc; lá hiện tại; đề nghị đồng thuận; hết lá; chia sẻ; reconnect; ended → SC-10 |
+| SC-08 Phòng Kaiwa | Hai thành viên | Video, điều khiển mic/cam/chia sẻ/rời; trạng thái kết nối và thời lượng; danh sách bộ → bàn bài → tình huống/mục tiêu/vai; đổi vai/bỏ qua/hoàn thành; lấy quyền điều khiển; mở SC-09/17 | Nhắc chọn bộ sau 5 phút; bàn bài chờ bốc lá đầu trong 60 giây; lá hiện tại; đề nghị đồng thuận; hết lá; chia sẻ; reconnect; hết giờ chọn → thông báo kết thúc → SC-10 |
 | SC-09 Vùng phụ trong phòng | Thành viên từ SC-08 | Chat riêng với phòng; gợi ý mở cá nhân, lưu từng kiến thức; note riêng; mở/thu gọn và giữ bản nhập khi đổi vùng | Chat mới có chỉ báo không che vai; note đang lưu/lỗi; không hứa phục hồi chat khi vào lại; mất mạng giữ dữ liệu đã xác nhận |
 | SC-10 Tổng kết | Thành viên phiên đã bắt đầu | Bộ/lá/trạng thái/lý do/thời lượng; đã lưu, note riêng; tự tin 1–5 và nhận xét tùy chọn; mở học liệu, flashcard, quiz; báo cáo/chặn | Chưa chọn được bộ không có đường ôn bộ giả; khách có thời hạn còn lại; hết hạn → SC-20 |
 | SC-11 Kho và chi tiết chủ đề | Người học; khách chỉ bộ của lượt | Bộ theo chủ đề/cấp độ; kiến thức, cách đọc/nghĩa/ví dụ; lưu/bỏ lưu; học toàn bộ → SC-14, quiz → SC-15 | Không có bộ/nội dung; bản lịch sử được phân biệt; không lộ vai hoặc đáp án quiz qua kho |
@@ -163,7 +165,9 @@ Mọi SC áp dụng trạng thái chung ở mục 6; cột trạng thái dưới
 
 Bố cục laptop/desktop cố định ba vùng: hai khung người luyện ở trái, thẻ tình huống ở giữa, vùng ghi chú/gợi ý/chat ở phải có thể ẩn. Header và điều khiển cuộc gọi/rời phòng nằm ngoài vùng cuộn. Phòng chiếm chiều cao viewport; danh sách bộ, nội dung vai dài và nội dung công cụ cuộn riêng trong vùng tương ứng, không đẩy toàn trang desktop. Ẩn công cụ mở rộng vùng thẻ. Với cửa sổ hẹp/zoom lớn, cho đọc đủ qua cuộn nội bộ, vẫn giữ thao tác thoát và đường mở/đóng công cụ.
 
-Thẻ roleplay mặc định bằng tiếng Nhật, có tên vai (役割), bối cảnh (背景), tình huống (状況) và mục đích (目的). Tình huống/mục tiêu chung phân biệt với nội dung vai riêng. Nút Tiếng Việt bật bản dịch của chính thẻ/vai đang được phép xem; có thể trở về tiếng Nhật. Chuyển ngôn ngữ chỉ là trạng thái riêng, không đổi vai hoặc nội dung phía đối tác, không mở vai còn lại. Bản demo dùng nội dung dịch soạn sẵn; không có dịch AI hoặc API dịch.
+Thẻ roleplay mặc định bằng tiếng Nhật, có tên vai (役割), bối cảnh (背景), tình huống (状況) và mục đích (目的). Tình huống/mục tiêu chung phân biệt với nội dung vai riêng. Nút Tiếng Việt trên thẻ chuyển tiêu đề, bối cảnh, mục tiêu chung và nội dung vai của người xem sang bản dịch đã biên soạn. Mục chưa có bản dịch giữ nguyên tiếng Nhật. Chuyển ngôn ngữ chỉ là trạng thái riêng và không mở vai còn lại.
+
+Khi có lá hiện tại, đặt các nút đề nghị đổi vai, bỏ qua và hoàn thành ở đầu vùng tình huống. Giữ phản hồi đồng thuận gần các thao tác và ẩn điều khiển chọn/bốc trong lúc luyện. Cột công cụ dùng nút đóng dạng dấu ×; phần kiến thức chia thành từ vựng và ngữ pháp.
 
 Cuộc gọi và tình huống/vai luôn dễ tiếp cận; chat, gợi ý, note là vùng phụ mở/thu gọn. Chuyển vùng không làm mất note chưa lưu. Khi chia sẻ màn hình, vẫn có đường đọc vai và dùng điều khiển cuộc gọi. Không dùng overlay nhân vật che nội dung hoặc nút rời.
 
@@ -194,7 +198,9 @@ Trình bày một câu trong vùng nội dung ổn định, thanh điều hướ
 
 ### 6.1. Connection & Session Recovery
 
-Mất media và lỗi API có nhãn riêng theo thông tin xác nhận được. Không tuyên bố đối tác rời chỉ vì một request lỗi. Trong reconnect, hiển thị người đang thiếu và hạn phục hồi, dừng thao tác chung, giữ phần thời gian chọn bộ còn lại. Vào lại tải đúng bộ/lá/vai; không phát lại hiệu ứng như một lượt bốc mới. Đối tác rời hoặc hết hạn chuyển tổng kết, không hồi sinh phiên.
+Mất media và lỗi API có nhãn riêng theo thông tin xác nhận được. Không tuyên bố đối tác rời chỉ vì một request lỗi. Trong reconnect, hiển thị người đang thiếu và hạn phục hồi, dừng thao tác chung, giữ thời gian chọn bộ hoặc bốc lá đầu còn lại. Vào lại tải đúng bộ/lá/vai; không phát lại hiệu ứng như một lượt bốc mới. Đối tác rời hoặc hết hạn chuyển tổng kết, không hồi sinh phiên.
+
+Ở bước chọn bộ, nhắc mỗi người một lần sau 5 phút. Khi hết 15 phút ở bước này mà chưa chọn bộ, giữ bố cục phòng để hiện lý do kết thúc và nút **Xem tổng kết**. Nếu hết 60 giây chờ bốc lá đầu, hiển thị lý do quay về danh sách và tiếp tục thời gian chọn còn lại.
 
 ### 6.2. Edge Cases
 

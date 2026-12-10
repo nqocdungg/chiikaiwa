@@ -1,0 +1,35 @@
+.ck-topic-levels {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: clamp(0.15rem, 0.42vw, 0.4rem);
+}
+
+.ck-topic-levels .ck-topic-filter {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid
+    color-mix(in srgb, var(--color-brand-soft) 72%, var(--color-border));
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 0 2px #f9dee7;
+  color: var(--topic-ink, var(--color-text));
+  font-size: 0.88rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ck-topic-levels .ck-topic-filter:hover {
+  border-color: #e9a5bd;
+  background: #fbedf3;
+}
+
+.ck-topic-levels .ck-topic-filter[aria-pressed='true'] {
+  border-color: #df92b2;
+  background: #f7cbdc;
+  color: #782645;
+}

@@ -1,17 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import chiikawaFace from '../../assets/mascots/flashcard-chiikawa-face.webp';
+import hachiwareFace from '../../assets/mascots/hachiware-face.webp';
 import { chiikawa } from '../../assets/mascots/mascots.js';
+import matchingSearchMascot from '../../assets/mascots/matching-search-mascot.png';
+import matchingWaitingMascot from '../../assets/mascots/matching-waiting-mascot.png';
+import { Mascot } from '../../components/Mascot.jsx';
 import { Button, Icon } from '../../components/ui/controls.jsx';
-import { Dialog } from '../../components/ui/Dialog.jsx';
+import { Countdown } from '../../components/ui/Countdown.jsx';
 import { Select } from '../../components/ui/forms.jsx';
+import {
+  PracticeAside,
+  PracticeHero,
+  PracticePending,
+} from '../../components/ui/PracticeIntro.jsx';
 import { Avatar, Badge } from '../../components/ui/surfaces.jsx';
 import { getCatalogLabel } from './matching-api.js';
-import { useMatchingFlow } from './use-matching-flow.js';
 import './matching.css';
+import { useMatchingFlow } from './use-matching-flow.js';
 
 const COUNTDOWN_SEGMENTS = 30;
 const RING_RADIUS = 38;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const searchMascot = {
+  src: matchingSearchMascot,
+  stillSrc: matchingSearchMascot,
+};
+const waitingMascot = {
+  src: matchingWaitingMascot,
+  stillSrc: matchingWaitingMascot,
+};
 
 /**
  * 88x88 countdown per Figma `SegmentedCountdown` (31-8195) and waiting ring (11-5422).
@@ -312,269 +330,280 @@ function CriteriaView({ flow }) {
   const canSubmit = Boolean(flow.form.level && flow.form.desiredMinutes);
 
   return (
-    <Dialog
-      open
-      friendly
-      size="form"
-      eyebrow="GHÉP CẶP TỰ ĐỘNG"
-      title="Tìm bạn luyện nói"
-      description="Chọn trình độ và thời lượng cho lượt tìm."
-      className="ck-match-dialog ck-match-dialog--criteria"
-      closeLabel="Đóng tìm bạn luyện nói"
-      closeDisabled={isSubmitting}
-      closeOnBackdrop={false}
-      onClose={flow.goHome}
-      footer={
-        <>
-          <Button
-            type="submit"
-            form="match-criteria-form"
-            variant="primary"
-            disabled={!canSubmit}
-            loading={isSubmitting}
-            leadingIcon={<Icon name="search" size={18} />}
+    <div className="ck-match-entry">
+      <PracticeHero />
+      <div className="ck-match-entry__grid">
+        <div className="ck-match-entry__left">
+          <nav
+            className="ck-match-entry__tabs"
+            aria-label="Cách bắt đầu luyện nói"
           >
-            Bắt đầu tìm bạn
-          </Button>
-          <Button variant="ghost" onClick={flow.goHome}>
-            Để sau
-          </Button>
-        </>
-      }
-    >
-      <form
-        id="match-criteria-form"
-        className="ck-match-criteria-form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void flow.startSearch();
-        }}
-      >
-        <fieldset className="ck-match-fieldset">
-          <legend>
-            Trình độ hiện tại <span aria-hidden="true">*</span>
-          </legend>
-          <div
-            className="ck-match-radio-grid ck-match-radio-grid--levels"
-            role="radiogroup"
-            aria-label="Trình độ hiện tại"
+            <span aria-current="page">Tìm bạn tự động</span>
+            <Link to="/invitation?mode=join">Dùng mã mời</Link>
+          </nav>
+          <section
+            className="ck-match-criteria"
+            aria-labelledby="match-criteria-heading"
           >
-            {flow.catalogs.levels.map((item) => {
-              const selected = flow.form.level === item.code;
-              return (
-                <label
-                  key={item.code}
-                  className={`ck-match-radio-pill ${selected ? 'ck-match-radio-pill--selected' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="match-level"
-                    value={item.code}
-                    checked={selected}
-                    onChange={() => flow.updateForm({ level: item.code })}
-                  />
-                  <span>{item.label}</span>
-                </label>
-              );
-            })}
-          </div>
-          {flow.fieldErrors.level ? (
-            <p className="ck-field__message ck-field__message--error mt-2">
-              {flow.fieldErrors.level}
-            </p>
-          ) : !flow.user?.profile?.level ? (
-            <p className="ck-field__message mt-2">
-              Hồ sơ của bạn chưa có trình độ. Hãy chọn trình độ cho lượt tìm
-              này.
-            </p>
-          ) : null}
-        </fieldset>
-
-        <label className="ck-match-checkbox">
-          <input
-            type="checkbox"
-            checked={flow.form.allowAdjacent}
-            onChange={(event) =>
-              flow.updateForm({ allowAdjacent: event.target.checked })
-            }
-          />
-          <span className="ck-match-checkbox__text">
-            <strong>Cho phép chênh 1 cấp</strong>
-            <small>Chỉ ghép cấp liền kề khi cả hai bên cùng bật.</small>
-          </span>
-        </label>
-
-        <fieldset className="ck-match-fieldset">
-          <legend>
-            Thời lượng mong muốn <span aria-hidden="true">*</span>
-          </legend>
-          <div
-            className="ck-match-radio-grid ck-match-radio-grid--durations"
-            role="radiogroup"
-            aria-label="Thời lượng mong muốn"
-          >
-            {flow.catalogs.durations.map((item) => {
-              const selected = Number(flow.form.desiredMinutes) === item.code;
-              return (
-                <label
-                  key={item.code}
-                  className={`ck-match-radio-pill ${selected ? 'ck-match-radio-pill--selected' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="match-duration"
-                    value={String(item.code)}
-                    checked={selected}
-                    onChange={() =>
-                      flow.updateForm({ desiredMinutes: item.code })
-                    }
-                  />
-                  <span>{item.label}</span>
-                </label>
-              );
-            })}
-          </div>
-          {flow.fieldErrors.desiredMinutes ? (
-            <p className="ck-field__message ck-field__message--error mt-2">
-              {flow.fieldErrors.desiredMinutes}
-            </p>
-          ) : null}
-        </fieldset>
-
-        <div className="ck-match-filters-box">
-          <button
-            type="button"
-            className="ck-match-filters-toggle"
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            <span className="ck-match-filters-toggle__label">
-              Bộ lọc bổ sung
-            </span>
-            <span className="ck-match-filters-toggle__right">
-              <span className="ck-match-filters-toggle__summary">
-                {filterSummary}
-              </span>
-              <svg
-                className={`ck-match-chevron ${filtersOpen ? 'ck-match-chevron--open' : ''}`}
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4 6l4 4 4-4"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
-          </button>
-
-          {filtersOpen ? (
-            <div className="ck-match-filters-panel">
-              <p className="ck-match-section__note">
-                Áp dụng cho cả hai bên. Để trống là không giới hạn; người thiếu
-                thông tin đã lọc sẽ không khớp.
-              </p>
-              <div className="ck-match-filters-grid">
-                <Select
-                  id="match-country"
-                  label="Quốc gia đang sinh sống"
-                  value={flow.form.countryCode}
-                  onChange={(event) =>
-                    flow.updateForm({ countryCode: event.target.value })
-                  }
-                >
-                  <option value="">Không giới hạn</option>
-                  {flow.catalogs.countries.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.label}
-                    </option>
-                  ))}
-                </Select>
-
-                <Select
-                  id="match-age-group"
-                  label="Nhóm tuổi"
-                  value={flow.form.ageGroup}
-                  onChange={(event) =>
-                    flow.updateForm({ ageGroup: event.target.value })
-                  }
-                >
-                  <option value="">Không giới hạn</option>
-                  {flow.catalogs.ageGroups.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.label}
-                    </option>
-                  ))}
-                </Select>
-
-                <Select
-                  id="match-gender"
-                  label="Giới tính"
-                  value={flow.form.gender}
-                  onChange={(event) =>
-                    flow.updateForm({ gender: event.target.value })
-                  }
-                >
-                  <option value="">Không giới hạn</option>
-                  {flow.catalogs.genders.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.label}
-                    </option>
-                  ))}
-                </Select>
+            <header className="ck-match-criteria__header">
+              <div>
+                <p>GHÉP CẶP TỰ ĐỘNG</p>
+                <h2 id="match-criteria-heading" tabIndex={-1}>
+                  Thiết lập lượt tìm bạn
+                </h2>
               </div>
+            </header>
+            <form
+              id="match-criteria-form"
+              className="ck-match-criteria-form"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void flow.startSearch();
+              }}
+            >
+              <fieldset className="ck-match-fieldset">
+                <legend>
+                  Trình độ hiện tại <span aria-hidden="true">*</span>
+                </legend>
+                <div
+                  className="ck-match-radio-grid ck-match-radio-grid--levels"
+                  role="radiogroup"
+                  aria-label="Trình độ hiện tại"
+                >
+                  {flow.catalogs.levels.map((item) => {
+                    const selected = flow.form.level === item.code;
+                    return (
+                      <label
+                        key={item.code}
+                        className={`ck-match-radio-pill ${selected ? 'ck-match-radio-pill--selected' : ''}`}
+                      >
+                        <input
+                          type="radio"
+                          name="match-level"
+                          value={item.code}
+                          checked={selected}
+                          onChange={() => flow.updateForm({ level: item.code })}
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {flow.fieldErrors.level ? (
+                  <p className="ck-field__message ck-field__message--error mt-2">
+                    {flow.fieldErrors.level}
+                  </p>
+                ) : null}
+              </fieldset>
+
+              <label className="ck-match-checkbox">
+                <input
+                  type="checkbox"
+                  checked={flow.form.allowAdjacent}
+                  onChange={(event) =>
+                    flow.updateForm({ allowAdjacent: event.target.checked })
+                  }
+                />
+                <span className="ck-match-checkbox__text">
+                  <strong>Cho phép chênh 1 cấp</strong>
+                  <small>Chỉ ghép cấp liền kề khi cả hai bên cùng bật.</small>
+                </span>
+              </label>
+
+              <fieldset className="ck-match-fieldset">
+                <legend>
+                  Thời lượng mong muốn <span aria-hidden="true">*</span>
+                </legend>
+                <div
+                  className="ck-match-radio-grid ck-match-radio-grid--durations"
+                  role="radiogroup"
+                  aria-label="Thời lượng mong muốn"
+                >
+                  {flow.catalogs.durations.map((item) => {
+                    const selected =
+                      Number(flow.form.desiredMinutes) === item.code;
+                    return (
+                      <label
+                        key={item.code}
+                        className={`ck-match-radio-pill ${selected ? 'ck-match-radio-pill--selected' : ''}`}
+                      >
+                        <input
+                          type="radio"
+                          name="match-duration"
+                          value={String(item.code)}
+                          checked={selected}
+                          onChange={() =>
+                            flow.updateForm({ desiredMinutes: item.code })
+                          }
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {flow.fieldErrors.desiredMinutes ? (
+                  <p className="ck-field__message ck-field__message--error mt-2">
+                    {flow.fieldErrors.desiredMinutes}
+                  </p>
+                ) : null}
+              </fieldset>
+
+              <div className="ck-match-filters-box">
+                <button
+                  type="button"
+                  className="ck-match-filters-toggle"
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  <span className="ck-match-filters-toggle__label">
+                    Tùy chọn tìm bạn
+                  </span>
+                  <span className="ck-match-filters-toggle__right">
+                    <span className="ck-match-filters-toggle__summary">
+                      {filterSummary}
+                    </span>
+                    <svg
+                      className={`ck-match-chevron ${filtersOpen ? 'ck-match-chevron--open' : ''}`}
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M4 6l4 4 4-4"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </button>
+
+                {filtersOpen ? (
+                  <div className="ck-match-filters-panel">
+                    <p className="ck-match-section__note">
+                      Để trống là không giới hạn.
+                    </p>
+                    <div className="ck-match-filters-grid">
+                      <Select
+                        id="match-country"
+                        label="Quốc gia đang sinh sống"
+                        value={flow.form.countryCode}
+                        onChange={(event) =>
+                          flow.updateForm({ countryCode: event.target.value })
+                        }
+                      >
+                        <option value="">Không giới hạn</option>
+                        {flow.catalogs.countries.map((item) => (
+                          <option key={item.code} value={item.code}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </Select>
+
+                      <Select
+                        id="match-age-group"
+                        label="Nhóm tuổi"
+                        value={flow.form.ageGroup}
+                        onChange={(event) =>
+                          flow.updateForm({ ageGroup: event.target.value })
+                        }
+                      >
+                        <option value="">Không giới hạn</option>
+                        {flow.catalogs.ageGroups.map((item) => (
+                          <option key={item.code} value={item.code}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </Select>
+
+                      <Select
+                        id="match-gender"
+                        label="Giới tính"
+                        value={flow.form.gender}
+                        onChange={(event) =>
+                          flow.updateForm({ gender: event.target.value })
+                        }
+                      >
+                        <option value="">Không giới hạn</option>
+                        {flow.catalogs.genders.map((item) => (
+                          <option key={item.code} value={item.code}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div className="ck-match-soft-summary">
+                      <div className="ck-match-soft-summary__heading">
+                        <span className="ck-match-soft-summary__label">
+                          Ưu tiên từ hồ sơ của bạn
+                        </span>
+                        <Link
+                          to="/profile"
+                          className="ck-match-soft-summary__link"
+                        >
+                          Chỉnh sửa
+                        </Link>
+                      </div>
+                      <div className="ck-match-soft-summary__items">
+                        {goalLabel ? (
+                          <Badge tone="accent">{goalLabel}</Badge>
+                        ) : null}
+                        {interestLabels.map((label) => (
+                          <Badge key={label} tone="neutral">
+                            {label}
+                          </Badge>
+                        ))}
+                        {langLabel ? (
+                          <Badge tone="neutral">{langLabel}</Badge>
+                        ) : null}
+                        {!goalLabel &&
+                        interestLabels.length === 0 &&
+                        !langLabel ? (
+                          <span className="ck-match-section__note">
+                            Chưa khai báo · vẫn có thể tìm bạn
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {flow.catalogsWarning ? (
+                <MatchNoticeBanner
+                  notice={{ tone: 'warning', message: flow.catalogsWarning }}
+                />
+              ) : null}
+
+              {flow.notice ? <MatchNoticeBanner notice={flow.notice} /> : null}
+            </form>
+            <div className="ck-match-criteria__actions">
+              <OptionalDeviceCheck />
+              <Button
+                type="submit"
+                form="match-criteria-form"
+                variant="primary"
+                disabled={!canSubmit}
+                loading={isSubmitting}
+                leadingIcon={<Icon name="search" size={18} />}
+              >
+                Tìm Tomodachi
+              </Button>
             </div>
-          ) : null}
+          </section>
         </div>
-
-        <div className="ck-match-soft-summary">
-          <div className="ck-match-soft-summary__heading">
-            <span className="ck-match-soft-summary__label">
-              Ưu tiên từ hồ sơ của bạn
-            </span>
-            <Link to="/profile" className="ck-match-soft-summary__link">
-              Chỉnh sửa
-            </Link>
-          </div>
-          <div className="ck-match-soft-summary__items">
-            {goalLabel ? <Badge tone="accent">{goalLabel}</Badge> : null}
-            {interestLabels.map((label) => (
-              <Badge key={label} tone="neutral">
-                {label}
-              </Badge>
-            ))}
-            {langLabel ? <Badge tone="neutral">{langLabel}</Badge> : null}
-            {!goalLabel && interestLabels.length === 0 && !langLabel ? (
-              <span className="ck-match-section__note">
-                Chưa khai báo · vẫn có thể tìm bạn
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <OptionalDeviceCheck />
-
-        {flow.catalogsWarning ? (
-          <MatchNoticeBanner
-            notice={{ tone: 'warning', message: flow.catalogsWarning }}
-          />
-        ) : null}
-
-        {flow.notice ? <MatchNoticeBanner notice={flow.notice} /> : null}
-      </form>
-    </Dialog>
+        <PracticeAside />
+      </div>
+    </div>
   );
 }
 
-/** @param {{ flow: ReturnType<typeof useMatchingFlow> }} props */
-function SearchingView({ flow }) {
+/** @param {{ flow: ReturnType<typeof useMatchingFlow>, onEditCriteria: () => void }} props */
+function SearchingView({ flow, onEditCriteria }) {
   const search = flow.coordination?.search;
   if (!search) return null;
 
@@ -593,70 +622,79 @@ function SearchingView({ flow }) {
   ].filter(Boolean);
 
   return (
-    <Dialog
-      open
-      friendly
-      size="compact"
-      align="center"
-      title="Đang tìm bạn luyện nói"
-      className="ck-match-dialog ck-match-dialog--compact ck-match-searching-dialog"
-      footerClassName="ck-match-dialog__footer-center"
-      closeLabel="Hủy tìm bạn luyện"
-      closeDisabled={isCancelling}
-      closeOnBackdrop={false}
-      onClose={() => void flow.cancelSearch()}
-      footer={
-        <Button
-          variant="secondary"
-          loading={isCancelling}
-          onClick={() => void flow.cancelSearch()}
-        >
-          Hủy tìm
-        </Button>
-      }
+    <section
+      className={`ck-match-stage ck-match-stage--searching${flow.longWaitVisible ? ' ck-match-stage--long-wait' : ''}`}
+      aria-label="Trạng thái tìm bạn"
     >
       <div className="ck-match-searching-body">
-        <picture className="ck-match-searching-mascot">
-          <source
-            media="(prefers-reduced-motion: reduce)"
-            srcSet={chiikawa.stillSrc}
-          />
-          <img src={chiikawa.src} alt="" width="148" height="145" />
-        </picture>
-        <div
-          className="ck-match-searching-elapsed"
-          role="timer"
-          aria-label={`Đã chờ ${formatElapsed(flow.elapsedSearchMs)}`}
-        >
-          <span>Thời gian đã chờ</span>
-          <strong aria-hidden="true">
-            {formatElapsed(flow.elapsedSearchMs)}
-          </strong>
-        </div>
-        <div className="ck-match-searching-tags" aria-label="Tiêu chí đang tìm">
-          <Badge tone="accent">{criteria.level}</Badge>
-          <Badge tone="neutral">{criteria.desiredMinutes} phút</Badge>
-          <Badge tone="neutral">
-            {criteria.allowAdjacent ? 'Chênh 1 cấp' : 'Cùng cấp'}
-          </Badge>
-          {activeFilters.map((filter) => (
-            <Badge key={filter} tone="neutral">
-              {filter}
-            </Badge>
-          ))}
-        </div>
+        <Mascot
+          className="ck-match-searching-mascot"
+          asset={searchMascot}
+          alt=""
+          width="208"
+          height="208"
+        />
+        <h1 tabIndex={-1}>
+          {flow.longWaitVisible
+            ? 'Đã tìm hơn 2 phút rồi…'
+            : 'Đang tìm bạn phù hợp…'}
+        </h1>
+        {flow.longWaitVisible ? (
+          <p>
+            Hiện chưa có đối tác phù hợp.
+            <br />
+            Bạn có thể tiếp tục chờ hoặc điều chỉnh tiêu chí.
+          </p>
+        ) : (
+          <>
+            <p>Vui lòng chờ trong giây lát nhé.</p>
+            <div
+              className="ck-match-searching-elapsed"
+              role="timer"
+              aria-label={`Đã chờ ${formatElapsed(flow.elapsedSearchMs)}`}
+            >
+              <Icon name="clock" size={18} />
+              <span>
+                Đã chờ {formatElapsed(flow.elapsedSearchMs)} · Gợi ý sau 2 phút
+              </span>
+            </div>
+          </>
+        )}
+        {!flow.longWaitVisible ? (
+          <details className="ck-match-searching-details">
+            <summary>Xem tiêu chí đang tìm</summary>
+            <div
+              className="ck-match-searching-tags"
+              aria-label="Tiêu chí đang tìm"
+            >
+              <Badge tone="accent">{criteria.level}</Badge>
+              <Badge tone="neutral">{criteria.desiredMinutes} phút</Badge>
+              <Badge tone="neutral">
+                {criteria.allowAdjacent ? 'Chênh 1 cấp' : 'Cùng cấp'}
+              </Badge>
+              {activeFilters.map((filter) => (
+                <Badge key={filter} tone="neutral">
+                  {filter}
+                </Badge>
+              ))}
+            </div>
+          </details>
+        ) : null}
 
         {flow.longWaitVisible ? (
           <section
             className="ck-match-long-wait"
             aria-label="Gợi ý khi chờ lâu"
           >
-            <h3>Đã chờ hơn 2 phút chưa có đề nghị ghép</h3>
-            <p>
-              Bạn có thể tiếp tục giữ lượt tìm hiện tại (không tự nới bộ lọc),
-              sửa tiêu chí để tìm mới, mời bạn bằng mã hoặc chuyển sang ôn tập.
-            </p>
             <div className="ck-match-long-wait__actions">
+              <Button
+                variant="secondary"
+                size="compact"
+                loading={isCancelling}
+                onClick={onEditCriteria}
+              >
+                Sửa tiêu chí
+              </Button>
               <Button
                 variant="primary"
                 size="compact"
@@ -665,29 +703,36 @@ function SearchingView({ flow }) {
               >
                 Tiếp tục chờ
               </Button>
-              <Button
-                variant="secondary"
-                size="compact"
-                loading={isCancelling}
-                onClick={() => void flow.editCriteriaFromSearch()}
-              >
-                Sửa tiêu chí
-              </Button>
-              <Button
-                variant="secondary"
-                size="compact"
-                disabled={isCancelling}
-                onClick={() => void flow.switchToInvitationFromSearch()}
-              >
-                Mời bằng mã
-              </Button>
+            </div>
+            <div className="ck-match-long-wait__secondary">
+              <details className="ck-match-long-wait__more">
+                <summary>Cách khác</summary>
+                <div className="ck-match-long-wait__alternatives">
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    disabled={isCancelling}
+                    onClick={() => void flow.switchToInvitationFromSearch()}
+                  >
+                    Mời bằng mã
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    disabled={isCancelling}
+                    onClick={() => void flow.switchToReviewFromSearch()}
+                  >
+                    Ôn tập
+                  </Button>
+                </div>
+              </details>
               <Button
                 variant="ghost"
                 size="compact"
-                disabled={isCancelling}
-                onClick={() => void flow.switchToReviewFromSearch()}
+                loading={isCancelling}
+                onClick={() => void flow.cancelSearch()}
               >
-                Ôn tập
+                Hủy tìm
               </Button>
             </div>
           </section>
@@ -699,44 +744,28 @@ function SearchingView({ flow }) {
           </div>
         ) : null}
       </div>
-    </Dialog>
+      {!flow.longWaitVisible ? (
+        <div className="ck-match-stage__actions">
+          <Button
+            variant="secondary"
+            loading={isCancelling}
+            onClick={() => void flow.cancelSearch()}
+          >
+            Hủy tìm
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
-/**
- * @param {{
- *   flow: ReturnType<typeof useMatchingFlow>,
- *   formatCommonCriteria?: (commonCriteria: unknown, catalogs: import('./matching-api.js').MatchingCatalogs) => string[],
- * }} props
- */
-function ProposalView({ flow, formatCommonCriteria }) {
+/** @param {{ flow: ReturnType<typeof useMatchingFlow> }} props */
+function ProposalView({ flow }) {
   const proposal = flow.proposal;
   if (!proposal) return null;
 
   const { partner } = proposal;
   const partnerLevel = partner.profile?.level ?? '';
-  const partnerGoal = getCatalogLabel(
-    flow.catalogs.goals,
-    partner.profile?.goal,
-  );
-  const partnerLang = getCatalogLabel(
-    flow.catalogs.languages,
-    partner.profile?.nativeLanguage,
-  );
-  const partnerLine = [
-    partnerLevel,
-    `${proposal.suggestedMinutes} phút`,
-    partnerGoal,
-    partnerLang,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  // Proposal.commonCriteria sub-schema is pending BE-028 contract sign-off.
-  // Production renders a neutral summary unless an explicit formatter is supplied.
-  const commonItems = formatCommonCriteria
-    ? formatCommonCriteria(proposal.commonCriteria, flow.catalogs)
-    : [];
   const isAccepting = flow.pendingAction.startsWith('accept-proposal');
   const isRejecting = flow.pendingAction.startsWith('reject-proposal');
   const isCancelling = flow.pendingAction.startsWith('cancel-proposal');
@@ -745,44 +774,13 @@ function ProposalView({ flow, formatCommonCriteria }) {
   // Frame 04 · Chờ đối phương xác nhận (node-id=11-5422)
   if (proposal.acceptedByMe && !proposal.acceptedByPartner) {
     return (
-      <Dialog
-        open
-        friendly
-        size="compact"
-        align="center"
-        title={`Đang chờ ${partner.displayName} xác nhận`}
-        className="ck-match-dialog ck-match-dialog--compact ck-match-waiting-dialog"
-        footerClassName="ck-match-dialog__footer-center"
-        closeLabel="Hủy đề nghị ghép"
-        closeDisabled={anyPending}
-        closeOnBackdrop={false}
-        onClose={() => void flow.cancelActiveProposal()}
-        headingAdornment={
-          <div className="ck-match-pair-avatars" aria-hidden="true">
-            <Avatar
-              name={flow.user?.displayName || 'Bạn'}
-              size={32}
-              className="ck-match-pair-avatars__item"
-            />
-            <span className="ck-match-pair-avatars__line" />
-            <Avatar
-              name={partner.displayName}
-              size={32}
-              className="ck-match-pair-avatars__item"
-            />
-          </div>
-        }
-        footer={
-          <Button
-            variant="secondary"
-            loading={isCancelling}
-            disabled={anyPending && !isCancelling}
-            onClick={() => void flow.cancelActiveProposal()}
-          >
-            Hủy
-          </Button>
-        }
+      <section
+        className="ck-match-stage ck-match-stage--waiting"
+        aria-label="Chờ đối phương xác nhận"
       >
+        <Mascot asset={waitingMascot} alt="" width="150" height="150" />
+        <h1 tabIndex={-1}>Đang chờ đối phương xác nhận…</h1>
+        <p>Vui lòng đợi trong ít phút.</p>
         <div className="ck-match-waiting-body">
           <p
             className="ck-match-waiting-status"
@@ -808,88 +806,71 @@ function ProposalView({ flow, formatCommonCriteria }) {
             </div>
           ) : null}
         </div>
-      </Dialog>
+        <div className="ck-match-stage__actions">
+          <Button
+            variant="secondary"
+            loading={isCancelling}
+            disabled={anyPending && !isCancelling}
+            onClick={() => void flow.cancelActiveProposal()}
+          >
+            Hủy ghép
+          </Button>
+        </div>
+      </section>
     );
   }
 
   // Frame 03 · Tìm được bạn (node-id=11-5275, Dialog 30-7759)
   return (
-    <Dialog
-      open
-      friendly
-      size="compact"
-      title="Bạn luyện phù hợp"
-      className="ck-match-dialog ck-match-proposal-dialog"
-      footerClassName="ck-match-proposal-dialog__footer"
-      closeLabel="Hủy đề nghị ghép"
-      closeDisabled={anyPending}
-      closeOnBackdrop={false}
-      onClose={() => void flow.cancelActiveProposal()}
-      footer={
-        <>
-          <Button
-            variant="secondary"
-            loading={isRejecting}
-            disabled={anyPending && !isRejecting}
-            onClick={() => void flow.respondProposal('reject')}
-          >
-            Bỏ qua
-          </Button>
-          <Button
-            variant="primary"
-            loading={isAccepting}
-            disabled={anyPending && !isAccepting}
-            onClick={() => void flow.respondProposal('accept')}
-          >
-            Luyện cùng
-          </Button>
-        </>
-      }
+    <section
+      className="ck-match-stage ck-match-stage--proposal"
+      aria-label="Đề nghị ghép"
     >
-      {/* Partner row: 56px pink avatar + allowed info only (never email) */}
-      <div className="ck-match-proposal-partner">
-        <Avatar
-          name={partner.displayName}
-          size={48}
-          className="ck-match-proposal-partner__avatar"
-        />
-        <div className="ck-match-proposal-partner__info">
-          <p className="ck-match-proposal-partner__name">
-            {partner.displayName}
-          </p>
-          <p className="ck-match-proposal-partner__meta">{partnerLine}</p>
+      <h1 tabIndex={-1}>Đã tìm được bạn!</h1>
+      <div className="ck-match-pair-avatars">
+        <div className="ck-match-pair-avatars__person ck-match-pair-avatars__person--self">
+          <div className="ck-match-pair-avatars__portrait">
+            <Avatar
+              name={flow.user?.displayName || 'Bạn'}
+              src={chiikawaFace}
+              size={64}
+              toneKey={flow.user?.id}
+            />
+          </div>
+          <strong>Bạn</strong>
+          {flow.user?.profile?.level ? (
+            <Badge tone="accent">{flow.user.profile.level}</Badge>
+          ) : null}
+        </div>
+        <span className="ck-match-pair-avatars__line" aria-hidden="true">
+          ↔
+        </span>
+        <div className="ck-match-pair-avatars__person ck-match-pair-avatars__person--partner">
+          <div className="ck-match-pair-avatars__portrait">
+            <Avatar
+              name={partner.displayName}
+              src={hachiwareFace}
+              size={64}
+              toneKey={partner.actorKey}
+            />
+          </div>
+          <strong>{partner.displayName}</strong>
+          {partnerLevel ? <Badge tone="accent">{partnerLevel}</Badge> : null}
         </div>
       </div>
+      <div className="ck-match-proposal-duration">
+        <Icon name="clock" size={18} />
+        <span>Thời lượng: {proposal.suggestedMinutes} phút</span>
+      </div>
+      <p>Bắt đầu buổi luyện cùng nhau nhé!</p>
 
-      {/* Dedicated 30s segmented countdown (Figma 31-8195) */}
       <div className="ck-match-proposal-countdown-wrap">
-        <SegmentedCountdown
-          variant="segmented"
+        <Countdown
           expiresAt={proposal.expiresAt}
           serverTime={flow.serverTime}
-          totalSeconds={30}
+          prefix="Xác nhận trong"
           onExpire={flow.syncProposalOnExpire}
         />
-      </div>
-
-      {/* Common criteria row between subtle dividers */}
-      <div className="ck-match-proposal-common">
-        <span className="ck-match-proposal-common__label">Điểm chung</span>
-        {commonItems.length > 0 ? (
-          <ul className="ck-match-common-list">
-            {commonItems.map((item) => (
-              <li key={item}>
-                <Badge tone="neutral" className="ck-match-common-pill">
-                  {item}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="ck-match-section__note">
-            Thỏa mãn điều kiện trình độ và bộ lọc của hai bên.
-          </span>
-        )}
       </div>
 
       {flow.notice ? (
@@ -897,12 +878,30 @@ function ProposalView({ flow, formatCommonCriteria }) {
           <MatchNoticeBanner notice={flow.notice} />
         </div>
       ) : null}
-    </Dialog>
+      <div className="ck-match-stage__actions">
+        <Button
+          variant="secondary"
+          loading={isRejecting}
+          disabled={anyPending && !isRejecting}
+          onClick={() => void flow.respondProposal('reject')}
+        >
+          Từ chối
+        </Button>
+        <Button
+          variant="primary"
+          loading={isAccepting}
+          disabled={anyPending && !isAccepting}
+          onClick={() => void flow.respondProposal('accept')}
+        >
+          Đồng ý
+        </Button>
+      </div>
+    </section>
   );
 }
 
-/** @param {{ flow: ReturnType<typeof useMatchingFlow> }} props */
-function EndedView({ flow }) {
+/** @param {{ flow: ReturnType<typeof useMatchingFlow>, onReturnToCriteria: () => void }} props */
+function EndedView({ flow, onReturnToCriteria }) {
   const ending = {
     cancelled: {
       title: 'Đã hủy lượt tìm bạn',
@@ -913,8 +912,9 @@ function EndedView({ flow }) {
       description: 'Một bên đã bỏ qua đề nghị. Hãy thử tìm bạn khác nhé.',
     },
     expired: {
-      title: 'Đề nghị ghép đã hết hạn',
-      description: 'Chưa đủ hai người xác nhận trong thời gian chờ.',
+      title: 'Yêu cầu ghép đã hết hạn',
+      description:
+        'Đối phương chưa xác nhận trong thời gian quy định (30 giây).',
     },
     leaseExpired: {
       title: 'Lượt tìm đã hết hạn',
@@ -926,139 +926,103 @@ function EndedView({ flow }) {
   };
 
   return (
-    <Dialog
-      open
-      friendly
-      size="compact"
-      align="center"
-      title={ending.title}
-      description={ending.description}
-      className="ck-match-dialog ck-match-dialog--compact ck-match-ended-dialog"
-      footerClassName="ck-match-dialog__footer-center"
-      closeLabel="Về trang chủ"
-      onClose={flow.goHome}
-      headingAdornment={
-        <span className="ck-match-ended__icon" aria-hidden="true">
-          <Icon name="close" size={22} />
-        </span>
-      }
-      footer={
-        <>
-          <Button variant="primary" onClick={flow.returnToCriteria}>
-            Thiết lập lượt mới
-          </Button>
-          <Button variant="ghost" onClick={flow.goHome}>
-            Về trang chủ
-          </Button>
-        </>
-      }
+    <section
+      className="ck-match-stage ck-match-stage--ended"
+      aria-label="Lượt ghép đã kết thúc"
     >
-      <div className="ck-match-ended">
-        {flow.notice ? (
-          <div className="w-full text-left">
-            <MatchNoticeBanner notice={flow.notice} />
-          </div>
-        ) : null}
+      <Mascot asset={chiikawa} alt="" width="150" height="150" />
+      <h1 tabIndex={-1}>{ending.title}</h1>
+      <p>{ending.description}</p>
+      {flow.notice ? <MatchNoticeBanner notice={flow.notice} /> : null}
+      <div className="ck-match-stage__actions">
+        <Button variant="secondary" onClick={flow.goHome}>
+          {flow.endedReason === 'expired' ? 'Quay lại' : 'Về trang chủ'}
+        </Button>
+        <Button variant="primary" onClick={onReturnToCriteria}>
+          {flow.endedReason === 'expired' ? 'Tìm lại' : 'Thiết lập lượt mới'}
+        </Button>
       </div>
-    </Dialog>
+    </section>
   );
 }
 
 /** @param {{ flow: ReturnType<typeof useMatchingFlow> }} props */
 function BusyOtherView({ flow }) {
   return (
-    <Dialog
-      open
-      friendly
-      size="compact"
-      align="center"
-      title="Bạn đang ở một luồng luyện tập khác"
-      className="ck-match-dialog ck-match-dialog--compact"
-      footerClassName="ck-match-dialog__footer-center"
-      closeLabel="Về trang chủ"
-      onClose={flow.goHome}
-      headingAdornment={
-        <span className="ck-match-ended__icon" aria-hidden="true">
-          <Icon name="lock" size={22} />
-        </span>
-      }
-      footer={
-        <>
-          <Link to="/invitation" className="ck-button ck-button--primary">
-            Xem phòng mời
-          </Link>
-          <Button variant="ghost" onClick={flow.goHome}>
-            Về trang chủ
-          </Button>
-        </>
-      }
+    <section
+      className="ck-match-stage ck-match-stage--ended"
+      aria-label="Luồng luyện khác đang hoạt động"
     >
-      <div className="ck-match-ended">
-        <p className="ck-match-ended__subtitle">
-          Mỗi tài khoản chỉ tham gia một luồng chờ hoặc phòng tại một thời điểm.
-          Hãy hoàn tất hoặc hủy phòng mời hiện tại trước khi tìm bạn tự động.
-        </p>
+      <span className="ck-match-ended__icon" aria-hidden="true">
+        <Icon name="lock" size={22} />
+      </span>
+      <h1 tabIndex={-1}>Bạn đang ở một luồng luyện tập khác</h1>
+      <p className="ck-match-ended__subtitle">
+        Hãy hoàn tất hoặc hủy phòng mời hiện tại trước khi tìm bạn tự động.
+      </p>
+      <div className="ck-match-stage__actions">
+        <Button variant="ghost" onClick={flow.goHome}>
+          Về trang chủ
+        </Button>
+        <Link to="/invitation" className="ck-button ck-button--primary">
+          Xem phòng mời
+        </Link>
       </div>
-    </Dialog>
+    </section>
   );
 }
 
 /**
- * SC-05: Auto-matching screen ("Tìm bạn luyện nói", Figma `Enter Kaiwa` 4-4).
+ * SC-05: Practice entry and auto-matching flow.
  *
  * @param {{
  *   matchingApi?: import('./matching-api.js').MatchingApiAdapter,
- *   formatCommonCriteria?: (commonCriteria: unknown, catalogs: import('./matching-api.js').MatchingCatalogs) => string[],
  * }} [props]
  */
-export function MatchPage({ matchingApi, formatCommonCriteria } = {}) {
+export function MatchPage({ matchingApi } = {}) {
   const flow = useMatchingFlow({ matchingApi });
+  const pageRef = useRef(/** @type {HTMLElement|null} */ (null));
+
+  useEffect(() => {
+    if (flow.phase === 'loading') return;
+    const heading = pageRef.current?.querySelector(
+      flow.phase === 'criteria' ? '#match-criteria-heading' : 'h1[tabindex]',
+    );
+    if (heading instanceof HTMLElement) heading.focus({ preventScroll: true });
+  }, [flow.phase, flow.longWaitVisible, flow.proposal?.acceptedByMe]);
 
   return (
-    <section className="ck-match-page" data-screen-id="SC-05">
-      <h1 className="sr-only">Tìm bạn luyện nói</h1>
-
+    <section
+      ref={pageRef}
+      className={`ck-match-page${flow.phase !== 'criteria' && flow.phase !== 'loading' ? ' ck-match-page--stage' : ''}`}
+      data-screen-id="SC-05"
+    >
       {flow.phase === 'loading' ? (
-        <Dialog
-          open
-          friendly
-          size="compact"
-          align="center"
-          title="Tìm bạn luyện nói"
-          className="ck-match-dialog ck-match-dialog--compact"
-          footerClassName="ck-match-dialog__footer-center"
-          closeLabel="Về trang chủ"
-          onClose={flow.goHome}
-          footer={
+        <PracticePending
+          active="match"
+          message="Đang đồng bộ lượt luyện của bạn…"
+        >
+          {flow.notice ? <MatchNoticeBanner notice={flow.notice} /> : null}
+          {flow.notice ? (
             <Button variant="ghost" onClick={flow.goHome}>
               Về trang chủ
             </Button>
-          }
-        >
-          <div className="ck-match-ended">
-            {!flow.notice ? (
-              <div role="status" aria-live="polite">
-                <p className="ck-match-ended__subtitle">
-                  Đang kiểm tra trạng thái ghép bạn của bạn…
-                </p>
-              </div>
-            ) : null}
-            {flow.notice ? (
-              <div className="w-full text-left">
-                <MatchNoticeBanner notice={flow.notice} />
-              </div>
-            ) : null}
-          </div>
-        </Dialog>
+          ) : null}
+        </PracticePending>
       ) : null}
 
       {flow.phase === 'busyOther' ? <BusyOtherView flow={flow} /> : null}
       {flow.phase === 'criteria' ? <CriteriaView flow={flow} /> : null}
-      {flow.phase === 'searching' ? <SearchingView flow={flow} /> : null}
-      {flow.phase === 'proposal' ? (
-        <ProposalView flow={flow} formatCommonCriteria={formatCommonCriteria} />
+      {flow.phase === 'searching' ? (
+        <SearchingView
+          flow={flow}
+          onEditCriteria={() => void flow.editCriteriaFromSearch()}
+        />
       ) : null}
-      {flow.phase === 'ended' ? <EndedView flow={flow} /> : null}
+      {flow.phase === 'proposal' ? <ProposalView flow={flow} /> : null}
+      {flow.phase === 'ended' ? (
+        <EndedView flow={flow} onReturnToCriteria={flow.returnToCriteria} />
+      ) : null}
     </section>
   );
 }

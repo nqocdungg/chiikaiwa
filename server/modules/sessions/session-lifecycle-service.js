@@ -4,6 +4,8 @@ import { connectDatabase } from '../../persistence/database.js';
 import { incrementLifetimeCounter } from '../statistics/statistics-repository.js';
 import {
   CONNECTION_TIMEOUT_MS,
+  firstDrawDeadline,
+  resumeCardClock,
   sessionClocks,
   sessionDeadline,
 } from './session-clock.js';
@@ -30,7 +32,12 @@ export async function endSession(doc, at, reason, session) {
           version: (doc.screenShare?.version ?? 0) + 1,
         },
       },
-      $unset: { activeSince: '', selectionRunningSince: '', pendingAction: '' },
+      $unset: {
+        activeSince: '',
+        selectionRunningSince: '',
+        firstDrawRunningSince: '',
+        pendingAction: '',
+      },
       $inc: { version: 1 },
     },
     { session, returnDocument: 'after' },
@@ -106,7 +113,34 @@ export async function reconcileSessionDeadline(doc, at, session) {
   if (doc.status === 'ended') return doc;
   // An expired lease still needs a new presence snapshot before clocks are trusted.
   if (doc.presenceCheck) throw mediaUnavailable();
-  const deadline = sessionDeadline(doc);
+  let deadline = sessionDeadline(doc);
+  const drawDeadline = firstDrawDeadline(doc);
+  if (
+    drawDeadline &&
+    drawDeadline <= at &&
+    (!deadline || drawDeadline < deadline.at)
+  ) {
+    const db = await connectDatabase();
+    const updated = await db.collection('practice_sessions').findOneAndUpdate(
+      { _id: doc._id, version: doc.version, status: 'active' },
+      {
+        $set: {
+          selectionRunningSince: drawDeadline,
+          firstDrawRemainingMs: 0,
+          updatedAt: drawDeadline,
+        },
+        $unset: { deckVersionId: '', firstDrawRunningSince: '' },
+        $inc: { version: 1 },
+      },
+      { session, returnDocument: 'after' },
+    );
+    if (!updated) throw sessionVersionConflict();
+    await db
+      .collection('session_cards')
+      .deleteMany({ sessionId: doc._id, status: 'faceDown' }, { session });
+    doc = updated;
+    deadline = sessionDeadline(doc);
+  }
   return deadline && deadline.at <= at
     ? endSession(doc, deadline.at, deadline.reason, session)
     : doc;
@@ -199,6 +233,10 @@ export function createSessionPresenceConsumer({
       }
       return;
     }
+    if (reconciled.version !== after.version) {
+      before = { ...reconciled, presence: before.presence };
+      after = { ...reconciled, presence: after.presence };
+    }
     if (reason === 'room.finished' && roomEmpty) {
       after = {
         ...after,
@@ -242,7 +280,7 @@ export function createSessionPresenceConsumer({
       Object.assign(set, sessionClocks(before, transitionAt), {
         activeSince: checkedAt,
       });
-      if (!before.deckVersionId) set.selectionRunningSince = checkedAt;
+      Object.assign(set, resumeCardClock(before, checkedAt));
       unset.pendingAction = '';
     } else if (
       bothConnected &&
@@ -310,8 +348,7 @@ export function createSessionPresenceConsumer({
         if (guard.modifiedCount !== 1) throw sessionVersionConflict();
       }
       Object.assign(set, { status: 'active', activeSince: checkedAt });
-      if (!after.deckVersionId) set.selectionRunningSince = checkedAt;
-      else unset.selectionRunningSince = '';
+      Object.assign(set, resumeCardClock(after, checkedAt));
       // Only first admission chooses a controller and counts a started session.
       // Recovery opens a new active interval using the persisted paused clocks.
       if (!before.startedAt) {
@@ -330,6 +367,7 @@ export function createSessionPresenceConsumer({
       Object.assign(unset, {
         activeSince: '',
         selectionRunningSince: '',
+        firstDrawRunningSince: '',
         pendingAction: '',
       });
     }

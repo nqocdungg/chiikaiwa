@@ -109,6 +109,7 @@ function createLiveRoomProp() {
       ],
       activeDurationMs: 120000,
       selectionRemainingMs: 0,
+      screenShare: { state: /** @type {'idle'} */ ('idle') },
     },
     messages: [],
     media: /** @type {any} */ ({
@@ -133,8 +134,13 @@ function createLiveRoomProp() {
     error: '',
     mediaError: '',
     connecting: false,
+    connectionStep: null,
     leaving: false,
     accessDenied: false,
+    screenShare: { action: null },
+    claimScreen: vi.fn(),
+    stopScreen: vi.fn(),
+    accessStatus: null,
     connect: vi.fn(),
     leave,
     refresh,
@@ -439,6 +445,12 @@ describe('FE-013 Safety flows (SC-17 Report/Block & SC-18 Block List)', () => {
     );
 
     expect(await screen.findByText(/An Nhiên/)).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Buổi luyện đã kết thúc' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Quay lại lịch sử' }),
+    ).toHaveAttribute('href', '/history');
     expect(screen.getByText('3 phút 05 giây')).toBeVisible();
     expect(getSpy).toHaveBeenCalledWith(`/sessions/${SESSION_ID}/summary`, {
       signal: expect.any(AbortSignal),

@@ -115,7 +115,7 @@ export function useLibraryWrite(keepIntent) {
         setError('Chưa xác nhận được kết quả. Hãy bấm lại để thử tiếp.');
       } else if (
         err instanceof ApiError &&
-        (err.isVersionConflict() || err.status === 404)
+        (err.isVersionConflict() || [404, 410].includes(err.status))
       ) {
         setError('Trạng thái đã thay đổi. Danh sách đang được tải lại.');
         refresh();

@@ -182,7 +182,7 @@ export async function issueMediaToken(
       // has expired media rights; outsiders still receive RESOURCE_NOT_FOUND.
       await readPermission(db, id, identity, now());
     }
-    await reconcileSession(id, identity, now);
+    await reconcileSession(id, identity, now, { waitForPresence: true });
     const before = await readPermission(db, id, identity, now());
     const expiresAt = new Date(Math.floor(before.deadline / 1000) * 1000);
     if (expiresAt <= now())
@@ -198,7 +198,7 @@ export async function issueMediaToken(
     if (identity.actorKey !== currentIdentity.actorKey) {
       throw sessionExpired('Danh tính đã thay đổi.');
     }
-    await reconcileSession(id, currentIdentity, now);
+    await reconcileSession(id, currentIdentity, now, { waitForPresence: true });
     const after = await readPermission(db, id, currentIdentity, now());
     if (
       after.session.version !== before.session.version ||

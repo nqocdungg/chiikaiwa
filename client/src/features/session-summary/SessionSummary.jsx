@@ -36,7 +36,7 @@ function duration(milliseconds) {
   return `${minutes} phút ${String(seconds % 60).padStart(2, '0')} giây`;
 }
 
-/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
+/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, showHistoryLink?: boolean, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
 export function SessionSummary({
   sessionId: propSessionId,
   summary,
@@ -53,6 +53,7 @@ export function SessionSummary({
   onAssessmentSave,
   safetyNotice = '',
   onOpenSafety,
+  showHistoryLink = false,
   phase,
   scenarioTitle = '',
   outcomes = [],
@@ -83,18 +84,32 @@ export function SessionSummary({
   const members = session.members ?? [];
   const deckVersionId = session.deckVersionId;
   const sessionId = propSessionId ?? '';
+  const hasPractice = drawnCards.length > 0;
   return (
-    <main className="ck-summary" data-screen-id="SC-10">
+    <main className="ck-summary ck-scroll-region" data-screen-id="SC-10">
+      {showHistoryLink ? (
+        <Link className="ck-summary-back" to="/history">
+          <span aria-hidden="true">←</span> Quay lại lịch sử
+        </Link>
+      ) : null}
       <header className="ck-summary-hero">
         <div className="ck-summary-art" aria-hidden="true">
           <Friends />
         </div>
-        <div>
+        <div className="ck-summary-hero__copy">
           <p className="ck-summary-kicker" lang="ja">
             おつかれさま！
           </p>
-          <h1>Một cuộc trò chuyện thật vui!</h1>
-          <p>Bạn vừa hoàn thành thêm một buổi luyện nói.</p>
+          <h1>
+            {hasPractice
+              ? 'Một cuộc trò chuyện thật vui!'
+              : 'Buổi luyện đã kết thúc'}
+          </h1>
+          <p>
+            {hasPractice
+              ? 'Cùng nhìn lại những điều bạn đã luyện và lưu lại.'
+              : 'Bạn có thể xem lại lý do kết thúc và ghi chú của mình.'}
+          </p>
         </div>
       </header>
 
@@ -112,18 +127,19 @@ export function SessionSummary({
                 key={member.actorKey}
                 name={member.displayName}
                 size={48}
+                toneKey={member.actorKey}
               />
             ))}
           </div>
           <div>
-            <span>Thành viên phiên</span>
+            <span>Cùng tham gia phiên</span>
             <strong>
               {members.map((member) => member.displayName).join(' · ')}
             </strong>
           </div>
         </div>
         <dl>
-          <div>
+          <div className="ck-summary-overview__duration">
             <dt>Thời lượng thực tế</dt>
             <dd>{duration(session.activeDurationMs)}</dd>
           </div>
@@ -351,7 +367,7 @@ export function SessionSummary({
 
       <nav className="ck-summary-actions" aria-label="Học tiếp sau phiên">
         {deckVersionId && (
-          <>
+          <div className="ck-summary-actions__study">
             <Link
               className="ck-button ck-button--secondary"
               to={`/topics/${encodeURIComponent(deckVersionId)}`}
@@ -373,23 +389,25 @@ export function SessionSummary({
             >
               Luyện quiz
             </Link>
-          </>
+          </div>
         )}
-        <Link className="ck-button ck-button--secondary" to="/saved">
-          Kiến thức đã lưu
-        </Link>
-        {onOpenSafety ? (
-          <Button
-            variant="secondary"
-            leadingIcon={<Icon name="shield" size={18} />}
-            onClick={onOpenSafety}
-          >
-            Báo cáo / Chặn đối tác
+        <div className="ck-summary-actions__other">
+          <Link className="ck-button ck-button--secondary" to="/saved">
+            Kiến thức đã lưu
+          </Link>
+          {onOpenSafety ? (
+            <Button
+              variant="secondary"
+              leadingIcon={<Icon name="shield" size={18} />}
+              onClick={onOpenSafety}
+            >
+              Báo cáo / Chặn đối tác
+            </Button>
+          ) : null}
+          <Button variant="ghost" onClick={onHome}>
+            Về trang chính
           </Button>
-        ) : null}
-        <Button variant="ghost" onClick={onHome}>
-          Về trang chính
-        </Button>
+        </div>
       </nav>
     </main>
   );
