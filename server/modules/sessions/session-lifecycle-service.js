@@ -69,16 +69,33 @@ export async function endSession(doc, at, reason, session) {
       { session },
     );
     if (member.kind === 'guest') {
+      const guestId = new ObjectId(member.actorKey.slice(6));
+      const guest = await db
+        .collection('guest_sessions')
+        .findOne(
+          { _id: guestId, practiceSessionId: doc._id, status: 'active' },
+          { session },
+        );
+      if (!guest) continue;
+      const expiresAt = new Date(
+        Math.min(
+          at.getTime() + 900_000,
+          guest.expiresAt instanceof Date
+            ? guest.expiresAt.getTime()
+            : Infinity,
+        ),
+      );
       await db.collection('guest_sessions').updateOne(
         {
-          _id: new ObjectId(member.actorKey.slice(6)),
+          _id: guestId,
           practiceSessionId: doc._id,
           status: 'active',
+          version: guest.version,
         },
         {
           $set: {
-            status: 'summary',
-            expiresAt: new Date(at.getTime() + 900_000),
+            status: expiresAt <= at ? 'expired' : 'summary',
+            expiresAt,
             cleanupState: 'pending',
             updatedAt: at,
           },
