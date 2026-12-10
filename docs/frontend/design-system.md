@@ -36,7 +36,7 @@ Khi bổ sung một màn hình, bắt đầu từ component đang dùng cho cùn
 | Font Auth/Room | Có chữ 7–13px và số lẻ do bản nhập từ Make                   | Dùng cỡ chữ ở mục 4                                                                                    |
 | Frame          | Auth 1463px, Home 1280px, một số Room cũ 1201px              | Chuẩn desktop tham chiếu 1440×900; layout fluid, kiểm tra 1366×768                                     |
 | Quyền chọn bộ  | Mockup có “Bạn điều khiển/Trao quyền”                        | SRS DEC-07 không phân người điều khiển. Cần đồng bộ thiết kế; chưa triển khai cơ chế trao quyền từ ảnh |
-| Timer chọn bộ  | Mockup đồng thời có “0 giây” và “00:00”                      | Không giữ trạng thái hết hạn mà CTA vẫn khả dụng; thời hạn chọn bộ cần nguồn nghiệp vụ xác nhận        |
+| Timer chọn bộ  | Mockup đồng thời có “0 giây” và “00:00”                      | Hiển thị thời gian theo trạng thái phiên; tắt thao tác khi hết hạn trong lúc đồng bộ                   |
 | Flashcard/Quiz | Đánh giá thẻ và chọn câu hỏi quiz                            | Theo SRS: Again/Hard/Good; quiz theo ngân hàng chủ đề, tối đa 5 câu, độc lập FSRS                      |
 | “Bộ riêng”     | Thẻ cá nhân và bộ hội thoại                                  | SRS cho người học tạo thẻ hỏi/đáp riêng; học liệu hội thoại do Admin biên soạn                         |
 | Phụ đề         | Có frame minh họa phụ đề Việt                                | Không tự suy ra đã có STT/dịch; chỉ nối khi phạm vi và dữ liệu được xác nhận                           |
@@ -194,7 +194,7 @@ Không scale toàn bộ UI, không dùng absolute cho các khối nội dung ch�
 - Size default 48px, padding ngang 24px (16px nếu footer hai nút cần gọn), gap 8px, radius 14, icon 20px.
 - Ba size đã có trong Button là compact 44px, default 48px và hero 56px. Đây là kích thước cơ sở trước khi áp style riêng của màn.
 - Đăng nhập và đăng ký dùng Button primary, `appearance="sticker"`, `fullWidth`. Sticker có bảng màu riêng theo variant, viền trắng, highlight và bóng đáy. [Đăng nhập](../../client/src/features/auth/LoginPage.jsx) · [Đăng ký](../../client/src/features/auth/RegisterPage.jsx) · [Style sticker](../../client/src/components/ui/sticker-controls.css)
-- “Tìm bạn luyện nói” ở Home dùng Button primary cỡ hero với lớp `ck-home-action--main`. “Bắt đầu học” ở Kho chủ đề dùng cùng kiểu CTA này. Lấy mẫu tại [Home](../../client/src/features/home/Home.jsx) và [CSS dùng chung cho hai CTA](../../client/src/components/ui/study-studio.css).
+- “Tìm Tomodachi” ở Home dùng Button primary cỡ hero với lớp `ck-home-action--main`. “Bắt đầu học” ở Kho chủ đề dùng cùng kiểu CTA này. Lấy mẫu tại [Home](../../client/src/features/home/Home.jsx) và [CSS dùng chung cho hai CTA](../../client/src/components/ui/study-studio.css).
 - Các thuộc tính của [Button](../../client/src/components/ui/controls.jsx): variant, size, loading, disabled, leadingIcon, trailingIcon, fullWidth.
 - States: default, hover, pressed, focus-visible, disabled, loading. Pressed dịch xuống 2px và giảm bóng, không làm vùng bấm/layout nhảy.
 - Loading giữ chiều rộng, chặn submit lặp. Disabled không chỉ dựa vào opacity quá thấp; không phát handler.
@@ -254,7 +254,7 @@ Badge trình độ dùng [LevelBadge](../../client/src/components/ui/LevelBadge.
 - Tách timer thời lượng phiên, countdown xác nhận ghép và countdown chọn bộ; không dùng chung biến.
 - 30→0 và 9→8 không lệch tâm/giật width. Hiển thị “giây”; không chỉ dùng màu làm dấu hết hạn.
 - Không đọc aria-live mỗi giây; thông báo khi sắp hết/hết giờ, giữ mô tả truy cập được.
-- Đếm ngược chọn bộ chỉ nối khi có quy tắc nghiệp vụ xác nhận. SRS đã có xác nhận ghép 30 giây.
+- Đồng hồ chọn bộ và bốc lá đầu dùng thời gian còn lại từ Session. Dùng Dialog cho nhắc chọn ở phút thứ 5 và thông báo kết thúc ở phút thứ 15.
 
 ### 7.6. Feedback và component theo domain
 

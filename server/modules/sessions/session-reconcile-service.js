@@ -6,17 +6,22 @@ import {
   connectDatabase,
   withTransaction,
 } from '../../persistence/database.js';
-import { CONNECTION_TIMEOUT_MS, sessionClocks } from './session-clock.js';
+import {
+  CONNECTION_TIMEOUT_MS,
+  resumeCardClock,
+  sessionClocks,
+} from './session-clock.js';
 import { createSessionPresenceConsumer } from './session-lifecycle-service.js';
 import { mediaUnavailable } from './sessions-errors.js';
 
 const consume = createSessionPresenceConsumer();
 
-/** @param {any} doc @param {() => Date} now */
+/** @param {any} doc @param {() => Date} now @param {typeof listMediaParticipants} read @param {boolean} [retryStaleSnapshot] */
 export async function reconcileMediaPresence(
   doc,
   now,
   read = listMediaParticipants,
+  retryStaleSnapshot = true,
 ) {
   if (doc.status === 'ended') return doc;
   const db = await connectDatabase();
@@ -59,7 +64,7 @@ export async function reconcileMediaPresence(
   if (!claimed.modifiedCount) {
     const current = (await sessions.findOne({ _id: doc._id })) ?? doc;
     if (current.presenceCheck)
-      return reconcileMediaPresence(current, now, read);
+      return reconcileMediaPresence(current, now, read, retryStaleSnapshot);
     return current;
   }
   let participants;
@@ -92,21 +97,30 @@ export async function reconcileMediaPresence(
           }),
           $unset: {
             presenceCheck: '',
-            ...(pause && { activeSince: '', selectionRunningSince: '' }),
+            ...(pause && {
+              activeSince: '',
+              selectionRunningSince: '',
+              firstDrawRunningSince: '',
+            }),
           },
         },
         { session, returnDocument: 'after' },
       );
     });
   }
-  return withTransaction(async (session) => {
+  const result = await withTransaction(async (session) => {
     const current = await sessions.findOne({ _id: doc._id }, { session });
-    if (
-      !current ||
-      current.version !== doc.version ||
-      current.presenceCheck?.id !== check.id
-    )
-      throw mediaUnavailable();
+    if (!current) throw mediaUnavailable();
+    if (current.presenceCheck?.id !== check.id) return { stale: current };
+    if (current.version !== doc.version) {
+      await sessions.updateOne(
+        { _id: doc._id, 'presenceCheck.id': check.id },
+        { $unset: { presenceCheck: '', presenceCheckedAt: '' } },
+        { session },
+      );
+      delete current.presenceCheck;
+      return { stale: current };
+    }
     await sessions.updateOne(
       { _id: doc._id, 'presenceCheck.id': check.id },
       { $unset: { presenceCheck: '' } },
@@ -177,9 +191,7 @@ export async function reconcileMediaPresence(
               ? {
                   $set: {
                     activeSince: at,
-                    ...(!resumed.deckVersionId && {
-                      selectionRunningSince: at,
-                    }),
+                    ...resumeCardClock(resumed, at),
                   },
                   $inc: { version: 1 },
                 }
@@ -189,6 +201,14 @@ export async function reconcileMediaPresence(
         );
       }
     }
-    return (await sessions.findOne({ _id: doc._id }, { session })) ?? doc;
+    return {
+      current: (await sessions.findOne({ _id: doc._id }, { session })) ?? doc,
+    };
   });
+  if (result.stale) {
+    if (result.stale.status === 'ended') return result.stale;
+    if (!retryStaleSnapshot) throw mediaUnavailable();
+    return reconcileMediaPresence(result.stale, now, read, false);
+  }
+  return result.current;
 }

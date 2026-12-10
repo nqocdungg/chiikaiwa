@@ -139,11 +139,12 @@ export function SessionSummaryPage() {
         return;
       }
       if (!controller.signal.aborted) {
-        if (failure instanceof ApiError && failure.isGuestExpired()) {
+        const status = /** @type {{status?: number}} */ (failure)?.status;
+        if (status === 403 || status === 404 || status === 410) {
           navigate('/expired', { replace: true });
           return;
         }
-        if (failure instanceof ApiError && failure.isAuthRequired()) {
+        if (status === 401) {
           invalidateSession?.(
             'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
           );
@@ -363,6 +364,7 @@ export function SessionSummaryPage() {
         }}
         onAssessmentSave={() => void saveAssessment()}
         onHome={() => navigate(kind === 'guest' ? '/' : '/home')}
+        showHistoryLink={kind === 'user'}
         safetyNotice={safetyNotice}
         onOpenSafety={partner ? () => setSafetyOpen(true) : undefined}
       />

@@ -468,6 +468,28 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 
 ## Sprint 2
 
+### FE-019 — Giao diện chọn bộ, bốc lá và đồng thuận
+
+- Ngày cập nhật: 2026-12-01
+- Trạng thái: Đã triển khai local, còn nghiệm thu hai client và review nhóm.
+- PR: Chưa có; nhánh `feature/FE-019-integrate-session-cards` từ `develop`.
+- Đã làm: Nối deck-options có phân trang và scenarioCount, lấy quyền, chọn revision, bốc slot, đề nghị và phản hồi đồng thuận qua API. Tái sử dụng DeckPicker, CardTable, RoleCard và ConsentBanner. Quyền/lá/vai chỉ cập nhật theo DTO đã commit; giữ expectedVersion và key cho retry lỗi mạng. Khóa thao tác khi mất transport của một bên, reconnect, lỗi đồng bộ hoặc đang gửi. Giữ GET theo session.updated và polling/backoff hiện có; không thêm thư viện.
+- File liên quan: `client/src/features/kaiwa/use-session-cards.js`, `components/LiveSessionCards.jsx`, `KaiwaRoom.jsx`, `use-session-room.js` và các component phòng.
+- Kiểm chứng: npm run check đạt format/lint/typecheck, 713 ca unit/HTTP/component, 406 integration và build trước bản sửa khóa transport. Sau bản sửa, 22 ca mục tiêu đạt; typecheck/lint đạt. Visual QA component chọn bộ và thẻ vai/bản dịch/đồng thuận trên trình duyệt local với fixture, chưa nghiệm thu toàn phòng. Build có cảnh báo chunk lớn.
+- Review: Đã sửa phát hiện khóa thao tác khi đối tác mất transport trước webhook/poll, có test hồi quy.
+- Tiếp theo: AT-06/07 trên hai client với API/LiveKit thật, kiểm claim race, retry, mất event, reconnect và vai riêng; kiểm toàn phòng ở 1440×900, 1366×768, keyboard và nội dung dài. Reviewer theo Task Handoff là Hạnh Nhi; cần PR/CI và đối chiếu dependencies BE-022, FE-004, BE-017 trước Done.
+
+### FE-014 — Giao diện chia sẻ màn hình
+
+- Ngày cập nhật: 2026-12-03.
+- Trạng thái: Đã triển khai trên nhánh `feature/FE-014-screen-share`. Chờ nghiệm thu LiveKit thật.
+- PR: Chưa có.
+- Đã làm: Nối claim/release BE-017 và đối soát Session vào SC-08. Nút **Chia sẻ** mở hộp chọn ngay và đợi quyền phát. Khung video theo tỷ lệ nguồn, có chế độ toàn màn hình và giữ vai, chat, nút rời phòng trong bố cục thường. Màn chuẩn bị xin quyền micrô và camera khi bật thiết bị, rồi dùng lại các track đã chọn sau khi vào phòng.
+- File liên quan: `client/src/features/kaiwa/`, `client/src/demo/RoomPreview.jsx`, `client/src/styles/ui.css`, `tests/client/session-room.test.jsx`, `tests/client/media-room.test.js`. [Hướng dẫn chạy LiveKit local](development/local.md#livekit-khi-chạy-local)
+- Kiểm chứng: `npm test` đạt 746 ca. Lint, typecheck và build đạt. Các ca client kiểm tra thứ tự hộp chọn, claim và publish, thay đổi tỷ lệ nguồn, toàn màn hình và xin quyền thiết bị trước khi kết nối. Cần ghi kết quả nghiệm thu LiveKit trên hai client.
+- Tiếp theo: Chạy AT-05/AV-03 với hai client và LiveKit test project. Xác nhận evidence dependencies và review với Minh Xuân trước Done.
+- Lưu ý: `npm run check` dừng ở lỗi Prettier có sẵn tại `server/modules/sessions/media-token-service.js`. API release nhận actor và idempotency key. Request release cũ đã gửi có thể trùng với grant mới của cùng actor, cần kiểm riêng khi nghiệm thu hai tab.
+
 ### DATA-003 — Biên soạn dữ liệu seed tình huống và quiz N3
 
 - Ngày cập nhật: 2026-11-21
@@ -685,3 +707,17 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Nạp đủ N1–N5 trên replica set local. Danh mục hoạt động có 20 bộ, 60 tình huống, 403 mục kiến thức và 501 câu quiz.
 - Chuyển con trỏ xuất bản theo nhánh B, giữ revision và tham chiếu lịch sử. CLI mặc định dry-run. Áp dụng demo local có backup và kiểm tra chạy lặp.
 - Đã nạp v3 lên Atlas development `chiikaiwa_dev` sau dry-run và thử phục hồi backup. Xác nhận đủ năm cấp và giữ nguyên revision cũ, mục đã lưu, nguồn đã lưu và quiz. Xem [báo cáo reseed v3](qa/reseed-v3-report.md).
+
+### FE-022 — Giao diện quản trị vận hành (SC-19, UF-13)
+
+- **Tài khoản** — Chọn trạng thái để lọc, dùng **Xem thêm** để lấy trang kế tiếp. Chọn **Xem chi tiết** để kiểm tra tên, email, mã và trạng thái, rồi chọn **Khóa** hoặc **Mở khóa** và xác nhận. Dòng **Tài khoản của bạn** chỉ cho xem. Hủy để quay về danh sách.
+- **Kho học liệu** — Dùng **Trước/Sau** để chuyển từng trang tối đa 20 mục. Lọc nhanh chỉ áp dụng trong trang hiện tại. Mở **Chỉnh sửa** rồi **Quay lại danh sách** để trở về trang và bộ lọc trước đó.
+- **Hồ sơ của tôi** — Mở menu tài khoản góc phải để xem thông tin của chính Admin hoặc đăng xuất. Nhấn Escape để đóng hộp thoại và trả focus về nút tài khoản.
+- **Báo cáo** — Chọn **Xem báo cáo**, đọc lý do và kết quả hiện có, chọn trạng thái rồi **Lưu kết quả**. Kết quả xử lý là trường tùy chọn, tối đa 2.000 ký tự. Các mã người dùng và phiên chỉ là thông tin của báo cáo.
+- **Thống kê** — Hiển thị bốn bộ đếm toàn thời gian từ API. Khi dữ liệu chưa sẵn sàng, dùng **Thử lại**. Số 0 chỉ xuất hiện khi API trả bộ đếm hợp lệ.
+- Khi xung đột phiên bản, danh sách tải lại. Mở lại bản ghi và xem phiên bản hiện hành trước khi quyết định. Khi mất phản hồi, thử lại thao tác đang mở để dùng lại khóa idempotency. Thông tin quản trị viên và đăng xuất nằm ở góc phải vùng nội dung.
+- Kiểm chứng cục bộ trên Edge headless với Express và MongoDB replica set tạm: khóa/mở khóa tài khoản, xung đột 409 giữ nguyên dữ liệu, cập nhật báo cáo đã có kết quả, thống kê 503 và thử lại thành công, chiều rộng 375 px, truy cập khi chưa đăng nhập. Kiểm tra riêng editor bộ chủ đề đã xuất bản khi thiếu nháp: mở từ danh sách, vào URL trực tiếp và tải lại đều hiện nội dung của revision. Test component kiểm tra thêm nguồn nháp và bảo toàn các tham chiếu khi lưu.
+- Kiểm chứng: `npm run check` đạt với 728 unit/HTTP/component tests, 406 integration tests và build. Vite cảnh báo kích thước chunk trên 500 kB.
+- Kiểm tra bổ sung trên Edge 1440 px và 375 px với API thật, database thử riêng: chi tiết tài khoản, chặn tự khóa, hủy xác nhận, hồ sơ chỉ đọc, focus bàn phím, chuyển trang và giữ trang sau khi quay lại từ editor.
+- Kiểm tra bàn phím sau cập nhật tài khoản và báo cáo: focus về nút xem của bản ghi, hoặc bộ lọc trạng thái khi bản ghi ra khỏi danh sách. Kho học liệu chỉ mời tạo mục đầu tiên khi API trả trang đầu rỗng, hết cursor và không có bộ lọc.
+- Chờ người duyệt cuối đối chiếu Task Handoff và nghiệm thu.

@@ -291,7 +291,10 @@ describe('FE-009 Auth Screens (/login, /register) & Logout Flow', () => {
       });
 
       expect(
-        await screen.findByRole('heading', { name: 'Bộ thẻ cá nhân' }),
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'Góc thẻ của mình',
+        }),
       ).toBeVisible();
     });
 
@@ -332,7 +335,7 @@ describe('FE-009 Auth Screens (/login, /register) & Logout Flow', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
       expect(
-        await screen.findByRole('heading', { name: 'Khu vực quản trị' }),
+        await screen.findByRole('heading', { name: 'Quản lý' }),
       ).toBeVisible();
     });
 
@@ -706,7 +709,10 @@ describe('FE-009 Auth Screens (/login, /register) & Logout Flow', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
       expect(
-        await screen.findByRole('heading', { name: 'Bộ thẻ cá nhân' }),
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'Góc thẻ của mình',
+        }),
       ).toBeVisible();
 
       setPrivateCache('late-logout-cache', 'private');

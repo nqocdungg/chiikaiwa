@@ -6,7 +6,7 @@ export function LeaveDialog({
   onCancel,
   onConfirm,
   pending = false,
-  partnerName = 'Haru',
+  partnerName,
   hasPendingNote = false,
 }) {
   return (
@@ -14,17 +14,28 @@ export function LeaveDialog({
       open
       appearance="sticker"
       align="center"
+      footerClassName="ck-leave-actions"
       onClose={onCancel}
       title="Rời phòng cho cả hai?"
-      description={`Phiên luyện của bạn và ${partnerName} sẽ kết thúc.`}
+      description={
+        partnerName
+          ? `Phiên luyện của bạn và ${partnerName} sẽ kết thúc.`
+          : 'Phiên luyện sẽ kết thúc cho cả hai.'
+      }
       footer={
         <>
-          <Button appearance="sticker" variant="secondary" onClick={onCancel}>
+          <Button
+            appearance="sticker"
+            variant="secondary"
+            size="compact"
+            onClick={onCancel}
+          >
             Ở lại phòng
           </Button>
           <Button
             appearance="sticker"
             variant="danger"
+            size="compact"
             onClick={onConfirm}
             loading={pending}
           >

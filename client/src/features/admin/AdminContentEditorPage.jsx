@@ -54,6 +54,14 @@ export function AdminContentEditorPage() {
   const isNewMode = !routeId;
   const location = useLocation();
   const navigate = useNavigate();
+  const listReturn = {
+    pathname: '/admin/content',
+    search: location.state?.listSearch ?? '',
+  };
+  const listState = {
+    contentCursors: location.state?.contentCursors,
+    contentSearch: location.state?.contentSearch,
+  };
   const auth = useAuth();
   const isMountedRef = useRef(true);
 
@@ -522,7 +530,7 @@ export function AdminContentEditorPage() {
   if (loadError && !isNewMode && !item) {
     return (
       <section className="ck-admin-section">
-        <Link to="/admin/content" className="ck-admin-back-link">
+        <Link to={listReturn} state={listState} className="ck-admin-back-link">
           ← Quay lại danh sách
         </Link>
         <Card>
@@ -550,7 +558,7 @@ export function AdminContentEditorPage() {
       className="ck-admin-section"
     >
       <div>
-        <Link to="/admin/content" className="ck-admin-back-link">
+        <Link to={listReturn} state={listState} className="ck-admin-back-link">
           ← Quay lại danh sách
         </Link>
       </div>
