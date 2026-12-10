@@ -138,7 +138,7 @@
   background: var(--color-surface);
 }
 
-.ck-personal-tabs button {
+.ck-personal .ck-personal-tabs button {
   width: 100%;
   min-width: 0;
   min-height: var(--control-height);
@@ -146,9 +146,8 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-weight: 800;
+  color: var(--color-text);
+  font: 700 var(--font-size-body) / var(--line-height-body) var(--font-body);
   cursor: pointer;
 }
 
@@ -168,22 +167,22 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.ck-personal-create.ck-icon-button {
+.ck-personal-create.ck-button {
   border-color: var(--color-border);
   background: transparent;
   color: var(--color-accent);
 }
-.ck-personal-create.ck-icon-button:hover:not(:disabled) {
+.ck-personal-create.ck-button:hover:not(:disabled) {
   border-color: var(--color-accent);
   background: var(--color-selected);
   color: var(--color-accent);
 }
-.ck-personal-create.ck-icon-button:focus-visible {
+.ck-personal-create.ck-button:focus-visible {
   border-color: var(--color-accent);
   background: var(--color-selected);
 }
-.ck-personal-delete-icon.ck-icon-button:hover:not(:disabled),
-.ck-personal-delete-icon.ck-icon-button:focus-visible {
+.ck-personal-create.ck-buttonn:hover:not(:disabled),
+.ck-personal-create.ck-button:focus-visible {
   border-color: var(--color-danger);
   background: var(--color-danger-bg);
   color: var(--color-danger);
@@ -193,6 +192,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-6);
+  margin-top: var(--space-3);
 }
 
 .ck-personal-deck {

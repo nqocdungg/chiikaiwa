@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
-import { Button, IconButton } from '../../components/ui/controls.jsx';
+import { Button, Icon, IconButton } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { Input } from '../../components/ui/forms.jsx';
 import { ApiError } from '../../services/errors.js';
@@ -281,17 +281,20 @@ export function PersonalDecksPage() {
             </p>
           </div>
           <div className="ck-personal-toolbar-actions">
-            <IconButton
-              name="plus"
-              label={tab === 'decks' ? 'Tạo bộ mới' : 'Tạo thẻ mới'}
-              className="ck-personal-create"
-              disabled={pending}
-              onClick={() =>
-                openAction({
-                  kind: tab === 'decks' ? 'createDeck' : 'createManual',
-                })
-              }
-            />
+            
+<Button
+  variant="ghost"
+  leadingIcon={<Icon name="plus" size={18} />}
+  className="ck-personal-create"
+  disabled={pending}
+  onClick={() =>
+    openAction({
+      kind: tab === 'decks' ? 'createDeck' : 'createManual',
+    })
+  }
+>
+  {tab === 'decks' ? 'Tạo bộ mới' : 'Tạo thẻ mới'}
+</Button>
             {(decks.data?.some((deck) => deletingDecks.has(deck.id)) ||
               manuals.data?.some((card) => deletingManuals.has(card.id))) && (
               <Button
