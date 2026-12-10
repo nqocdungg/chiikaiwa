@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { SessionRoom } from './features/kaiwa/SessionRoom.jsx';
 import { Link, Outlet, Route, Routes, useLocation } from 'react-router';
 import { LearningLayout } from './components/layout/LearningLayout.jsx';
@@ -14,7 +14,7 @@ import {
   InvitationRoute,
   ProtectedRoute,
   PublicOnlyRoute,
-  SessionMemberRoute,
+  SessionRoute,
 } from './components/RouteGuards.jsx';
 import {
   AdminTopicCreate,
@@ -37,6 +37,13 @@ import { MatchPage } from './features/matching/MatchPage.jsx';
 import { ProfilePage } from './features/profile/ProfilePage.jsx';
 import { BlockListPage } from './features/safety/BlockListPage.jsx';
 import { SessionSummaryPage } from './features/session-summary/SessionSummaryPage.jsx';
+import { AdminContentEditorPage } from './features/admin/AdminContentEditorPage.jsx';
+import { AdminContentListPage } from './features/admin/AdminContentListPage.jsx';
+import {
+  AdminOperations,
+  AdminStatistics,
+} from './features/admin/AdminOperations.jsx';
+import { AdminLayout } from './features/admin/AdminLayout.jsx';
 import { QuizEntryPage } from './features/quiz/QuizEntryPage.jsx';
 import { QuizPage } from './features/quiz/QuizPage.jsx';
 import { PersonalDecksPage } from './features/personal-decks/PersonalDecksPage.jsx';
@@ -97,12 +104,21 @@ function RouteShell({
  */
 export function App({ skipInitialAuthCheck = false } = {}) {
   const location = useLocation();
+  const [enteredRoomKey, setEnteredRoomKey] = useState('');
+  const onRoomReady = useCallback(
+    () => setEnteredRoomKey(location.key),
+    [location.key],
+  );
   useEffect(() => {
     activeLocationRef.current = location;
   }, [location]);
   const { pathname } = location;
 
   const isRoom = /^\/room\//u.test(pathname);
+  const roomBackground =
+    isRoom && location.key !== enteredRoomKey
+      ? location.state?.roomBackground
+      : undefined;
   if (RoomPreview && pathname === '/__dev/room') {
     return (
       <Suspense fallback={null}>
@@ -133,8 +149,8 @@ export function App({ skipInitialAuthCheck = false } = {}) {
 
   return (
     <AuthProvider skipInitialCheck={skipInitialAuthCheck}>
-      <div className={`ck-app ${isRoom ? 'ck-app--room ck-room-view' : ''}`}>
-        <Routes>
+      <div className={!isRoom || roomBackground ? 'ck-app' : undefined}>
+        <Routes location={roomBackground}>
           {/* SC-01: Public Landing */}
           <Route path="/" element={<Landing />} />
 
@@ -162,16 +178,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             </Route>
           </Route>
 
-          <Route element={<SessionMemberRoute />}>
-            <Route
-              path="/room/:sessionId"
-              element={
-                <div className="ck-room-route">
-                  <SessionRoom />
-                </div>
-              }
-            />
-          </Route>
+          <Route path="/room/*" element={<></>} />
 
           {/* SC-15: Quiz flow (U, G) — standalone focused layout */}
           <Route element={<ProtectedRoute allowedRoles={['U', 'G']} />}>
@@ -237,12 +244,44 @@ export function App({ skipInitialAuthCheck = false } = {}) {
               />
             </Route>
 
-            {/* SC-07, SC-08, SC-10: Session Member routes (M) — verified with backend */}
-            <Route element={<SessionMemberRoute />}>
+            {/* SC-10: Session summary */}
+            <Route element={<SessionRoute />}>
               <Route
                 path="/sessions/:sessionId/summary"
                 element={<SessionSummaryPage />}
               />
+            </Route>
+          </Route>
+
+          {/* SC-19: Admin area (A) */}
+          <Route element={<ProtectedRoute allowedRoles={['A']} />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route
+                index
+                element={
+                  <>
+                    <Link to="/admin/content/topics">Quản lý chủ đề</Link>
+                    <AdminContentListPage />
+                  </>
+                }
+              />
+              <Route path="content/topics">
+                <Route index element={<AdminTopicList />} />
+                <Route path="new" element={<AdminTopicCreate />} />
+                <Route path=":topicId" element={<AdminTopicEdit />} />
+              </Route>
+              <Route path="content" element={<AdminContentListPage />} />
+              <Route path="content/new" element={<AdminContentEditorPage />} />
+              <Route path="content/:id" element={<AdminContentEditorPage />} />
+              <Route
+                path="users"
+                element={<AdminOperations key="users" users />}
+              />
+              <Route
+                path="reports"
+                element={<AdminOperations key="reports" users={false} />}
+              />
+              <Route path="statistics" element={<AdminStatistics />} />
             </Route>
           </Route>
 
@@ -253,35 +292,6 @@ export function App({ skipInitialAuthCheck = false } = {}) {
               </main>
             }
           >
-            {/* SC-19: Admin area (A) */}
-            <Route element={<ProtectedRoute allowedRoles={['A']} />}>
-              <Route
-                path="/admin/*"
-                element={
-                  <RouteShell screenId="SC-19" title="Khu vực quản trị">
-                    <Link
-                      className="mt-4 inline-block underline"
-                      to="/admin/content/topics"
-                    >
-                      Quản lý chủ đề
-                    </Link>
-                  </RouteShell>
-                }
-              />
-              <Route
-                path="/admin/content/topics"
-                element={
-                  <RouteShell screenId="SC-19" title="Quản lý chủ đề">
-                    <Outlet />
-                  </RouteShell>
-                }
-              >
-                <Route index element={<AdminTopicList />} />
-                <Route path="new" element={<AdminTopicCreate />} />
-                <Route path=":topicId" element={<AdminTopicEdit />} />
-              </Route>
-            </Route>
-
             {/* SC-20: Expired / Notice */}
             <Route
               path="/expired"
@@ -317,6 +327,24 @@ export function App({ skipInitialAuthCheck = false } = {}) {
           </Route>
         </Routes>
       </div>
+      {isRoom && (
+        <div
+          className={`ck-app ck-app--room ck-room-view${roomBackground ? ' ck-room-overlay' : ''}`}
+        >
+          <Routes>
+            <Route element={<SessionRoute />}>
+              <Route
+                path="/room/:sessionId"
+                element={
+                  <div className="ck-room-route">
+                    <SessionRoom onRoomReady={onRoomReady} />
+                  </div>
+                }
+              />
+            </Route>
+          </Routes>
+        </div>
+      )}
     </AuthProvider>
   );
 }

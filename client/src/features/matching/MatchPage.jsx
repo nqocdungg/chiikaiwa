@@ -591,7 +591,7 @@ function CriteriaView({ flow }) {
                 loading={isSubmitting}
                 leadingIcon={<Icon name="search" size={18} />}
               >
-                Tìm bạn luyện
+                Tìm Tomodachi
               </Button>
             </div>
           </section>

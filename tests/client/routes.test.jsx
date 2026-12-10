@@ -1,6 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { App } from '../../client/src/App.jsx';
 import { api } from '../../client/src/services/api-client.js';
@@ -126,21 +133,33 @@ describe('Route protection, direct URL navigation and refresh', () => {
   it.each(['/admin', '/home'])(
     'shows the admin area to an admin opening %s',
     async (path) => {
-      vi.spyOn(api, 'get').mockImplementationOnce(async () => ({
-        data: {
-          kind: 'user',
-          user: {
-            id: 'admin1',
-            email: 'admin@test.com',
-            displayName: 'Admin',
-            role: 'admin',
-            status: 'active',
-            version: 1,
-          },
-        },
-        meta: {},
-        epoch: getIdentityEpoch(),
-      }));
+      vi.spyOn(api, 'get').mockImplementation(async (requestPath) => {
+        if (requestPath === '/auth/me') {
+          return {
+            data: {
+              kind: 'user',
+              user: {
+                id: 'admin1',
+                email: 'admin@test.com',
+                displayName: 'Admin',
+                role: 'admin',
+                status: 'active',
+                version: 1,
+              },
+            },
+            meta: {},
+            epoch: getIdentityEpoch(),
+          };
+        }
+        if (requestPath.startsWith('/admin/content')) {
+          return {
+            data: { items: [], nextCursor: null },
+            meta: {},
+            epoch: getIdentityEpoch(),
+          };
+        }
+        throw new Error(`Unexpected GET ${requestPath}`);
+      });
 
       render(
         <MemoryRouter initialEntries={[path]}>
@@ -149,12 +168,12 @@ describe('Route protection, direct URL navigation and refresh', () => {
       );
 
       expect(
-        await screen.findByRole('heading', { name: 'Khu vực quản trị' }),
+        await screen.findByRole('heading', { name: 'Kho học liệu quản trị' }),
       ).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Quản lý' })).toBeVisible();
       expect(
-        screen.queryByRole('button', { name: 'Tìm bạn luyện nói' }),
+        screen.queryByRole('button', { name: 'Tìm Tomodachi' }),
       ).toBeNull();
-      expect(api.get).toHaveBeenCalledTimes(1);
     },
   );
 
@@ -238,61 +257,153 @@ describe('Route protection, direct URL navigation and refresh', () => {
     ).toBeVisible();
   });
 
-  it('verifies session membership with backend before allowing access to /room/:sessionId', async () => {
-    const getSpy = vi
-      .spyOn(api, 'get')
-      .mockImplementationOnce(async () => ({
-        data: {
-          kind: 'user',
-          user: {
-            id: 'u1',
-            email: 'user@test.com',
-            displayName: 'Test',
-            role: 'learner',
-            status: 'active',
-            version: 1,
+  it.each(['/room/507f1f77bcf86cd799439011', '/invitation'])(
+    'verifies membership before enabling join from %s',
+    async (startPath) => {
+      const sessionId = '507f1f77bcf86cd799439011';
+      const sessionPath = `/sessions/${sessionId}`;
+      /** @type {(() => void)|undefined} */
+      let releaseSession;
+      const pendingSession = new Promise((resolve) => {
+        releaseSession = () => resolve(undefined);
+      });
+      const getSpy = vi
+        .spyOn(api, 'get')
+        .mockImplementationOnce(async () => ({
+          data: {
+            kind: 'user',
+            user: {
+              id: 'u1',
+              email: 'user@test.com',
+              displayName: 'Test',
+              role: 'learner',
+              status: 'active',
+              version: 1,
+            },
           },
-        },
-        meta: {},
-        epoch: getIdentityEpoch(),
-      }))
-      .mockImplementationOnce(async () => ({
-        data: {
-          id: '507f1f77bcf86cd799439011',
-          status: 'active',
-          version: 1,
-        },
-        meta: {},
-        epoch: getIdentityEpoch(),
-      }))
-      .mockImplementation(async () => ({
-        data: {
-          id: '507f1f77bcf86cd799439011',
-          status: 'active',
-          version: 1,
-          members: [
-            { actorKey: 'user:u1', displayName: 'Test' },
-            { actorKey: 'user:u2', displayName: 'Partner' },
-          ],
-          activeDurationMs: 0,
-          selectionRemainingMs: 60000,
-          slots: [],
-          screenShare: { state: 'idle' },
-        },
-        meta: {},
-        epoch: getIdentityEpoch(),
-      }));
+          meta: {},
+          epoch: getIdentityEpoch(),
+        }))
+        .mockImplementation(async (path) => {
+          if (path === '/me/coordination') {
+            return {
+              data: { mode: 'inSession', resourceId: sessionId },
+              meta: {},
+              epoch: getIdentityEpoch(),
+            };
+          }
+          await pendingSession;
+          return {
+            data: {
+              id: '507f1f77bcf86cd799439011',
+              status: 'active',
+              version: 1,
+              members: [
+                { actorKey: 'user:u1', displayName: 'Test' },
+                { actorKey: 'user:u2', displayName: 'Partner' },
+              ],
+              activeDurationMs: 0,
+              selectionRemainingMs: 60000,
+              slots: [],
+              screenShare: { state: 'idle' },
+            },
+            meta: {},
+            epoch: getIdentityEpoch(),
+          };
+        });
 
+      const { container } = render(
+        <MemoryRouter initialEntries={[startPath]}>
+          <App />
+        </MemoryRouter>,
+      );
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Sẵn sàng vào phòng?',
+      });
+      expect(dialog).toBeVisible();
+      if (startPath === '/invitation') {
+        expect(
+          container.querySelector('[data-screen-id="SC-06"]'),
+        ).toBeVisible();
+        expect(dialog.closest('.ck-room-overlay')).toBeInTheDocument();
+      }
+      expect(screen.getByText('Đang tải trạng thái phiên')).toBeVisible();
+      expect(screen.queryByText(/Đang xác thực quyền thành viên/u)).toBeNull();
+      expect(
+        getSpy.mock.calls.filter(([path]) => path === sessionPath),
+      ).toHaveLength(1);
+      expect(
+        getSpy.mock.calls.some(([path]) => path === `${sessionPath}/personal`),
+      ).toBe(false);
+      releaseSession?.();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Vào phòng' })).toBeEnabled(),
+      );
+      expect(
+        within(dialog).getByRole('switch', { name: 'Máy ảnh' }),
+      ).not.toBeChecked();
+      expect(
+        within(dialog).getByRole('switch', { name: 'Micrô' }),
+      ).not.toBeChecked();
+      expect(
+        getSpy.mock.calls.filter(([path]) => path === sessionPath),
+      ).toHaveLength(1);
+    },
+  );
+
+  it('lets the member read the selection timeout notice before opening the summary', async () => {
+    const sessionId = '507f1f77bcf86cd799439011';
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path.endsWith('/summary')) throw new Error('Summary unavailable');
+      return {
+        data:
+          path === '/auth/me'
+            ? {
+                kind: 'user',
+                user: {
+                  id: 'u1',
+                  email: 'user@test.com',
+                  displayName: 'Test',
+                  role: 'learner',
+                  status: 'active',
+                  version: 1,
+                },
+              }
+            : {
+                id: sessionId,
+                status: 'ended',
+                endReason: 'selection_timeout',
+                version: 2,
+                members: [],
+                activeDurationMs: 900_000,
+                selectionRemainingMs: 0,
+                screenShare: { state: 'idle' },
+              },
+        meta: {},
+        epoch: getIdentityEpoch(),
+      };
+    });
     render(
-      <MemoryRouter initialEntries={['/room/507f1f77bcf86cd799439011']}>
+      <MemoryRouter initialEntries={[`/room/${sessionId}`]}>
         <App />
       </MemoryRouter>,
     );
-
-    expect(
-      await screen.findByRole('heading', { name: 'Sẵn sàng vào phòng?' }),
-    ).toBeVisible();
-    expect(getSpy).toHaveBeenCalledWith('/sessions/507f1f77bcf86cd799439011');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Phiên đã kết thúc',
+    });
+    expect(within(dialog).getByText(/chưa chọn bộ hội thoại/u)).toBeVisible();
+    expect(get.mock.calls.some(([path]) => path.endsWith('/summary'))).toBe(
+      false,
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Xem tổng kết' }),
+    );
+    await waitFor(() =>
+      expect(get.mock.calls.some(([path]) => path.endsWith('/summary'))).toBe(
+        true,
+      ),
+    );
   });
 
   it('denies access to /room/:sessionId and redirects to /expired when backend rejects session membership (404/403)', async () => {
