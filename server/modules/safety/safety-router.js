@@ -1,6 +1,12 @@
 import express from 'express';
 import { requireAuth } from '../../middleware/auth.js';
+import {
+  AUTH_COOKIE_NAME,
+  GUEST_COOKIE_NAME,
+  parseCookies,
+} from '../../middleware/cookies.js';
 import { enforceWriteRateLimit } from '../../middleware/rate-limit.js';
+import { resolveIdentityFromCookies } from '../identity/identity-service.js';
 import {
   createPairBlock as defaultCreatePairBlock,
   createReport as defaultCreateReport,
@@ -14,6 +20,16 @@ import {
   validateListBlocksQuery,
   validateObjectId,
 } from './safety-validation.js';
+
+/** @param {import('express').Request} request */
+function currentIdentity(request) {
+  const cookies = parseCookies(request.headers.cookie);
+  return () =>
+    resolveIdentityFromCookies({
+      authCookie: cookies[AUTH_COOKIE_NAME],
+      guestCookie: cookies[GUEST_COOKIE_NAME],
+    });
+}
 
 /**
  * Router cho các API chặn và báo cáo của người học/khách (BE-019, 07 §10).
@@ -73,6 +89,7 @@ export function createSafetyRouter({
           blockedKey: targetActorKey,
           sessionId,
           identity,
+          getIdentity: currentIdentity(request),
           idempotency: {
             method: 'POST',
             path: '/api/v1/me/blocks',
@@ -106,6 +123,7 @@ export function createSafetyRouter({
 
         await deleteMyBlock({
           identity,
+          getIdentity: currentIdentity(request),
           blockId,
           operationId,
         });
@@ -132,6 +150,7 @@ export function createSafetyRouter({
 
         const data = await createReport({
           identity,
+          getIdentity: currentIdentity(request),
           ...input,
           operationId,
         });

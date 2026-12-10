@@ -3,7 +3,10 @@ import mongoose from 'mongoose';
 import { AppError } from '../../middleware/http-error.js';
 import { assertPairNotBlocked } from '../safety/safety-service.js';
 import { reconcileActorSessionMedia } from '../sessions/media-cleanup-service.js';
-import { resolveGuestTrialDeadline } from '../learning/guest-write-guard.js';
+import {
+  isWaitingGuestActive,
+  resolveGuestTrialDeadline,
+} from '../learning/guest-write-guard.js';
 import { SELECTION_TIMEOUT_MS } from '../sessions/session-clock.js';
 import {
   connectDatabase,
@@ -69,6 +72,16 @@ const guestExpired = () =>
 
 /** @param {any} guest @param {() => Date} now @param {import('mongoose').mongo.Db} db @param {import('mongoose').ClientSession} [session] */
 async function isGuestExpired(guest, now, db, session) {
+  const checkedAt = now();
+  if (guest.status === 'waiting' && !guest.practiceSessionId) {
+    return !(await isWaitingGuestActive(
+      db,
+      guest,
+      `guest:${guest._id}`,
+      checkedAt,
+      session,
+    ));
+  }
   const trial = guest.practiceSessionId
     ? await db.collection('practice_sessions').findOne(
         {
@@ -82,8 +95,8 @@ async function isGuestExpired(guest, now, db, session) {
   return (
     guest.status === 'expired' ||
     (guest.status === 'summary' && !deadline) ||
-    (guest.practiceSessionId && !trial) ||
-    (deadline && deadline <= now())
+    Boolean(guest.practiceSessionId && !trial) ||
+    Boolean(deadline && deadline <= checkedAt)
   );
 }
 

@@ -38,6 +38,47 @@ export function resolveGuestTrialDeadline(guest, trial) {
 }
 
 /**
+ * Checks whether a waiting guest still has an open invitation and pending request.
+ *
+ * @param {any} db
+ * @param {any} guest
+ * @param {string} actorKey
+ * @param {Date} at
+ * @param {any} [session]
+ */
+export async function isWaitingGuestActive(db, guest, actorKey, at, session) {
+  if (
+    guest?.status !== 'waiting' ||
+    guest.revokedAt ||
+    guest.practiceSessionId ||
+    (guest.expiresAt instanceof Date && guest.expiresAt <= at) ||
+    !guest.invitationId
+  ) {
+    return false;
+  }
+  const [invitation, request] = await Promise.all([
+    db.collection('invitations').findOne(
+      {
+        _id: guest.invitationId,
+        status: 'open',
+        expiresAt: { $gt: at },
+      },
+      { session, projection: { _id: 1 } },
+    ),
+    db.collection('invite_requests').findOne(
+      {
+        invitationId: guest.invitationId,
+        requesterKey: actorKey,
+        status: 'pending',
+        expiresAt: { $gt: at },
+      },
+      { session, projection: { _id: 1 } },
+    ),
+  ]);
+  return Boolean(invitation && request);
+}
+
+/**
  * Kiểm tra quyền khách, hạn dùng và cập nhật CAS version khi ghi học tập (06 §11.2, 06 §12.2).
  *
  * @param {any} db
@@ -53,34 +94,20 @@ export async function guestAccess(db, identity, session, write = false, now) {
   const guests = db.collection('guest_sessions');
   const guest = await guests.findOne({ _id: identity.guestId }, { session });
   if (
-    guest?.status === 'waiting' &&
-    !guest.revokedAt &&
-    !guest.practiceSessionId &&
-    (!(guest.expiresAt instanceof Date) || guest.expiresAt > checkedAt())
+    guest &&
+    (await isWaitingGuestActive(
+      db,
+      guest,
+      identity.actorKey,
+      checkedAt(),
+      session,
+    ))
   ) {
-    const invitation = await db.collection('invitations').findOne(
-      {
-        _id: guest.invitationId,
-        status: 'open',
-        expiresAt: { $gt: checkedAt() },
-      },
-      { session },
-    );
-    const request = await db.collection('invite_requests').findOne(
-      {
-        invitationId: guest.invitationId,
-        requesterKey: identity.actorKey,
-        status: 'pending',
-        expiresAt: { $gt: checkedAt() },
-      },
-      { session },
-    );
-    if (invitation && request)
-      throw new AppError({
-        status: 403,
-        code: 'FORBIDDEN',
-        message: 'Khách chưa được nhận vào phiên để sử dụng dữ liệu học tập.',
-      });
+    throw new AppError({
+      status: 403,
+      code: 'FORBIDDEN',
+      message: 'Khách chưa được nhận vào phiên để sử dụng dữ liệu học tập.',
+    });
   }
   if (
     !guest ||

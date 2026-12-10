@@ -4,6 +4,7 @@ import { connectDatabase } from '../../persistence/database.js';
 import { runIdempotentOperation } from '../coordination/coordination-service.js';
 import {
   guestExpired,
+  isWaitingGuestActive,
   resolveGuestTrialDeadline,
 } from '../learning/guest-write-guard.js';
 import {
@@ -889,24 +890,25 @@ async function resolveGuestContentTrial(
     .findOne({ _id: identity.guestId }, { session });
 
   if (
-    !guestDoc ||
-    guestDoc.revokedAt ||
-    guestDoc.status === 'expired' ||
-    (guestDoc.expiresAt instanceof Date &&
-      guestDoc.expiresAt.getTime() <= now.getTime())
-  ) {
-    throw guestExpired();
-  }
-
-  if (
-    !guestDoc.practiceSessionId ||
-    !['active', 'summary'].includes(guestDoc.status)
+    guestDoc &&
+    (await isWaitingGuestActive(db, guestDoc, identity.actorKey, now, session))
   ) {
     throw new AppError({
       status: 403,
       code: 'FORBIDDEN',
       message: 'Khách chỉ được phép truy cập học liệu trong lượt thử được cấp.',
     });
+  }
+
+  if (
+    !guestDoc ||
+    guestDoc.revokedAt ||
+    !['active', 'summary'].includes(guestDoc.status) ||
+    !guestDoc.practiceSessionId ||
+    (guestDoc.expiresAt instanceof Date &&
+      guestDoc.expiresAt.getTime() <= now.getTime())
+  ) {
+    throw guestExpired();
   }
 
   const practiceSessionId =

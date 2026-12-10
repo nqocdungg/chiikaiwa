@@ -419,11 +419,73 @@ describe('BE-032: Guest access expiration at exact server deadline', () => {
       status: 403,
       code: 'FORBIDDEN',
     });
+    const waitingQuery = await api('post', '/api/v1/study/cards/query', {
+      guest: true,
+    }).send({
+      scope: { type: 'topic', topicVersionId: String(deckVersionId) },
+      mode: 'all',
+    });
+    expect(waitingQuery.status).toBe(403);
+    expect(waitingQuery.body.error.code).toBe('FORBIDDEN');
+    const waitingReveal = await api('post', '/api/v1/study/cards/reveal', {
+      guest: true,
+    }).send({
+      scope: { type: 'topic', topicVersionId: String(deckVersionId) },
+      cardKey: `knowledge:${knowledgeId.toHexString()}`,
+    });
+    expect(waitingReveal.status).toBe(403);
+    expect(waitingReveal.body.error.code).toBe('FORBIDDEN');
+    await expect(
+      resolveStudySet(
+        db,
+        /** @type {any} */ (guestIdentity()),
+        { type: 'topic', topicVersionId: String(deckVersionId) },
+        BASE_TIME,
+      ),
+    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    await expect(
+      assertDeckVersionSourceAccess(db, {
+        identity: guestIdentity(),
+        deckVersionId,
+        parentItem: { _id: deckItemId, status: 'published' },
+      }),
+    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+
+    const otherOpenId = new ObjectId();
+    await db.collection('invitations').insertOne({
+      _id: otherOpenId,
+      hostKey: `user:${FIXTURE_USER_IDS.learnerB}`,
+      code: 'WXYZ234567',
+      status: 'open',
+      expiresAt: new Date(expiresAt.getTime() + 60_000),
+      version: 0,
+    });
     vi.setSystemTime(expiresAt);
     await expect(guestAccess(db, guestIdentity())).rejects.toMatchObject({
       status: 410,
       code: 'GUEST_EXPIRED',
     });
+    await expect(
+      resolveStudySet(
+        db,
+        /** @type {any} */ (guestIdentity()),
+        { type: 'topic', topicVersionId: String(deckVersionId) },
+        expiresAt,
+      ),
+    ).rejects.toMatchObject({ status: 410, code: 'GUEST_EXPIRED' });
+    await expect(
+      assertDeckVersionSourceAccess(db, {
+        identity: guestIdentity(),
+        deckVersionId,
+        parentItem: { _id: deckItemId, status: 'published' },
+      }),
+    ).rejects.toMatchObject({ status: 410, code: 'GUEST_EXPIRED' });
+    const expiredTrialRetry = await api('post', '/api/v1/guest-trials', {
+      guest: true,
+      key: createTestIdempotencyKey(),
+    }).send({ code: 'WXYZ234567' });
+    expect(expiredTrialRetry.status).toBe(410);
+    expect(expiredTrialRetry.body.error.code).toBe('GUEST_EXPIRED');
   });
 
   it('returns the effective auth/me deadline for stale active guests without mutating or extending their stored deadline', async () => {
@@ -1505,5 +1567,148 @@ describe('BE-032: Guest access expiration at exact server deadline', () => {
         await db.collection(col).countDocuments({ ownerKey: newUserKey }),
       ).toBe(0);
     }
+  });
+
+  it('rejects safety mutations when MongoDB reaches the deadline or revokes guest concurrently', async () => {
+    const databaseNow = new Date();
+    const expires = new Date(databaseNow.getTime() - 1000);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(expires.getTime() - 1));
+    await db.collection('practice_sessions').updateOne(
+      { _id: trialId },
+      {
+        $set: {
+          status: 'ended',
+          endedAt: new Date(expires.getTime() - TRIAL_GRACE_MS),
+        },
+      },
+    );
+    const block = await db.collection('blocks').insertOne({
+      blockerKey: guestKey,
+      blockedKey: learnerKey,
+      createdAt: BASE_TIME,
+    });
+
+    const reportRes = await api('post', '/api/v1/reports', {
+      guest: true,
+      key: createTestIdempotencyKey(),
+    }).send({
+      sessionId: String(trialId),
+      targetActorKey: learnerKey,
+      reason: 'Nội dung kiểm thử',
+    });
+    expect(reportRes.status).toBe(410);
+    expect(reportRes.body.error.code).toBe('GUEST_EXPIRED');
+    expect(
+      await db.collection('reports').countDocuments({ reporterKey: guestKey }),
+    ).toBe(0);
+
+    const deleteRes = await api(
+      'delete',
+      `/api/v1/me/blocks/${block.insertedId}`,
+      { guest: true, key: createTestIdempotencyKey() },
+    );
+    expect(deleteRes.status).toBe(410);
+    expect(deleteRes.body.error.code).toBe('GUEST_EXPIRED');
+    expect(
+      await db.collection('blocks').countDocuments({ _id: block.insertedId }),
+    ).toBe(1);
+
+    const createBlockRes = await api('post', '/api/v1/me/blocks', {
+      guest: true,
+      key: createTestIdempotencyKey(),
+    }).send({
+      sessionId: String(trialId),
+      targetActorKey: learnerKey,
+    });
+    expect(createBlockRes.status).toBe(410);
+    expect(createBlockRes.body.error.code).toBe('GUEST_EXPIRED');
+    expect(
+      await db
+        .collection('operation_receipts')
+        .countDocuments({ actorKey: guestKey }),
+    ).toBe(0);
+  });
+
+  it('serializes createReport against concurrent guest revocation via CAS', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(DEADLINE.getTime() - 1));
+    await markEnded();
+    const original = mongoose.mongo.Collection.prototype.updateOne;
+    let revoked = false;
+    vi.spyOn(
+      mongoose.mongo.Collection.prototype,
+      'updateOne',
+    ).mockImplementation(
+      /** @this {import('mongoose').mongo.Collection} */ async function (
+        filter,
+        update,
+        options,
+      ) {
+        if (
+          !revoked &&
+          this.collectionName === 'guest_sessions' &&
+          options?.session
+        ) {
+          revoked = true;
+          await original.call(
+            this,
+            { _id: guestId },
+            { $set: { revokedAt: new Date() }, $inc: { version: 1 } },
+          );
+        }
+        return original.call(this, filter, update, options);
+      },
+    );
+    await expect(
+      createReport({
+        identity: guestIdentity(),
+        sessionId: String(trialId),
+        targetActorKey: learnerKey,
+        reason: 'Kiểm tra CAS thu hồi',
+        operationId: createTestIdempotencyKey(),
+      }),
+    ).rejects.toMatchObject({ code: 'GUEST_EXPIRED' });
+    expect(revoked).toBe(true);
+    expect(
+      await db.collection('reports').countDocuments({ reporterKey: guestKey }),
+    ).toBe(0);
+    expect(
+      await db
+        .collection('operation_receipts')
+        .countDocuments({ actorKey: guestKey }),
+    ).toBe(0);
+  });
+
+  it('backfills purgeAt onto existing SavedSource when re-saving in summary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(BASE_TIME);
+    const firstSave = await api('post', '/api/v1/me/saved-items', {
+      guest: true,
+      key: createTestIdempotencyKey(),
+    }).send({
+      knowledgeVersionId: String(knowledgeVersion._id),
+      deckVersionId: String(deckVersionId),
+    });
+    expect(firstSave.status).toBe(200);
+    const beforeSource = await db
+      .collection('saved_sources')
+      .findOne({ ownerKey: guestKey });
+    expect(beforeSource?.purgeAt).toBeUndefined();
+
+    await markEnded();
+    vi.setSystemTime(new Date(DEADLINE.getTime() - 5000));
+    const summarySave = await api('post', '/api/v1/me/saved-items', {
+      guest: true,
+      key: createTestIdempotencyKey(),
+    }).send({
+      knowledgeVersionId: String(knowledgeVersion._id),
+      deckVersionId: String(deckVersionId),
+    });
+    expect(summarySave.status).toBe(200);
+    const afterSource = await db
+      .collection('saved_sources')
+      .findOne({ ownerKey: guestKey });
+    expect(afterSource?.purgeAt).toEqual(DEADLINE);
   });
 });

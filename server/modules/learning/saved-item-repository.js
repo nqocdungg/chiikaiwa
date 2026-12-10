@@ -62,12 +62,25 @@ export async function saveKnowledge(ownerKey, source, session) {
   });
   await candidate.validate();
   await savedItem.save({ session });
-  const existing = await SavedSource.exists({
+  const existing = await SavedSource.findOne({
     ownerKey,
     knowledgeId: source.knowledgeId,
     contextKey: candidate.contextKey,
-  }).session(session);
-  if (!existing) await candidate.save({ session, validateBeforeSave: false });
+  })
+    .select('purgeAt')
+    .session(session);
+  if (!existing) {
+    await candidate.save({ session, validateBeforeSave: false });
+  } else if (
+    source.purgeAt &&
+    (!existing.purgeAt || existing.purgeAt > source.purgeAt)
+  ) {
+    await SavedSource.updateOne(
+      { _id: existing._id },
+      { $set: { purgeAt: source.purgeAt } },
+      { session },
+    );
+  }
   return savedItem;
 }
 

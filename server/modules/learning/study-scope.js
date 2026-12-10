@@ -11,6 +11,7 @@ import {
 import { AppError } from '../../middleware/http-error.js';
 import {
   guestExpired,
+  isWaitingGuestActive,
   resolveGuestTrialDeadline,
 } from './guest-write-guard.js';
 import { listSavedItems } from './saved-item-repository.js';
@@ -45,22 +46,23 @@ async function readGuestTrial(db, identity, now, transaction) {
     .collection('guest_sessions')
     .findOne({ _id: identity.guestId }, { session: transaction });
   if (
-    !guest ||
-    guest.revokedAt ||
-    guest.status === 'expired' ||
-    (guest.expiresAt && guest.expiresAt <= now)
+    guest &&
+    (await isWaitingGuestActive(db, guest, identity.actorKey, now, transaction))
   ) {
     throw new AppError({
-      status: 410,
-      code: 'GUEST_EXPIRED',
-      message: 'Quyền truy cập tạm của khách đã hết hạn.',
+      status: 403,
+      code: 'FORBIDDEN',
+      message: 'Khách chưa được nhận vào phiên để sử dụng dữ liệu học tập.',
     });
   }
   if (
+    !guest ||
+    guest.revokedAt ||
+    !['active', 'summary'].includes(guest.status) ||
     !guest.practiceSessionId ||
-    !['active', 'summary'].includes(guest.status)
+    (guest.expiresAt && guest.expiresAt <= now)
   ) {
-    throw studyNotFound();
+    throw guestExpired();
   }
   const session = await db
     .collection('practice_sessions')
