@@ -1,5 +1,5 @@
 import { AccountMenu } from './AccountMenu.jsx';
-import { Link, NavLink, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
 import { AssetImage } from '../assets/AssetImage.jsx';
 import { chiikawa } from '../../assets/mascots/mascots.js';
@@ -9,10 +9,10 @@ import { PillMotion } from '../ui/PillMotion.jsx';
 import { Badge } from '../ui/surfaces.jsx';
 import './learning-header.css';
 
-/** @param {{to: string, children: import('react').ReactNode}} props */
-function LearningLink({ to, children }) {
-  return (
-    <NavLink to={to} className="ck-nav-tab-link">
+/** @param {{to: string, children: import('react').ReactNode, active?: boolean}} props */
+function LearningLink({ to, children, active }) {
+  const content = (
+    <>
       <AssetImage
         assetId="mascot_chiikawa_nav"
         alt=""
@@ -22,6 +22,21 @@ function LearningLink({ to, children }) {
         height="28"
       />
       {children}
+    </>
+  );
+  if (active !== undefined)
+    return (
+      <Link
+        to={to}
+        className="ck-nav-tab-link"
+        aria-current={active ? 'page' : undefined}
+      >
+        {content}
+      </Link>
+    );
+  return (
+    <NavLink to={to} className="ck-nav-tab-link">
+      {content}
     </NavLink>
   );
 }
@@ -41,6 +56,7 @@ export function LearningHeader({
   onLogout,
 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { user, kind } = useAuth();
   const guestView = kind === 'guest';
   const displayName =
@@ -94,7 +110,12 @@ export function LearningHeader({
             </LearningLink>
           )}
           <LearningLink to="/topics">Kho chủ đề</LearningLink>
-          <LearningLink to="/saved">Ôn cá nhân</LearningLink>
+          <LearningLink
+            to="/saved"
+            active={/^\/(?:saved|decks|study)(?:\/|$)/u.test(pathname)}
+          >
+            Ôn cá nhân
+          </LearningLink>
           {!guestView && <LearningLink to="/history">Lịch sử</LearningLink>}
         </nav>
         <div className="ck-learning-account">

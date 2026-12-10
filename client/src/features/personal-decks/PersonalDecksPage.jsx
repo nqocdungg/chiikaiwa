@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
-import { Button } from '../../components/ui/controls.jsx';
+import { Button, IconButton } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { Input } from '../../components/ui/forms.jsx';
 import { ApiError } from '../../services/errors.js';
@@ -18,6 +18,7 @@ import {
   readDeckById,
   readDeckCardPage,
   readDeckPage,
+  readManualCardById,
   readManualCardPage,
   removeDeckCard,
   renameDeck,
@@ -52,6 +53,7 @@ export function PersonalDecksPage() {
   const manuals = useLibraryPage(readManualCardPage);
   const [tab, setTab] = useState(/** @type {'decks'|'manuals'} */ ('decks'));
   const [activeDeck, setActiveDeck] = useState(/** @type {Deck|null} */ (null));
+  const [detailRefresh, setDetailRefresh] = useState(0);
   const [deletingDecks, setDeletingDecks] = useState(() => new Set());
   const [deletingManuals, setDeletingManuals] = useState(() => new Set());
   const [action, setAction] = useState(/** @type {Action|null} */ (null));
@@ -87,7 +89,7 @@ export function PersonalDecksPage() {
     const deck = await readDeckById(id, signal);
     if (deck) updateDeck(deck);
     else {
-      setActiveDeck(null);
+      setActiveDeck((current) => (current?.id === id ? null : current));
       decks.reload();
     }
   }
@@ -162,11 +164,18 @@ export function PersonalDecksPage() {
           setAction(null);
         } catch (cause) {
           if (cause instanceof ApiError) setFields(cause.getFieldErrors());
-          if (deck && isGone(cause)) {
+          if (deck && isGone(cause) && action.kind !== 'removeCard') {
             setActiveDeck(null);
             decks.reload();
           }
-          if (action.card && isGone(cause)) manuals.reload();
+          if (action.kind === 'removeCard' && isGone(cause)) {
+            setAction(null);
+            setDetailRefresh((value) => value + 1);
+          }
+          if (action.card && isGone(cause)) {
+            setAction(null);
+            manuals.reload();
+          }
           throw cause;
         }
       },
@@ -175,8 +184,41 @@ export function PersonalDecksPage() {
         manuals.reload();
         if (deck) {
           void readDeckById(deck.id, new AbortController().signal)
-            .then((fresh) => setActiveDeck(fresh))
-            .catch(() => setActiveDeck(null));
+            .then((fresh) => {
+              setActiveDeck((current) =>
+                current?.id === deck.id ? fresh : current,
+              );
+              if (action.kind === 'removeCard')
+                setDetailRefresh((value) => value + 1);
+            })
+            .catch((cause) => {
+              if (isGone(cause))
+                setActiveDeck((current) =>
+                  current?.id === deck.id ? null : current,
+                );
+            });
+        }
+        if (action.card) {
+          const cardId = action.card.id;
+          void readManualCardById(cardId, new AbortController().signal)
+            .then((fresh) => {
+              setAction((current) =>
+                current?.card?.id === fresh.id
+                  ? { ...current, card: fresh }
+                  : current,
+              );
+              manuals.setData(
+                (items) =>
+                  items?.map((item) => (item.id === fresh.id ? fresh : item)) ??
+                  null,
+              );
+            })
+            .catch((cause) => {
+              if (isGone(cause))
+                setAction((current) =>
+                  current?.card?.id === cardId ? null : current,
+                );
+            });
         }
       },
     );
@@ -186,9 +228,12 @@ export function PersonalDecksPage() {
     <section className="ck-personal" data-screen-id="SC-13">
       <div className="ck-personal-hero">
         <div>
-          <p className="ck-personal-breadcrumb">
-            <Link to="/saved">Ôn cá nhân</Link> › Bộ riêng
-          </p>
+          <Link
+            className="ck-button ck-button--ghost ck-personal-back"
+            to="/saved"
+          >
+            ‹ Về Ôn cá nhân
+          </Link>
           <h1>Góc thẻ của mình</h1>
           <p>Cùng xếp thẻ, viết câu hỏi và ôn mỗi ngày nhé!</p>
         </div>
@@ -200,54 +245,66 @@ export function PersonalDecksPage() {
 
       <div className="ck-personal-panel">
         <div className="ck-personal-toolbar">
-          <div className="ck-personal-tabs" role="tablist" aria-label="Góc thẻ">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'decks'}
-              onClick={() => {
-                setTab('decks');
-                setActiveDeck(null);
-              }}
+          <div className="ck-personal-toolbar-main">
+            <div
+              className="ck-personal-tabs"
+              role="tablist"
+              aria-label="Góc thẻ"
             >
-              Bộ riêng
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'manuals'}
-              onClick={() => {
-                setTab('manuals');
-                setActiveDeck(null);
-              }}
-            >
-              Thẻ thủ công
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'decks'}
+                onClick={() => {
+                  setTab('decks');
+                  setActiveDeck(null);
+                }}
+              >
+                Bộ riêng
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'manuals'}
+                onClick={() => {
+                  setTab('manuals');
+                  setActiveDeck(null);
+                }}
+              >
+                Thẻ thủ công
+              </button>
+            </div>
+            <p>
+              {tab === 'decks'
+                ? 'Sắp thẻ đã lưu và thẻ thủ công vào bộ để học cùng nhau.'
+                : 'Viết mặt hỏi và mặt đáp theo cách bạn dễ nhớ nhất.'}
+            </p>
           </div>
-          <Button
-            variant="primary"
-            appearance="sticker"
-            disabled={pending}
-            onClick={() =>
-              openAction({
-                kind: tab === 'decks' ? 'createDeck' : 'createManual',
-              })
-            }
-          >
-            {tab === 'decks' ? 'Tạo bộ mới' : 'Tạo thẻ mới'}
-          </Button>
-          {(decks.data?.some((deck) => deletingDecks.has(deck.id)) ||
-            manuals.data?.some((card) => deletingManuals.has(card.id))) && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                decks.reload();
-                manuals.reload();
-              }}
-            >
-              Tải lại danh sách
-            </Button>
-          )}
+          <div className="ck-personal-toolbar-actions">
+            <IconButton
+              name="plus"
+              label={tab === 'decks' ? 'Tạo bộ mới' : 'Tạo thẻ mới'}
+              className="ck-personal-create"
+              disabled={pending}
+              onClick={() =>
+                openAction({
+                  kind: tab === 'decks' ? 'createDeck' : 'createManual',
+                })
+              }
+            />
+            {(decks.data?.some((deck) => deletingDecks.has(deck.id)) ||
+              manuals.data?.some((card) => deletingManuals.has(card.id))) && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  decks.reload();
+                  manuals.reload();
+                }}
+              >
+                Tải lại danh sách
+              </Button>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -258,7 +315,7 @@ export function PersonalDecksPage() {
         {tab === 'decks' ? (
           activeDeck ? (
             <DeckDetail
-              key={`${activeDeck.id}:${activeDeck.version}`}
+              key={`${activeDeck.id}:${activeDeck.version}:${detailRefresh}`}
               deck={activeDeck}
               deleting={deletingDecks.has(activeDeck.id)}
               deletingManuals={deletingManuals}
@@ -329,26 +386,23 @@ export function PersonalDecksPage() {
                         <span role="status">Đang xóa…</span>
                       ) : (
                         <>
-                          <Button
-                            size="compact"
-                            variant="ghost"
+                          <IconButton
+                            name="edit"
+                            label="Sửa"
                             disabled={pending}
                             onClick={() =>
                               openAction({ kind: 'editManual', card })
                             }
-                          >
-                            Sửa
-                          </Button>
-                          <Button
-                            size="compact"
-                            variant="danger"
+                          />
+                          <IconButton
+                            name="trash"
+                            label="Xóa"
+                            className="ck-personal-delete-icon"
                             disabled={pending}
                             onClick={() =>
                               openAction({ kind: 'deleteManual', card })
                             }
-                          >
-                            Xóa
-                          </Button>
+                          />
                         </>
                       )}
                     </div>
@@ -367,6 +421,10 @@ export function PersonalDecksPage() {
           deletingManuals={deletingManuals}
           onClose={() => setAdding(false)}
           onAdded={updateDeck}
+          onGone={() => {
+            setActiveDeck(null);
+            decks.reload();
+          }}
         />
       )}
       {action && (
@@ -374,7 +432,6 @@ export function PersonalDecksPage() {
           open
           onClose={() => setAction(null)}
           closeDisabled={pending}
-          appearance="sticker"
           size={
             ['createManual', 'editManual'].includes(action.kind)
               ? 'form'
@@ -402,7 +459,6 @@ export function PersonalDecksPage() {
                 variant={
                   action.kind.startsWith('delete') ? 'danger' : 'primary'
                 }
-                appearance="sticker"
                 loading={pending}
               >
                 {
@@ -513,6 +569,8 @@ function DeckDetail({
   );
   const cards = useLibraryPage(load);
   const gone = isGone(cards.error);
+  const resourceDeleting =
+    cards.error instanceof ApiError && cards.error.status === 410;
   const containsDeletingCard = cards.data?.some(
     (item) =>
       item.cardKey.startsWith('manual:') &&
@@ -526,6 +584,7 @@ function DeckDetail({
       </Button>
       <div className="ck-personal-detail-head">
         <div>
+          <span className="ck-personal-detail-label">Bộ riêng của bạn</span>
           <h2>{deck.name}</h2>
           {deleting && (
             <p role="status">
@@ -534,96 +593,125 @@ function DeckDetail({
           )}
         </div>
         <div className="ck-personal-row-actions">
-          <Button
-            disabled={busy || deleting}
+          <IconButton
+            name="edit"
+            label="Đổi tên"
+            disabled={busy || deleting || gone}
             onClick={() => onAction({ kind: 'renameDeck' })}
-          >
-            Đổi tên
-          </Button>
-          <Button
-            variant="danger"
-            disabled={busy || deleting}
+          />
+          <IconButton
+            name="trash"
+            label="Xóa bộ"
+            className="ck-personal-delete-icon"
+            disabled={busy || deleting || gone}
             onClick={() => onAction({ kind: 'deleteDeck' })}
-          >
-            Xóa bộ
-          </Button>
+          />
         </div>
       </div>
       {!deleting && !gone && (
         <>
-          <div className="ck-personal-detail-actions">
-            <Button
-              variant="primary"
-              appearance="sticker"
-              disabled={busy}
-              onClick={onAdd}
-            >
-              Thêm thẻ
-            </Button>
-            {containsDeletingCard ? (
-              <span role="status">
-                Có thẻ đang xóa; tải lại bộ trước khi học.
-              </span>
-            ) : (
-              <Link
-                className="ck-button ck-button--secondary"
-                to={`/study?scope=personalDeck&deckId=${encodeURIComponent(deck.id)}&mode=all`}
+          {(cards.pending || cards.error || Boolean(cards.data?.length)) && (
+            <div className="ck-personal-detail-actions">
+              <Button
+                variant="primary"
+                appearance="sticker"
+                disabled={busy}
+                onClick={onAdd}
               >
-                Học bộ này
-              </Link>
-            )}
-          </div>
-          <LibraryStatus
-            {...cards}
-            empty={!cards.data?.length}
-            retry={cards.reload}
-            emptyText="Bộ này chưa có thẻ. Thêm thẻ nguồn hoặc thẻ thủ công để bắt đầu."
-          >
-            <div className="ck-personal-manual-list">
-              {cards.data?.map((item) => {
-                const [front, back] = cardText(item);
-                return (
-                  <article className="ck-personal-manual" key={item.cardKey}>
-                    <div>
-                      <small>
-                        {item.cardKey.startsWith('manual:')
-                          ? 'Thẻ thủ công'
-                          : 'Từ học liệu'}
-                      </small>
-                      <strong lang="ja">{front}</strong>
-                    </div>
-                    <div>
-                      <small>Mặt đáp / nghĩa</small>
-                      <p>{back}</p>
-                    </div>
-                    {item.cardKey.startsWith('manual:') &&
-                    deletingManuals.has(
-                      item.cardKey.slice('manual:'.length),
-                    ) ? (
-                      <span role="status">Thẻ đang xóa…</span>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="compact"
-                        disabled={busy}
-                        onClick={() =>
-                          onAction({ kind: 'removeCard', entry: item })
-                        }
-                      >
-                        Bỏ khỏi bộ
-                      </Button>
-                    )}
-                  </article>
-                );
-              })}
+                Thêm thẻ
+              </Button>
+              {containsDeletingCard ? (
+                <span role="status">
+                  Có thẻ đang xóa; tải lại bộ trước khi học.
+                </span>
+              ) : cards.data?.length ? (
+                <Link
+                  className="ck-button ck-button--secondary"
+                  to={`/study?scope=personalDeck&deckId=${encodeURIComponent(deck.id)}&mode=all`}
+                >
+                  Học bộ này
+                </Link>
+              ) : null}
             </div>
-          </LibraryStatus>
+          )}
+          {!cards.pending && !cards.error && !cards.data?.length ? (
+            <div className="ck-personal-empty">
+              <AssetImage assetId="mascot_hachiware_show_card" alt="" />
+              <div>
+                <h3>Bộ này còn trống</h3>
+                <p>Chọn thẻ đã lưu hoặc thẻ thủ công để bắt đầu học bộ.</p>
+                <Button
+                  variant="primary"
+                  appearance="sticker"
+                  disabled={busy}
+                  onClick={onAdd}
+                >
+                  Thêm thẻ vào bộ
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <LibraryStatus
+              {...cards}
+              empty={!cards.data?.length}
+              retry={cards.reload}
+              emptyText="Bộ này chưa có thẻ. Thêm thẻ nguồn hoặc thẻ thủ công để bắt đầu."
+            >
+              <div className="ck-personal-manual-list">
+                {cards.data?.map((item) => {
+                  const [front, back] = cardText(item);
+                  return (
+                    <article className="ck-personal-manual" key={item.cardKey}>
+                      <div>
+                        <small>
+                          {item.cardKey.startsWith('manual:')
+                            ? 'Thẻ thủ công'
+                            : 'Từ học liệu'}
+                        </small>
+                        <strong lang="ja">{front}</strong>
+                      </div>
+                      <div>
+                        <small>Mặt đáp / nghĩa</small>
+                        <p>{back}</p>
+                      </div>
+                      <div className="ck-personal-row-actions">
+                        {item.cardKey.startsWith('manual:') &&
+                        deletingManuals.has(
+                          item.cardKey.slice('manual:'.length),
+                        ) ? (
+                          <span role="status">Thẻ đang xóa…</span>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="compact"
+                            disabled={busy}
+                            onClick={() =>
+                              onAction({ kind: 'removeCard', entry: item })
+                            }
+                          >
+                            Bỏ khỏi bộ
+                          </Button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </LibraryStatus>
+          )}
           <LibraryMore {...cards} />
         </>
       )}
       {gone && !deleting && (
         <div className="ck-personal-state" role="status">
-          <p>Bộ này không còn truy cập được.</p>
+          <p>
+            {resourceDeleting
+              ? 'Bộ hoặc thẻ trong bộ đang được xóa. Hãy tải lại để xem trạng thái mới.'
+              : 'Bộ hoặc thẻ trong bộ không còn truy cập được.'}
+          </p>
+          {resourceDeleting && (
+            <Button onClick={cards.reload}>Tải lại bộ</Button>
+          )}
           <Button onClick={onGone}>Về danh sách bộ</Button>
         </div>
       )}
@@ -638,8 +726,8 @@ function DeckDetail({
   );
 }
 
-/** @param {{deck: Deck, deletingManuals: Set<string>, onClose: () => void, onAdded: (deck: Deck) => void}} props */
-function AddCardDialog({ deck, deletingManuals, onClose, onAdded }) {
+/** @param {{deck: Deck, deletingManuals: Set<string>, onClose: () => void, onAdded: (deck: Deck) => void, onGone: () => void}} props */
+function AddCardDialog({ deck, deletingManuals, onClose, onAdded, onGone }) {
   const saved = useLibraryPage(readSavedPage);
   const manuals = useLibraryPage(readManualCardPage);
   const loadCards = useCallback(
@@ -681,6 +769,7 @@ function AddCardDialog({ deck, deletingManuals, onClose, onAdded }) {
         void readDeckById(deck.id, new AbortController().signal)
           .then((fresh) => {
             if (fresh) onAdded(fresh);
+            else onGone();
             onClose();
           })
           .catch(onClose);
@@ -696,16 +785,22 @@ function AddCardDialog({ deck, deletingManuals, onClose, onAdded }) {
       title="Thêm thẻ vào bộ"
       description={`Bộ: ${deck.name}`}
       size="form"
-      appearance="sticker"
+      footer={
+        <Button variant="secondary" disabled={pending} onClick={onClose}>
+          Đóng
+        </Button>
+      }
     >
       <div className="ck-personal-picker-tabs">
         <Button
+          variant="ghost"
           aria-pressed={source === 'saved'}
           onClick={() => setSource('saved')}
         >
           Kiến thức đã lưu
         </Button>
         <Button
+          variant="ghost"
           aria-pressed={source === 'manual'}
           onClick={() => setSource('manual')}
         >
@@ -732,7 +827,7 @@ function AddCardDialog({ deck, deletingManuals, onClose, onAdded }) {
             (item) => {
               const key =
                 'knowledge' in item
-                  ? `knowledge:${item.knowledge.versionId}`
+                  ? `knowledge:${item.knowledge.id}`
                   : item.cardKey;
               const title =
                 'knowledge' in item ? item.knowledge.expression : item.front;
@@ -774,11 +869,7 @@ function AddCardDialog({ deck, deletingManuals, onClose, onAdded }) {
       <p className="ck-personal-picker-foot">
         <Link to="/topics" onClick={onClose}>
           Khám phá kho chủ đề
-        </Link>{' '}
-        ·{' '}
-        <button type="button" onClick={onClose}>
-          Đóng
-        </button>
+        </Link>
       </p>
     </Dialog>
   );

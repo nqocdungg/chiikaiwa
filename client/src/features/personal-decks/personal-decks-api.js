@@ -26,6 +26,11 @@ export function readManualCardPage(cursor, signal) {
   return readPage(libraryPath('/me/manual-cards', { cursor }), signal);
 }
 
+/** @param {string} id @param {AbortSignal} signal @returns {Promise<ManualCard>} */
+export function readManualCardById(id, signal) {
+  return readLibrary(`/me/manual-cards/${encodeURIComponent(id)}`, signal);
+}
+
 /** @param {string} deckId @param {string|null} cursor @param {AbortSignal} signal */
 export function readDeckCardPage(deckId, cursor, signal) {
   return /** @type {Promise<Page<DeckCard>>} */ (

@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router';
 import { App } from '../../client/src/App.jsx';
 import { api } from '../../client/src/services/api-client.js';
 import { getIdentityEpoch } from '../../client/src/services/cache.js';
+import { ApiError } from '../../client/src/services/errors.js';
 
 const deck = {
   id: 'deck-1',
@@ -29,8 +30,8 @@ function response(data) {
   };
 }
 
-/** @param {{cards?: {cardKey: string, content: unknown}[], saved?: unknown[]}} [options] */
-function mockReads({ cards = [], saved = [] } = {}) {
+/** @param {{cards?: {cardKey: string, content: unknown}[], saved?: unknown[], manuals?: unknown[], cardError?: Error}} [options] */
+function mockReads({ cards = [], saved = [], manuals = [], cardError } = {}) {
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me')
       return response({
@@ -43,16 +44,20 @@ function mockReads({ cards = [], saved = [] } = {}) {
         },
       });
     if (path === '/me/decks') return response({ items: [deck] });
-    if (path === '/me/manual-cards') return response({ items: [] });
-    if (path === '/me/decks/deck-1/cards') return response({ items: cards });
+    if (path === '/me/manual-cards') return response({ items: manuals });
+    if (path === '/me/decks/deck-1/cards') {
+      if (cardError) throw cardError;
+      return response({ items: cards });
+    }
     if (path === '/me/saved-items') return response({ items: saved });
     throw new Error('Unexpected GET ' + path);
   });
 }
 
-function open() {
+/** @param {string} [path] */
+function open(path = '/decks') {
   render(
-    <MemoryRouter initialEntries={['/decks']}>
+    <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
   );
@@ -63,6 +68,89 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('adds a saved source using its stable knowledge ID', async () => {
+  const knowledge = {
+    id: 'a'.repeat(24),
+    versionId: 'b'.repeat(24),
+    expression: '注文する',
+    meaning: 'Gọi món',
+    type: 'vocabulary',
+    examples: [],
+  };
+  mockReads({ saved: [{ id: 'saved-1', knowledge, version: 1 }] });
+  const add = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue(response({ ...deck, version: 5 }));
+  open();
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Ôn ở quán cà phê/ }),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Thêm thẻ vào bộ' }),
+  );
+  const addButton = await screen.findByRole('button', { name: 'Thêm' });
+  await waitFor(() => expect(addButton).toBeEnabled());
+  fireEvent.click(addButton);
+  await waitFor(() =>
+    expect(add).toHaveBeenCalledWith(
+      `/me/decks/deck-1/cards/${encodeURIComponent(`knowledge:${knowledge.id}`)}`,
+      { expectedVersion: 4 },
+      expect.objectContaining({ idempotencyKey: expect.any(String) }),
+    ),
+  );
+});
+
+it('uses SC-14 and the server review ticket for a manual card in a personal deck', async () => {
+  const deckId = 'a'.repeat(24);
+  mockReads();
+  const post = vi.spyOn(api, 'post').mockImplementation(async (path, body) => {
+    if (path === '/study/cards/query')
+      return response({
+        items: [
+          {
+            cardKey: `manual:${'b'.repeat(24)}`,
+            front: 'Mặt hỏi',
+            progress: { state: 'new' },
+          },
+        ],
+      });
+    if (path === '/study/cards/reveal')
+      return response({
+        back: 'Mặt đáp thủ công',
+        reviewTicket: 'ticket-personal',
+        preview: [{ rating: 3, dueAt: '2026-12-12T00:00:00Z' }],
+      });
+    if (path === '/study/reviews')
+      return response({
+        progress: { state: 'learning', dueAt: '2026-12-12T00:00:00Z' },
+      });
+    throw new Error(`Unexpected POST ${path}: ${JSON.stringify(body)}`);
+  });
+  open(`/study?scope=personalDeck&deckId=${deckId}&mode=all`);
+  expect(await screen.findByText('Học bộ riêng')).toBeVisible();
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/study/cards/query',
+      expect.objectContaining({
+        scope: { type: 'personalDeck', deckId },
+        mode: 'all',
+      }),
+      expect.any(Object),
+    ),
+  );
+  expect(screen.queryByRole('button', { name: /^Good/ })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Mở đáp án' }));
+  expect(await screen.findByText('Mặt đáp thủ công')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^Good/ }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/study/reviews',
+      { reviewTicket: 'ticket-personal', rating: 3 },
+      expect.objectContaining({ idempotencyKey: expect.any(String) }),
+    ),
+  );
+});
+
 it('shows the deck deletion scope and locks deck actions after 202', async () => {
   mockReads();
   const remove = vi
@@ -71,6 +159,11 @@ it('shows the deck deletion scope and locks deck actions after 202', async () =>
       response({ id: deck.id, status: 'deleting' }),
     );
   open();
+  expect(
+    within(
+      await screen.findByRole('navigation', { name: 'Điều hướng chính' }),
+    ).getByRole('link', { name: 'Ôn cá nhân' }),
+  ).toHaveAttribute('aria-current', 'page');
   fireEvent.click(
     await screen.findByRole('button', { name: /Ôn ở quán cà phê/ }),
   );
@@ -88,9 +181,58 @@ it('shows the deck deletion scope and locks deck actions after 202', async () =>
   expect(screen.getByRole('button', { name: 'Đổi tên' })).toBeDisabled();
 });
 
+it('shows the manual deletion scope and locks its actions after 202', async () => {
+  const manual = {
+    id: 'manual-1',
+    cardKey: 'manual:manual-1',
+    front: 'Mặt hỏi',
+    back: 'Mặt đáp',
+    version: 2,
+  };
+  mockReads({ manuals: [manual] });
+  const remove = vi
+    .spyOn(api, 'delete')
+    .mockResolvedValue(response({ id: manual.id, status: 'deleting' }));
+  open();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Thẻ thủ công' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
+  expect(
+    screen.getByText(/Xóa thẻ này cùng log và tiến độ ôn của chính nó/),
+  ).toBeVisible();
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Xóa thẻ' }),
+  );
+  await waitFor(() => expect(screen.getByText('Đang xóa…')).toBeVisible());
+  expect(remove).toHaveBeenCalledWith(
+    '/me/manual-cards/manual-1?expectedVersion=2',
+    expect.objectContaining({ idempotencyKey: expect.any(String) }),
+  );
+  expect(screen.queryByRole('button', { name: 'Sửa' })).toBeNull();
+});
+
+it('stops deck actions while the API reports a deleting resource', async () => {
+  mockReads({
+    cardError: new ApiError({
+      status: 410,
+      code: 'RESOURCE_DELETING',
+      message: 'Đang xóa.',
+    }),
+  });
+  open();
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Ôn ở quán cà phê/ }),
+  );
+  expect(
+    await screen.findByText(/Bộ hoặc thẻ trong bộ đang được xóa/),
+  ).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Học bộ này' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Thêm thẻ' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Đổi tên' })).toBeDisabled();
+});
+
 it('disables an already related card in the add picker', async () => {
   const card = {
-    cardKey: 'knowledge:word-version',
+    cardKey: 'knowledge:word',
     content: {
       id: 'word',
       versionId: 'word-version',

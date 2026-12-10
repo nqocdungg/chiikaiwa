@@ -7,7 +7,10 @@ import { LearningLayout } from './components/layout/LearningLayout.jsx';
 import { LibraryLayout } from './features/library/LibraryLayout.jsx';
 import { SavedPage } from './features/library/SavedPage.jsx';
 import { TopicDetailPage } from './features/library/TopicDetailPage.jsx';
-import { TopicFlashcardPage } from './features/library/TopicFlashcardPage.jsx';
+import {
+  StudyPage,
+  TopicFlashcardPage,
+} from './features/library/TopicFlashcardPage.jsx';
 import { TopicQuizPage } from './features/library/TopicQuizPage.jsx';
 import { TopicsPage } from './features/library/TopicsPage.jsx';
 import {
@@ -236,12 +239,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
                 />
                 <Route path="/saved" element={<SavedPage />} />
               </Route>
-              <Route
-                path="/study"
-                element={
-                  <RouteShell screenId="SC-14" title="Ôn tập Flashcard" />
-                }
-              />
+              <Route path="/study" element={<StudyPage />} />
             </Route>
 
             {/* SC-10: Session summary */}

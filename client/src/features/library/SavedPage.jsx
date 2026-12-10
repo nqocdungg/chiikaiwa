@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { Button } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { ApiError } from '../../services/errors.js';
@@ -28,46 +29,43 @@ const sourceDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' });
 
 export function SavedPage() {
   const { role } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const filter = params.get('q') ?? '';
 
   return (
-    <section data-screen-id="SC-12">
-      <LibraryIntro saved />
-      {role === 'learner' && (
-        <Link className="ck-library-text-link" to="/decks">
-          Bộ riêng và thẻ thủ công <span aria-hidden="true">›</span>
-        </Link>
-      )}
-      <form
-        className="ck-library-saved-search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          setParams(
-            libraryPath('', { q: String(data.get('q')).trim() }).slice(1),
-          );
-        }}
+    <section className="ck-saved-page" data-screen-id="SC-12">
+      <div className="ck-saved-hero">
+        <LibraryIntro saved />
+        <AssetImage assetId="mascot_momonga_flashcard" alt="" />
+      </div>
+      <div
+        className={`ck-saved-layout${role === 'learner' ? '' : ' ck-saved-layout--single'}`}
       >
-        <LibrarySearch
-          key={filter}
-          id="saved-search"
-          name="q"
-          label="Tìm trong kiến thức đã lưu"
-          placeholder="Nhập từ vựng, mẫu câu hoặc nghĩa…"
-          defaultValue={filter}
-        />
-        <Button type="submit" variant="secondary" size="compact">
-          Tìm
-        </Button>
-      </form>
-      <SavedItems key={filter} filter={filter} />
+        <div className="ck-saved-main">
+          <SavedItems key={filter} filter={filter} />
+        </div>
+        {role === 'learner' && (
+          <aside className="ck-saved-decks-entry">
+            <div className="ck-library-section-heading">
+              <h2 className="ck-library-section-title">Bộ thẻ tự tạo</h2>
+            </div>
+            <div className="ck-saved-decks-body">
+              <AssetImage assetId="mascot_hachiware_show_card" alt="" />
+              <p>Tự xếp thẻ nguồn, viết thẻ của mình rồi học theo từng bộ.</p>
+              <Link className="ck-button ck-button--primary" to="/decks">
+                Mở thẻ của tôi
+              </Link>
+            </div>
+          </aside>
+        )}
+      </div>
     </section>
   );
 }
 
 /** @param {{filter: string}} props */
 function SavedItems({ filter }) {
+  const [, setParams] = useSearchParams();
   const load = useCallback(
     /** @param {string|null} cursor @param {AbortSignal} signal */
     async (cursor, signal) => {
@@ -101,6 +99,30 @@ function SavedItems({ filter }) {
 
   return (
     <>
+      {(Boolean(page.data?.length) || Boolean(filter) || page.hasMore) && (
+        <form
+          className="ck-library-saved-search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            setParams(
+              libraryPath('', { q: String(data.get('q')).trim() }).slice(1),
+            );
+          }}
+        >
+          <LibrarySearch
+            key={filter}
+            id="saved-search"
+            name="q"
+            label="Tìm trong kiến thức đã lưu"
+            placeholder="Nhập từ vựng, mẫu câu hoặc nghĩa…"
+            defaultValue={filter}
+          />
+          <Button type="submit" variant="secondary" size="compact">
+            Tìm
+          </Button>
+        </form>
+      )}
       <div className="ck-library-section-heading">
         <h2 className="ck-library-section-title" ref={heading} tabIndex={-1}>
           Kiến thức đã lưu
@@ -114,37 +136,42 @@ function SavedItems({ filter }) {
           </Link>
         ) : null}
       </div>
-      <LibraryStatus
-        {...page}
-        empty={!page.data?.length}
-        retry={page.reload}
-        emptyText={
-          filter
-            ? 'Không tìm thấy mục đã lưu phù hợp.'
-            : 'Bạn chưa lưu mục kiến thức nào.'
-        }
-      >
-        <div className="ck-library-grid">
-          {page.data?.map((item) => (
-            <SavedCard
-              key={item.id}
-              item={item}
-              onSources={() => setSource(item)}
-              remove={() => remove(item.id)}
-              refresh={page.reload}
-            />
-          ))}
+      {!page.pending && !page.error && !page.data?.length && !filter ? (
+        <div className="ck-saved-empty">
+          <AssetImage assetId="mascot_chiikawa_card_stack" alt="" />
+          <div>
+            <h3>Bắt đầu từ một thẻ mình thích</h3>
+            <p>Bạn chưa lưu mục kiến thức nào.</p>
+            <p>Hãy chọn một thẻ trong kho chủ đề để ôn lại ở đây.</p>
+            <Link className="ck-button ck-button--secondary" to="/topics">
+              Khám phá kho chủ đề
+            </Link>
+          </div>
         </div>
-      </LibraryStatus>
-      {!page.pending &&
-        !page.error &&
-        !page.data?.length &&
-        !page.hasMore &&
-        !filter && (
-          <Link className="ck-library-text-link ck-library-back" to="/topics">
-            Khám phá kho chủ đề <span aria-hidden="true">›</span>
-          </Link>
-        )}
+      ) : (
+        <LibraryStatus
+          {...page}
+          empty={!page.data?.length}
+          retry={page.reload}
+          emptyText={
+            filter
+              ? 'Không tìm thấy mục đã lưu phù hợp.'
+              : 'Bạn chưa lưu mục kiến thức nào.'
+          }
+        >
+          <div className="ck-library-grid">
+            {page.data?.map((item) => (
+              <SavedCard
+                key={item.id}
+                item={item}
+                onSources={() => setSource(item)}
+                remove={() => remove(item.id)}
+                refresh={page.reload}
+              />
+            ))}
+          </div>
+        </LibraryStatus>
+      )}
       <LibraryMore {...page} />
       {source && (
         <SourceDialog

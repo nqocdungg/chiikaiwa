@@ -17,7 +17,7 @@ export function AddKnowledgeToDeck({ knowledge, onClose }) {
   const decks = useLibraryPage(readDeckPage);
   const { write, pending, error } = useLibraryWrite();
   const [already, setAlready] = useState(() => new Set());
-  const cardKey = `knowledge:${knowledge.versionId}`;
+  const cardKey = `knowledge:${knowledge.id}`;
 
   /** @param {import('./personal-decks-api.js').Deck} deck */
   function add(deck) {
@@ -51,7 +51,11 @@ export function AddKnowledgeToDeck({ knowledge, onClose }) {
       closeDisabled={pending}
       title="Thêm kiến thức vào bộ"
       description={knowledge.expression}
-      appearance="sticker"
+      footer={
+        <Button variant="secondary" disabled={pending} onClick={onClose}>
+          Đóng
+        </Button>
+      }
     >
       {error && (
         <p role="alert" className="ck-personal-alert">

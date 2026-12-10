@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { Avatar, Badge, Card } from '../../components/ui/surfaces.jsx';
 import { useAuth } from '../auth/use-auth.js';
@@ -39,8 +40,14 @@ function displayDuration(milliseconds) {
   return `${Math.floor(seconds / 60)} phút ${String(seconds % 60).padStart(2, '0')} giây`;
 }
 
-/** @param {{page: ReturnType<typeof useHistoryPage>, visibleCount: number, emptyText: string, moreLabel: string}} props */
-function HistoryState({ page, visibleCount, emptyText, moreLabel }) {
+/** @param {{page: ReturnType<typeof useHistoryPage>, visibleCount: number, emptyText: string, emptyMascot: string, moreLabel: string}} props */
+function HistoryState({
+  page,
+  visibleCount,
+  emptyText,
+  emptyMascot,
+  moreLabel,
+}) {
   if (!page.loaded && !page.error) {
     return (
       <p className="ck-history-state" role="status">
@@ -59,7 +66,10 @@ function HistoryState({ page, visibleCount, emptyText, moreLabel }) {
   return (
     <>
       {visibleCount === 0 && !page.hasMore ? (
-        <p className="ck-history-state">{emptyText}</p>
+        <div className="ck-history-state ck-history-state--empty">
+          <AssetImage assetId={emptyMascot} alt="" />
+          <p>{emptyText}</p>
+        </div>
       ) : null}
       {page.error ? (
         <p className="ck-history-page-error" role="alert">
@@ -92,15 +102,18 @@ function SessionHistory({ userId }) {
           <h1>Lịch sử luyện tập</h1>
           <p>Xem lại các phiên luyện nói và kết quả quiz của bạn.</p>
         </div>
-        {page.totalCount !== null ? (
-          <div
-            className="ck-history-total"
-            aria-label={`${page.totalCount} phiên đã kết thúc`}
-          >
-            <strong>{page.totalCount}</strong>
-            <span>phiên đã kết thúc</span>
-          </div>
-        ) : null}
+        <div className="ck-history-intro__art">
+          <AssetImage assetId="mascot_kurimanju_notebook" alt="" />
+          {page.totalCount !== null ? (
+            <div
+              className="ck-history-total"
+              aria-label={`${page.totalCount} phiên đã kết thúc`}
+            >
+              <strong>{page.totalCount}</strong>
+              <span>phiên đã kết thúc</span>
+            </div>
+          ) : null}
+        </div>
       </header>
       <section
         className="ck-history-section"
@@ -162,6 +175,7 @@ function SessionHistory({ userId }) {
           page={page}
           visibleCount={sessions.length}
           emptyText="Bạn chưa có phiên luyện nói nào đã kết thúc."
+          emptyMascot="mascot_usagi_notebook_jump"
           moreLabel="Xem thêm phiên"
         />
       </section>
@@ -219,6 +233,7 @@ function QuizHistory() {
         page={page}
         visibleCount={quizzes.length}
         emptyText="Bạn chưa có kết quả quiz nào đã nộp."
+        emptyMascot="mascot_hachiware_quiz_result"
         moreLabel="Xem thêm kết quả"
       />
     </section>
@@ -228,9 +243,11 @@ function QuizHistory() {
 export function HistoryPage() {
   const { user } = useAuth();
   return (
-    <div className="ck-history" data-screen-id="SC-16">
-      <SessionHistory key={`sessions:${user?.id}`} userId={user?.id ?? ''} />
-      <QuizHistory key={`quizzes:${user?.id}`} />
+    <div className="ck-history-page" data-screen-id="SC-16">
+      <div className="ck-history">
+        <SessionHistory key={`sessions:${user?.id}`} userId={user?.id ?? ''} />
+        <QuizHistory key={`quizzes:${user?.id}`} />
+      </div>
     </div>
   );
 }

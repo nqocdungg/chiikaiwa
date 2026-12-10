@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
 import { ApiError } from '../../services/errors.js';
 import { LibraryMore, LibraryStatus } from './LibraryParts.jsx';
@@ -19,30 +19,85 @@ import {
   useLibraryWrite,
 } from './library-hooks.js';
 import { postTopicStudy, studyDate } from './topic-study-api.js';
+import './topic-classroom.css';
 import './topic-study.css';
 
 /** @typedef {import('./topic-study-api.js').StudyCard} StudyCard */
 /** @typedef {import('./topic-study-api.js').StudyReveal} StudyReveal */
 /** @typedef {import('./topic-study-api.js').ReviewReceipt} ReviewReceipt */
 /** @typedef {import('./topic-study-api.js').ReviewRecord} ReviewRecord */
+/** @typedef {{type: 'topic', topicVersionId: string}|{type: 'saved'}|{type: 'personalDeck', deckId: string}} StudyScope */
 
 const ratings = { 1: 'Cần học lại', 2: 'Nhớ nhưng còn khó', 3: 'Nhớ được' };
 const labels = { 1: 'Again', 2: 'Hard', 3: 'Good' };
 
 export function TopicFlashcardPage() {
   const { topicVersionId = '' } = useParams();
+  const scope = useMemo(
+    () => /** @type {StudyScope} */ ({ type: 'topic', topicVersionId }),
+    [topicVersionId],
+  );
   return (
     <section
       className="ck-topic-study ck-topic-flashcards"
       data-screen-id="SC-14"
     >
-      <TopicFlashcards key={topicVersionId} versionId={topicVersionId} />
+      <StudyFlashcards
+        key={topicVersionId}
+        scope={scope}
+        mode="all"
+        versionId={topicVersionId}
+      />
     </section>
   );
 }
 
-/** @param {{versionId: string}} props */
-function TopicFlashcards({ versionId }) {
+export function StudyPage() {
+  const [params] = useSearchParams();
+  const kind = params.get('scope');
+  const deckId = params.get('deckId');
+  const mode = params.get('mode') === 'due' ? 'due' : 'all';
+  const scope = useMemo(() => {
+    if (kind === 'saved') return /** @type {StudyScope} */ ({ type: 'saved' });
+    if (kind === 'personalDeck' && /^[a-f0-9]{24}$/iu.test(deckId ?? '')) {
+      return /** @type {StudyScope} */ ({
+        type: 'personalDeck',
+        deckId: /** @type {string} */ (deckId),
+      });
+    }
+    return null;
+  }, [kind, deckId]);
+  const returnTo = kind === 'personalDeck' ? '/decks' : '/saved';
+
+  return (
+    <section
+      className="ck-topic-study ck-topic-flashcards"
+      data-screen-id="SC-14"
+    >
+      <Link className="ck-library-text-link" to={returnTo}>
+        ‹ Trở về {kind === 'personalDeck' ? 'bộ riêng' : 'ôn cá nhân'}
+      </Link>
+      <h1>
+        {kind === 'personalDeck' ? 'Học bộ riêng' : 'Ôn thẻ đã lưu'}
+        {mode === 'due' ? ' · Đến hạn' : ''}
+      </h1>
+      {scope ? (
+        <StudyFlashcards
+          key={`${kind}:${deckId ?? ''}:${mode}`}
+          scope={scope}
+          mode={mode}
+        />
+      ) : (
+        <p role="alert">
+          Phạm vi học không hợp lệ. Hãy chọn lại từ góc ôn cá nhân.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** @param {{scope: StudyScope, mode: 'all'|'due', versionId?: string}} props */
+function StudyFlashcards({ scope, mode, versionId = '' }) {
   const load = useCallback(
     /** @param {string|null} cursor @param {AbortSignal} signal */
     (cursor, signal) =>
@@ -50,14 +105,14 @@ function TopicFlashcards({ versionId }) {
         postTopicStudy(
           '/study/cards/query',
           {
-            scope: { type: 'topic', topicVersionId: versionId },
-            mode: 'all',
+            scope,
+            mode,
             ...(cursor ? { cursor } : {}),
           },
           { signal },
         )
       ),
-    [versionId],
+    [scope, mode],
   );
   const loadAll = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
@@ -70,23 +125,26 @@ function TopicFlashcards({ versionId }) {
   const loadSource = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
     async (_cursor, signal) => ({
-      items: await collectLibraryItems(
-        (cursor, requestSignal) =>
-          /** @type {Promise<import('./library-api.js').Page<import('./library-api.js').Knowledge>>} */ (
-            readLibrary(
-              libraryPath(
-                '/topic-versions/' +
-                  encodeURIComponent(versionId) +
-                  '/knowledge',
-                { cursor },
-              ),
-              requestSignal,
+      items:
+        scope.type === 'topic'
+          ? await collectLibraryItems(
+              (cursor, requestSignal) =>
+                /** @type {Promise<import('./library-api.js').Page<import('./library-api.js').Knowledge>>} */ (
+                  readLibrary(
+                    libraryPath(
+                      '/topic-versions/' +
+                        encodeURIComponent(versionId) +
+                        '/knowledge',
+                      { cursor },
+                    ),
+                    requestSignal,
+                  )
+                ),
+              signal,
             )
-          ),
-        signal,
-      ),
+          : [],
     }),
-    [versionId],
+    [scope, versionId],
   );
   const source = useLibraryPage(loadSource);
 
@@ -103,7 +161,13 @@ function TopicFlashcards({ versionId }) {
       {...cards}
       empty={!cards.data?.length}
       retry={cards.reload}
-      emptyText="Bộ chủ đề chưa có thẻ để ôn."
+      emptyText={
+        mode === 'due'
+          ? 'Chưa có thẻ đến hạn.'
+          : scope.type === 'personalDeck'
+            ? 'Bộ riêng chưa có thẻ để ôn.'
+            : 'Chưa có thẻ để ôn.'
+      }
     >
       {card ? (
         <Flashcard
@@ -115,6 +179,7 @@ function TopicFlashcards({ versionId }) {
             (item) => card.cardKey === 'knowledge:' + item.id,
           )}
           versionId={versionId}
+          scope={scope}
           position={index + 1}
           total={cards.data?.length ?? 0}
           counts={(cards.data ?? []).reduce(
@@ -142,6 +207,7 @@ function TopicFlashcards({ versionId }) {
                 ) ?? [],
             )
           }
+          onStale={cards.reload}
           onNext={() => {
             setIndex(index + 1);
             if (index + 1 === cards.data?.length && cards.hasMore)
@@ -167,9 +233,10 @@ function TopicFlashcards({ versionId }) {
   );
 }
 
-/** @param {{card: StudyCard, sourceKnowledge?: import('./library-api.js').Knowledge, sourceError: boolean, reloadSource: ()=>void, versionId: string, position: number, total: number, counts: number[], onPrevious?: () => void, onReviewed: (progress: StudyCard['progress']) => void, onNext: () => void}} props */
+/** @param {{card: StudyCard, scope: StudyScope, sourceKnowledge?: import('./library-api.js').Knowledge, sourceError: boolean, reloadSource: ()=>void, versionId: string, position: number, total: number, counts: number[], onPrevious?: () => void, onReviewed: (progress: StudyCard['progress']) => void, onNext: () => void, onStale: () => void}} props */
 function Flashcard({
   card,
+  scope,
   sourceKnowledge,
   sourceError,
   reloadSource,
@@ -180,6 +247,7 @@ function Flashcard({
   onPrevious,
   onReviewed,
   onNext,
+  onStale,
 }) {
   const loadKnowledge = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
@@ -230,7 +298,7 @@ function Flashcard({
         await postTopicStudy(
           '/study/cards/reveal',
           {
-            scope: { type: 'topic', topicVersionId: versionId },
+            scope,
             cardKey: card.cardKey,
           },
           { signal: controller.signal },
@@ -241,6 +309,11 @@ function Flashcard({
       if (!controller.signal.aborted) {
         setFront(true);
         setRevealError(libraryError(error, 'Không mở được đáp án.'));
+        if (
+          error instanceof ApiError &&
+          (error.isVersionConflict() || [404, 410].includes(error.status))
+        )
+          onStale();
       }
     } finally {
       request.current = null;
@@ -268,10 +341,13 @@ function Flashcard({
         } catch (error) {
           if (
             error instanceof ApiError &&
-            error.code === 'REVIEW_TICKET_EXPIRED'
+            (error.code === 'REVIEW_TICKET_EXPIRED' ||
+              error.isVersionConflict() ||
+              [404, 410].includes(error.status))
           ) {
             setReveal(null);
             setFront(true);
+            onStale();
           }
           setRetryRating(
             error instanceof ApiError && error.isRetryable() ? rating : null,
@@ -370,37 +446,42 @@ function Flashcard({
                     {knowledge?.reading && <p lang="ja">{knowledge.reading}</p>}
                   </div>
                   <div className="ck-flashcard-answer">
-                    {reveal
-                      ? reveal.back
-                          .split('\n\n')
-                          .filter(
-                            (part) =>
-                              !knowledge?.reading ||
-                              !part.startsWith('Cách đọc:'),
-                          )
-                          .map((part, i) => (
-                            <div className="ck-flashcard-answer-line" key={i}>
-                              <span className="ck-answer-label">
-                                {i === 0 ? 'Ý nghĩa' : 'Ví dụ'}
-                              </span>
-                              <div>
-                                {part.split('\n').map((line, j) =>
-                                  i === 0 ? (
-                                    <p key={j}>{line}</p>
-                                  ) : j === 0 ? (
-                                    <strong lang="ja" key={j}>
-                                      {line}
-                                    </strong>
-                                  ) : (
-                                    <p lang="vi" key={j}>
-                                      {line}
-                                    </p>
-                                  ),
-                                )}
-                              </div>
+                    {card.cardKey.startsWith('manual:') ? (
+                      <div className="ck-flashcard-answer-line">
+                        <span className="ck-answer-label">Mặt đáp</span>
+                        <p>{reveal.back}</p>
+                      </div>
+                    ) : (
+                      reveal.back
+                        .split('\n\n')
+                        .filter(
+                          (part) =>
+                            !knowledge?.reading ||
+                            !part.startsWith('Cách đọc:'),
+                        )
+                        .map((part, i) => (
+                          <div className="ck-flashcard-answer-line" key={i}>
+                            <span className="ck-answer-label">
+                              {i === 0 ? 'Ý nghĩa' : 'Ví dụ'}
+                            </span>
+                            <div>
+                              {part.split('\n').map((line, j) =>
+                                i === 0 ? (
+                                  <p key={j}>{line}</p>
+                                ) : j === 0 ? (
+                                  <strong lang="ja" key={j}>
+                                    {line}
+                                  </strong>
+                                ) : (
+                                  <p lang="vi" key={j}>
+                                    {line}
+                                  </p>
+                                ),
+                              )}
                             </div>
-                          ))
-                      : 'Đang mở đáp án…'}
+                          </div>
+                        ))
+                    )}
                   </div>
                 </>
               )}
