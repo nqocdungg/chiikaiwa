@@ -62,12 +62,25 @@ export async function saveKnowledge(ownerKey, source, session) {
   });
   await candidate.validate();
   await savedItem.save({ session });
-  const existing = await SavedSource.exists({
+  const existing = await SavedSource.findOne({
     ownerKey,
     knowledgeId: source.knowledgeId,
     contextKey: candidate.contextKey,
-  }).session(session);
-  if (!existing) await candidate.save({ session, validateBeforeSave: false });
+  })
+    .select('purgeAt')
+    .session(session);
+  if (!existing) {
+    await candidate.save({ session, validateBeforeSave: false });
+  } else if (
+    source.purgeAt &&
+    (!existing.purgeAt || existing.purgeAt > source.purgeAt)
+  ) {
+    await SavedSource.updateOne(
+      { _id: existing._id },
+      { $set: { purgeAt: source.purgeAt } },
+      { session },
+    );
+  }
   return savedItem;
 }
 
@@ -108,8 +121,15 @@ export async function listSavedSources(ownerKey, savedItemId) {
  * @param {ObjectId} id
  * @param {number} expectedVersion
  * @param {ClientSession} session
+ * @param {Date} [purgeAt]
  */
-export function unsaveKnowledge(ownerKey, id, expectedVersion, session) {
+export function unsaveKnowledge(
+  ownerKey,
+  id,
+  expectedVersion,
+  session,
+  purgeAt,
+) {
   checkOwner(ownerKey);
   checkTransaction(session);
   if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
@@ -117,7 +137,10 @@ export function unsaveKnowledge(ownerKey, id, expectedVersion, session) {
   }
   return SavedItem.findOneAndUpdate(
     { ownerKey, _id: id, version: expectedVersion, isSaved: true },
-    { $set: { isSaved: false }, $inc: { version: 1 } },
+    {
+      $set: { isSaved: false, ...(purgeAt ? { purgeAt } : {}) },
+      $inc: { version: 1 },
+    },
     { session, returnDocument: 'after', runValidators: true },
   );
 }

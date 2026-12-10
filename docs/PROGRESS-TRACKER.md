@@ -617,6 +617,36 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Kiểm chứng: `npm run check` đạt format, lint, typecheck, 570 ca server/client, 345 ca integration và build trên Node 24.22.3, npm 11.21.1, MongoDB 8.2.7 local. `npm run openapi:check` và suite flashcard đều đạt 15/15. Các ca bao phủ tiến độ dùng chung topic/saved, revision đã xem, replay sau khi vé hết hạn, stale version, rollback DB-T10, preview không ghi DB-T11, hết hạn khách và thẻ thủ công đang xóa.
 - Tiếp theo: Chạy CI trên PR và nghiệm thu AT-09 qua FE-017. Kiểm thử đầy đủ luồng bộ cá nhân sau khi tích hợp BE-035 trong Sprint 3.
 
+### BE-032 — Hết quyền truy cập dữ liệu khách đúng thời hạn
+
+- Ngày cập nhật: 2026-11-30
+- Trạng thái: In Progress — đã sửa review và kiểm chứng local hoàn tất; chờ CI và Yến Nhi kiểm lại trước Done.
+- PR: [#80](https://github.com/nqocdungg/chiikaiwa/pull/80); nhánh `feature/BE-032-guest-access-expiration`, source trước sửa review tại `311af41`.
+- Đã làm:
+  - Chuẩn hóa tính hạn dùng thử khách qua `resolveGuestTrialDeadline` (`min(endedAt + 15 phút, guest.expiresAt)`) trong `guest-write-guard.js`; từ chối `410 GUEST_EXPIRED` khi ở trạng thái `summary` thiếu deadline hoặc tại/sau deadline, kể cả khi document trong MongoDB còn tồn tại và không gia hạn khi reload `/auth/me`.
+  - Siết guard `guest_sessions` và CAS `version` trên toàn bộ luồng đọc/ghi cá nhân & phiên: `identity-service.js`, `session-service.js`, `session-learning-service.js` (`personal`, `note`, `self-assessment`, `summary`), `content-service.js`, `saved-item-service.js`, `study-scope.js`, `study-review-service.js`, `quiz-service.js`, `safety-service.js`.
+  - Gắn kế thừa `purgeAt` theo deadline cho dữ liệu khách tạo/cập nhật/xóa trong giai đoạn `summary` (`unsaveKnowledge`, `submitQuiz`, `deleteSessionNote`, `saveSessionNote`, `saveSelfAssessment`, `submitStudyReview`), từ chối replay idempotency sau deadline (`410 GUEST_EXPIRED`), bảo toàn dữ liệu riêng và lịch sử phiên của tài khoản đối tác (ưu tiên `ck_session` khi đi kèm `ck_guest` hết hạn), và không chuyển owner dữ liệu khách khi đăng ký tài khoản mới.
+- File liên quan:
+  - `server/modules/learning/guest-write-guard.js`
+  - `server/modules/content/content-service.js`
+  - `server/modules/identity/identity-service.js`
+  - `server/modules/learning/saved-item-repository.js`
+  - `server/modules/learning/saved-item-service.js`
+  - `server/modules/learning/session-personal-repository.js`
+  - `server/modules/learning/study-scope.js`
+  - `server/modules/quiz/quiz-service.js`
+  - `server/modules/safety/safety-service.js`
+  - `server/modules/sessions/session-learning-service.js`
+  - `server/modules/sessions/session-service.js`
+  - `tests/integration/guest-access-expiration.integration.test.js`
+  - `docs/PROGRESS-TRACKER.md`
+- Sửa review: Đã xử lý 4 Should fix và Nit waiting. Guard service cho list/delete/create block, CAS chống revocation và kiểm lại thời gian; endSession giữ hạn ngắn hơn và không hồi sinh khách hết hạn; auth/me trả deadline hiệu lực không ghi DB; guest-trials kiểm deadline của phiên trước replay/ACTOR_BUSY. Chi tiết và phản hồi Question SavedSource cũ tại [BE-032 review validation](qa/BE-032-review-validation.md).
+- Kiểm chứng: Node 24.22.3 / npm 11.21.1 / MongoDB 8.2.7 replica set tạm. 7 ca hồi quy thất bại đúng dự kiến trên code cũ. Các suite liên quan đạt 4 file/81 ca; ghép BE-033 trong worktree riêng đạt 2 file/30 ca. OpenAPI PASS 18/18. `npm run check` trên bản cuối PASS format, lint, typecheck, 46 file/623 ca unit-HTTP-component, 29 file/416 ca integration và production build. Lượt bị gián đoạn qua ngày 30/11 có lỗi khởi động MongoDB tạm; chạy lại 3 suite đạt 45/45 rồi chạy đầy đủ đạt kết quả trên. Build còn cảnh báo chunk JavaScript lớn hơn 500 kB. `git diff --check` PASS.
+- Tiếp theo: Theo dõi CI trên PR #80 và chờ Yến Nhi xác nhận review trước Done. Chưa đăng phản hồi review hoặc tự resolve nhận xét.
+- Lưu ý/blocker: Chưa merge/deploy hoặc cập nhật Project Tracker. Không sửa thiết kế 01–07. BE-033 tại `83714f9` đã cover SavedSource có sẵn thiếu purgeAt bằng reconcile/cleanup theo owner; source BE-033 không nằm trong diff PR này.
+- Cập nhật review 2026-12-06: Đọc lại thời gian sau truy vấn; CAS guest dùng `$$NOW < deadline` trong MongoDB. Từ chối createPairBlock nếu thiếu identity khách hoặc actorKey/guestId không khớp. Thêm ca nộp quiz bị từ chối 410 tại CAS, giữ inProgress, và ca gọi block trực tiếp không tạo block/receipt.
+- Kiểm chứng review 2026-12-06: `npm run check` PASS trên source PR mới nhất + bản sửa local; 723 ca unit/HTTP/component, 424 ca integration, format/lint/typecheck và production build đạt. Build còn cảnh báo chunk >500 kB. Bản sửa cần CI trên PR và reviewer kiểm tra lại trước merge.
+
 ## Sprint 3
 
 ### BE-033 — Dọn dữ liệu khách và đối soát tác vụ bảo trì
