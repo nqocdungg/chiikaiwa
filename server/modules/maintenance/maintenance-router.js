@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { AppError } from '../../middleware/http-error.js';
+import { readMaintenanceSecret } from '../../config/env.js';
 import { reconcileMaintenance } from './maintenance-service.js';
 
 /** @param {{reconcile?: typeof reconcileMaintenance}} [options] */
@@ -12,12 +13,10 @@ export function createMaintenanceRouter({
   const handle = (variable) =>
     /** @type {import('express').RequestHandler} */ (
       async (request, response) => {
-        const secret = process.env[variable];
-        if (
-          !secret ||
-          secret.length < 32 ||
-          secret === process.env.JWT_SECRET
-        ) {
+        let secret;
+        try {
+          secret = readMaintenanceSecret(variable);
+        } catch {
           throw new AppError({
             status: 503,
             code: 'SERVICE_UNAVAILABLE',

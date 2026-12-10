@@ -4,6 +4,7 @@ import {
 } from '../../persistence/database.js';
 import { reconcileMediaPresence } from '../sessions/session-reconcile-service.js';
 import { reconcileSessionDeadline } from '../sessions/session-lifecycle-service.js';
+import { CONNECTION_TIMEOUT_MS } from '../sessions/session-clock.js';
 import { cleanupSessionMedia } from '../sessions/media-cleanup-service.js';
 import { reconcileScreenShare } from '../sessions/screen-share-service.js';
 import {
@@ -20,6 +21,10 @@ const BATCH_LIMIT = 100;
 /** @param {Date} at */
 async function* sessionWork(at) {
   const db = await connectDatabase();
+  const presenceCooldownCutoff = new Date(at.getTime() - 6_000);
+  const connectionDeadlineCutoff = new Date(
+    at.getTime() - CONNECTION_TIMEOUT_MS,
+  );
   const cursor = db.collection('practice_sessions').aggregate([
     {
       $match: {
@@ -30,9 +35,63 @@ async function* sessionWork(at) {
               { presenceUnverified: true },
               { presenceCheck: { $exists: true } },
               { 'screenShare.state': { $in: ['granting', 'revoking'] } },
+              {
+                'screenShare.state': 'active',
+                'screenShare.publishGraceUntil': { $lte: at },
+              },
               { 'screenShare.permissionLeaseUntil': { $exists: true } },
               { presenceCheckedAt: { $exists: false } },
-              { presenceCheckedAt: { $lt: at } },
+              { presenceCheckedAt: { $lte: presenceCooldownCutoff } },
+              {
+                startedAt: { $exists: false },
+                createdAt: { $lte: connectionDeadlineCutoff },
+              },
+              {
+                presence: {
+                  $elemMatch: {
+                    connected: false,
+                    reconnectUntil: { $lte: at },
+                  },
+                },
+              },
+              {
+                $expr: {
+                  $and: [
+                    { $not: '$deckVersionId' },
+                    { $eq: [{ $type: '$selectionRunningSince' }, 'date'] },
+                    {
+                      $lte: [
+                        {
+                          $add: [
+                            '$selectionRunningSince',
+                            '$selectionRemainingMs',
+                          ],
+                        },
+                        at,
+                      ],
+                    },
+                  ],
+                },
+              },
+              {
+                $expr: {
+                  $and: [
+                    '$deckVersionId',
+                    { $eq: [{ $type: '$firstDrawRunningSince' }, 'date'] },
+                    {
+                      $lte: [
+                        {
+                          $add: [
+                            '$firstDrawRunningSince',
+                            '$firstDrawRemainingMs',
+                          ],
+                        },
+                        at,
+                      ],
+                    },
+                  ],
+                },
+              },
             ],
           },
           { status: 'ended', 'mediaCleanup.state': 'pending' },
@@ -104,7 +163,7 @@ async function reconcilePracticeSession(id, at) {
   }
   if (!doc) return;
   if (doc.status === 'ended') return cleanupSessionMedia(id);
-  else await reconcileScreenShare(doc);
+  else await reconcileScreenShare(doc, () => at);
 }
 
 /**
@@ -153,7 +212,7 @@ export async function reconcileMaintenance({ now = () => new Date() } = {}) {
         try {
           const result = await handlers[index](item.value);
           if (result === false) errors++;
-          else processed++;
+          else if (result !== 'deferred') processed++;
         } catch {
           errors++;
           const resource = /** @type {any} */ (item.value);

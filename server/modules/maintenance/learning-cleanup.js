@@ -159,12 +159,18 @@ export async function* learningCleanupWork(at) {
   }
 }
 
+/** @param {string} value */
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /** @param {'deck' | 'card'} kind @param {any} root @returns {Array<[string, Record<string, any>]>} */
 function childFilters(kind, root) {
   const { ownerKey } = root;
   if (kind === 'deck')
     return [['deck_entries', { ownerKey, deckId: root._id }]];
   const cardKey = `manual:${root._id}`;
+  const cardId = escapeRegex(String(root._id));
   return [
     ['deck_entries', { ownerKey, cardKey }],
     ['card_progress', { ownerKey, cardKey }],
@@ -176,6 +182,12 @@ function childFilters(kind, root) {
         $or: [
           { resourceKey: `/me/manual-cards/${root._id}` },
           { resourceKey: `/api/v1/me/manual-cards/${root._id}` },
+          {
+            resourceKey: {
+              $regex: `^/api/v1/me/decks/[^/]+/cards/manual(?:%3A|:)${cardId}$`,
+              $options: 'i',
+            },
+          },
           { resultRef: String(root._id) },
           { resultRef: cardKey },
         ],
@@ -238,13 +250,13 @@ export async function applyLearningCleanup(work, at) {
               .collection(collection)
               .findOne(owner, { session, projection: { _id: 1 } })
           )
-            return;
+            return 'deferred';
         }
         // Never erase a reservation for a live shared session or a pending invitation.
         const state = await db
           .collection('actor_states')
           .findOne(/** @type {any} */ ({ _id: ownerKey }), { session });
-        if (state && state.mode !== 'idle') return;
+        if (state && state.mode !== 'idle') return 'deferred';
         await db
           .collection('actor_states')
           .deleteOne(/** @type {any} */ ({ _id: ownerKey, mode: 'idle' }), {
@@ -265,7 +277,7 @@ export async function applyLearningCleanup(work, at) {
             .collection(collection)
             .findOne(filter, { session, projection: { _id: 1 } })
         )
-          return;
+          return 'deferred';
       }
       await roots.deleteOne(
         { _id: root._id, ownerKey, status: 'deleting', version: root.version },
@@ -297,6 +309,20 @@ export async function applyLearningCleanup(work, at) {
         { $set: { purgeAt: tagDeadline } },
         { session },
       );
+    } else if (work.kind === 'card' && work.collection === 'deck_entries') {
+      const entry = await db
+        .collection('deck_entries')
+        .findOne(filter, { session, projection: { deckId: 1 } });
+      await db.collection('deck_entries').deleteOne(filter, { session });
+      if (entry?.deckId) {
+        await db
+          .collection('personal_decks')
+          .updateOne(
+            { _id: entry.deckId, ownerKey, status: 'active' },
+            { $inc: { version: 1 }, $set: { updatedAt: at } },
+            { session },
+          );
+      }
     } else {
       await db.collection(work.collection).deleteOne(filter, { session });
     }

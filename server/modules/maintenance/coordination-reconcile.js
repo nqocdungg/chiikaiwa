@@ -38,12 +38,15 @@ export async function* coordinationWork(at) {
       await cursor.close();
     }
   }
-  const states = db.collection('actor_states').find({
-    mode: { $in: ['proposed', 'inviting', 'requestingInvite', 'inSession'] },
-  });
+  const states = db
+    .collection('actor_states')
+    .find({
+      mode: { $in: ['proposed', 'inviting', 'requestingInvite', 'inSession'] },
+    })
+    .sort({ _id: 1 });
   try {
     for await (const state of states) {
-      if (await reservationEnded(db, state, at))
+      if (await reservationEnded(db, state))
         yield { collection: 'actor_states', id: state._id };
     }
   } finally {
@@ -51,8 +54,8 @@ export async function* coordinationWork(at) {
   }
 }
 
-/** @param {any} db @param {any} state @param {Date} at @param {import('mongoose').ClientSession} [session] */
-async function reservationEnded(db, state, at, session) {
+/** @param {any} db @param {any} state @param {import('mongoose').ClientSession} [session] */
+async function reservationEnded(db, state, session) {
   if (!mongoose.isObjectIdOrHexString(state.resourceId)) return false;
   const collection = {
     proposed: 'match_proposals',
@@ -70,17 +73,7 @@ async function reservationEnded(db, state, at, session) {
   if (!resource) return true;
   if (state.mode === 'inSession') return resource.status === 'ended';
   if (state.mode === 'inviting') return resource.status !== 'open';
-  if (state.mode === 'proposed') return resource.status !== 'pending';
-  if (resource.status !== 'pending') return true;
-  const invitation = await db
-    .collection('invitations')
-    .findOne({ _id: resource.invitationId }, { session });
-  return (
-    !invitation ||
-    invitation.status !== 'open' ||
-    invitation.expiresAt <= at ||
-    resource.expiresAt <= at
-  );
+  return resource.status !== 'pending';
 }
 
 /** @param {CoordinationWork} work @param {Date} at */
@@ -108,7 +101,7 @@ export async function reconcileCoordination(work, at) {
     };
     if (work.collection === 'actor_states') {
       if (doc.mode !== 'searching') {
-        if (await reservationEnded(db, doc, at, session))
+        if (await reservationEnded(db, doc, session))
           await release(String(doc._id), doc.mode, doc.resourceId);
         return;
       }

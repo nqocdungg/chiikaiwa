@@ -26,8 +26,8 @@ import {
 const PERMISSION_LEASE_MS = 20_000;
 const SCREEN_PUBLISH_GRACE_MS = 15_000;
 
-/** @param {any} doc */
-export async function reconcileScreenShare(doc) {
+/** @param {any} doc @param {() => Date} [now] */
+export async function reconcileScreenShare(doc, now = () => new Date()) {
   const share = doc.screenShare;
   if (
     !share ||
@@ -42,10 +42,10 @@ export async function reconcileScreenShare(doc) {
     version: doc.version,
     'screenShare.version': share.version,
   };
-  const now = new Date();
+  const currentTime = now();
   if (
-    share.permissionLeaseUntil > now ||
-    (share.state === 'active' && share.publishGraceUntil > now)
+    share.permissionLeaseUntil > currentTime ||
+    (share.state === 'active' && share.publishGraceUntil > currentTime)
   )
     return;
   const recovering = Boolean(share.permissionLeaseUntil || share.grantInFlight);
@@ -53,10 +53,10 @@ export async function reconcileScreenShare(doc) {
   if (
     grant &&
     (doc.status !== 'active' ||
-      (sessionDeadline(doc)?.at.getTime() ?? Infinity) <= Date.now())
+      (sessionDeadline(doc)?.at.getTime() ?? Infinity) <= currentTime.getTime())
   )
     return;
-  const lease = new Date(now.getTime() + PERMISSION_LEASE_MS);
+  const lease = new Date(currentTime.getTime() + PERMISSION_LEASE_MS);
   const leaseFilter = {
     _id: doc._id,
     'screenShare.permissionLeaseUntil': lease,
@@ -130,7 +130,7 @@ export async function reconcileScreenShare(doc) {
   const updated =
     confirmed &&
     (!grant ||
-      !((sessionDeadline(doc)?.at.getTime() ?? Infinity) <= Date.now())) &&
+      !((sessionDeadline(doc)?.at.getTime() ?? Infinity) <= now().getTime())) &&
     (await sessions.findOneAndUpdate(
       { ...filter, ...leaseFilter },
       {
@@ -142,7 +142,7 @@ export async function reconcileScreenShare(doc) {
                 operationId: share.operationId,
                 version: share.version + 1,
                 publishGraceUntil: new Date(
-                  Date.now() + SCREEN_PUBLISH_GRACE_MS,
+                  now().getTime() + SCREEN_PUBLISH_GRACE_MS,
                 ),
               }
             : { state: 'idle', version: share.version + 1 },
@@ -168,7 +168,7 @@ export async function reconcileScreenShare(doc) {
     );
     if (pending) {
       await finishSessionEffects(pending);
-      await reconcileScreenShare(pending);
+      await reconcileScreenShare(pending, now);
     }
   } else if (!recovering || share.state !== 'granting') {
     await sessions.updateOne(

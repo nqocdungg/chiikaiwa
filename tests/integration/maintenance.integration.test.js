@@ -517,22 +517,31 @@ describe('BE-033 MongoDB maintenance', () => {
     };
     await db.collection('statistics').insertOne(/** @type {any} */ (counters));
     const deckId = new ObjectId();
+    const activeDeckId = new ObjectId();
     const manualId = new ObjectId();
     const keptId = new ObjectId();
     const cardKey = `manual:${manualId}`;
-    await db.collection('personal_decks').insertOne({
-      _id: deckId,
-      ownerKey: userKey,
-      status: 'deleting',
-      version: 1,
-    });
+    await db.collection('personal_decks').insertMany([
+      {
+        _id: deckId,
+        ownerKey: userKey,
+        status: 'deleting',
+        version: 1,
+      },
+      {
+        _id: activeDeckId,
+        ownerKey: userKey,
+        status: 'active',
+        version: 2,
+      },
+    ]);
     await db.collection('manual_cards').insertMany([
       { _id: manualId, ownerKey: userKey, status: 'deleting', version: 1 },
       { _id: keptId, ownerKey: userKey, status: 'active', version: 1 },
     ]);
     await db.collection('deck_entries').insertMany([
       { ownerKey: userKey, deckId, cardKey: `manual:${keptId}` },
-      { ownerKey: userKey, deckId: new ObjectId(), cardKey },
+      { ownerKey: userKey, deckId: activeDeckId, cardKey },
     ]);
     for (const collection of ['card_progress', 'review_logs'])
       await db.collection(collection).insertMany([
@@ -543,9 +552,22 @@ describe('BE-033 MongoDB maintenance', () => {
           operationId: 'keep-review',
         },
       ]);
-    await db
-      .collection('operation_receipts')
-      .insertOne({ actorKey: userKey, resultRef: String(manualId) });
+    await db.collection('operation_receipts').insertMany([
+      {
+        actorKey: userKey,
+        action: 'DELETE',
+        resourceKey: `/api/v1/me/manual-cards/${manualId}`,
+        operationId: 'delete-card',
+        resultRef: String(manualId),
+      },
+      {
+        actorKey: userKey,
+        action: 'PUT',
+        resourceKey: `/api/v1/me/decks/${activeDeckId}/cards/${encodeURIComponent(cardKey)}`,
+        operationId: 'add-deck-card',
+        resultRef: String(activeDeckId),
+      },
+    ]);
     expect((await run()).remaining).toBe(0);
     expect(
       await db.collection('manual_cards').findOne({ _id: manualId }),
@@ -556,6 +578,9 @@ describe('BE-033 MongoDB maintenance', () => {
     expect(
       await db.collection('personal_decks').findOne({ _id: deckId }),
     ).toBeNull();
+    expect(
+      await db.collection('personal_decks').findOne({ _id: activeDeckId }),
+    ).toMatchObject({ status: 'active', version: 3 });
     expect(await db.collection('deck_entries').countDocuments({})).toBe(0);
     expect(
       await db
@@ -800,5 +825,115 @@ describe('BE-033 MongoDB maintenance', () => {
       'rate_limits',
     ])
       expect(await db.collection(collection).countDocuments({})).toBe(1);
+  });
+
+  it('skips open rooms inside the 6s presence cooldown unless a deadline or active screen-share expired', async () => {
+    const recentCheckedAt = new Date(at.getTime() - 1000);
+    const expiredSessionId = new ObjectId();
+    await db.collection('practice_sessions').insertMany([
+      {
+        ...preparingSession(at),
+        status: 'active',
+        startedAt: at,
+        deckVersionId: new ObjectId(),
+        presenceCheckedAt: recentCheckedAt,
+      },
+      {
+        ...preparingSession(new Date(at.getTime() - 400_000)),
+        _id: expiredSessionId,
+        roomName: 'expired-inside-cooldown',
+        presenceCheckedAt: recentCheckedAt,
+      },
+    ]);
+    expect(await run()).toEqual({ processed: 1, remaining: 0 });
+    expect(listMediaParticipants).not.toHaveBeenCalled();
+    expect(
+      await db.collection('practice_sessions').findOne({ _id: SESSION_ID }),
+    ).toMatchObject({ status: 'active' });
+    expect(
+      await db
+        .collection('practice_sessions')
+        .findOne({ _id: expiredSessionId }),
+    ).toMatchObject({ status: 'ended' });
+  });
+
+  it('revokes an active screen share past publishGraceUntil even inside the presence cooldown', async () => {
+    await db.collection('practice_sessions').insertOne({
+      ...preparingSession(at),
+      status: 'active',
+      startedAt: at,
+      deckVersionId: new ObjectId(),
+      presenceCheckedAt: at,
+      screenShare: {
+        state: 'active',
+        ownerKey: userKey,
+        version: 1,
+        publishGraceUntil: new Date(at.getTime() - 1000),
+      },
+    });
+    expect(await run()).toEqual({ processed: 1, remaining: 0 });
+    expect(
+      await db.collection('practice_sessions').findOne({ _id: SESSION_ID }),
+    ).toMatchObject({ screenShare: { state: 'idle', version: 2 } });
+  });
+
+  it('counts an expired invite request and its actor reservation as one coordination work item', async () => {
+    const invitationId = new ObjectId();
+    const requestId = new ObjectId();
+    await db.collection('invitations').insertOne({
+      _id: invitationId,
+      hostKey: userKey,
+      code: 'single-item',
+      status: 'used',
+      expiresAt: deadline,
+    });
+    await db.collection('invite_requests').insertOne({
+      _id: requestId,
+      invitationId,
+      requesterKey: 'user:requester-1',
+      status: 'pending',
+      version: 0,
+      expiresAt: deadline,
+    });
+    await db.collection('actor_states').insertOne(
+      /** @type {any} */ ({
+        _id: 'user:requester-1',
+        mode: 'requestingInvite',
+        resourceId: String(requestId),
+        version: 0,
+      }),
+    );
+    expect(await run()).toEqual({ processed: 1, remaining: 0 });
+  });
+
+  it('does not count a guest root blocked on a live actor reservation as processed', async () => {
+    await db.collection('practice_sessions').insertOne({
+      ...preparingSession(at),
+      status: 'active',
+      startedAt: at,
+      deckVersionId: new ObjectId(),
+      presenceCheckedAt: at,
+    });
+    await db.collection('guest_sessions').insertOne({
+      _id: guestId,
+      credentialHash: hashGuestCredential(credential),
+      practiceSessionId: SESSION_ID,
+      status: 'expired',
+      version: 1,
+      cleanupState: 'pending',
+      expiresAt: deadline,
+    });
+    await db.collection('actor_states').insertOne(
+      /** @type {any} */ ({
+        _id: ownerKey,
+        mode: 'inSession',
+        resourceId: String(SESSION_ID),
+        version: 1,
+      }),
+    );
+    expect(await run()).toEqual({ processed: 0, remaining: 1 });
+    expect(
+      await db.collection('guest_sessions').findOne({ _id: guestId }),
+    ).not.toBeNull();
   });
 });

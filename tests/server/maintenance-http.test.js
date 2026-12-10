@@ -30,6 +30,31 @@ describe('BE-033 maintenance authentication', () => {
           .set('Authorization', `Bearer ${secret}`)
       ).status,
     ).toBe(503);
+    vi.stubEnv('JWT_SECRET', 'different-jwt-secret-at-least-32-chars');
+    vi.stubEnv('MAINTENANCE_SECRET', ' '.repeat(32));
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/maintenance/reconcile')
+          .set('Authorization', `Bearer ${' '.repeat(32)}`)
+      ).status,
+    ).toBe(503);
+    vi.stubEnv('MAINTENANCE_SECRET', secret);
+    vi.stubEnv('CRON_SECRET', secret);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/maintenance/reconcile')
+          .set('Authorization', `Bearer ${secret}`)
+      ).status,
+    ).toBe(503);
+    expect(
+      (
+        await request(app)
+          .get('/api/v1/maintenance/cron')
+          .set('Authorization', `Bearer ${secret}`)
+      ).status,
+    ).toBe(503);
     expect(reconcileMaintenance).not.toHaveBeenCalled();
   });
   it('rejects cookie, query, wrong, oversized and malformed credentials before service access', async () => {
