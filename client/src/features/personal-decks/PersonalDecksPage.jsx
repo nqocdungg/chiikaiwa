@@ -1,10 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { Button, Icon, IconButton } from '../../components/ui/controls.jsx';
+import '../../components/ui/study-studio.css';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { Input } from '../../components/ui/forms.jsx';
 import { ApiError } from '../../services/errors.js';
+import { createIdempotencyKey } from '../../services/api-client.js';
 import { collectLibraryItems, readSavedPage } from '../library/library-api.js';
 import { useLibraryPage, useLibraryWrite } from '../library/library-hooks.js';
 import { LibraryMore, LibraryStatus } from '../library/LibraryParts.jsx';
@@ -28,7 +30,7 @@ import './personal-decks.css';
 /** @typedef {import('./personal-decks-api.js').Deck} Deck */
 /** @typedef {import('./personal-decks-api.js').ManualCard} ManualCard */
 /** @typedef {import('./personal-decks-api.js').DeckCard} DeckCard */
-/** @typedef {{kind: 'createDeck'|'renameDeck'|'createManual'|'editManual'|'deleteDeck'|'deleteManual'|'removeCard', card?: ManualCard, entry?: DeckCard}} Action */
+/** @typedef {{kind: 'createDeck'|'renameDeck'|'createManual'|'createManualInDeck'|'editManual'|'deleteDeck'|'deleteManual'|'removeCard', card?: ManualCard, entry?: DeckCard}} Action */
 
 const mascots = [
   'mascot_chiikawa_card_stack',
@@ -64,10 +66,16 @@ export function PersonalDecksPage() {
   const [fields, setFields] = useState(
     /** @type {Record<string,string>} */ ({}),
   );
+  const createdForDeck = useRef(/** @type {ManualCard|null} */ (null));
+  const addCreatedKey = useRef(/** @type {string|null} */ (null));
+  const [manualCreatedForDeck, setManualCreatedForDeck] = useState(false);
   const { write, pending, error } = useLibraryWrite();
 
   /** @param {Action} next */
   function openAction(next) {
+    createdForDeck.current = null;
+    addCreatedKey.current = null;
+    setManualCreatedForDeck(false);
     setName(next.kind === 'renameDeck' ? (activeDeck?.name ?? '') : '');
     setFront(next.card?.front ?? '');
     setBack(next.card?.back ?? '');
@@ -105,7 +113,9 @@ export function PersonalDecksPage() {
       if (!trimmedName || [...trimmedName].length > 100)
         problems.name = 'Tên bộ cần có 1–100 ký tự.';
     }
-    if (['createManual', 'editManual'].includes(action.kind)) {
+    if (
+      ['createManual', 'createManualInDeck', 'editManual'].includes(action.kind)
+    ) {
       if (!front.trim() || [...front].length > 2000)
         problems.front = 'Mặt hỏi cần có 1–2.000 ký tự.';
       if (!back.trim() || [...back].length > 2000)
@@ -137,10 +147,42 @@ export function PersonalDecksPage() {
           } else if (action.kind === 'deleteDeck' && deck) {
             await deleteDeck(deck, options);
             setDeletingDecks((ids) => new Set(ids).add(deck.id));
+            void decks.reload().then(() => {
+              setActiveDeck((current) =>
+                current?.id === deck.id ? null : current,
+              );
+            });
           } else if (action.kind === 'createManual') {
             const created = await createManualCard({ front, back }, options);
             manuals.setData((items) => [created, ...(items ?? [])]);
             setTab('manuals');
+          } else if (action.kind === 'createManualInDeck' && deck) {
+            let created = createdForDeck.current;
+            if (!created) {
+              const newCard = await createManualCard({ front, back }, options);
+              created = newCard;
+              createdForDeck.current = newCard;
+              setManualCreatedForDeck(true);
+              manuals.setData((items) => [newCard, ...(items ?? [])]);
+            }
+            const addKey = addCreatedKey.current ?? createIdempotencyKey();
+            addCreatedKey.current = addKey;
+            try {
+              updateDeck(
+                await addDeckCard(deck, created.cardKey, {
+                  ...options,
+                  idempotencyKey: addKey,
+                }),
+              );
+              setDetailRefresh((value) => value + 1);
+              createdForDeck.current = null;
+              addCreatedKey.current = null;
+              setManualCreatedForDeck(false);
+            } catch (cause) {
+              if (cause instanceof ApiError && cause.isVersionConflict())
+                addCreatedKey.current = null;
+              throw cause;
+            }
           } else if (action.kind === 'editManual' && action.card) {
             const updated = await editManualCard(
               action.card,
@@ -157,6 +199,7 @@ export function PersonalDecksPage() {
             const card = action.card;
             await deleteManualCard(card, options);
             setDeletingManuals((ids) => new Set(ids).add(card.id));
+            void manuals.reload();
           } else if (action.kind === 'removeCard' && action.entry && deck) {
             await removeDeckCard(deck, action.entry.cardKey, options);
             await refreshDeck(deck.id, options.signal);
@@ -167,6 +210,10 @@ export function PersonalDecksPage() {
           if (deck && isGone(cause) && action.kind !== 'removeCard') {
             setActiveDeck(null);
             decks.reload();
+            if (action.kind === 'createManualInDeck') {
+              setAction(null);
+              setTab('manuals');
+            }
           }
           if (action.kind === 'removeCard' && isGone(cause)) {
             setAction(null);
@@ -281,20 +328,19 @@ export function PersonalDecksPage() {
             </p>
           </div>
           <div className="ck-personal-toolbar-actions">
-            
-<Button
-  variant="ghost"
-  leadingIcon={<Icon name="plus" size={18} />}
-  className="ck-personal-create"
-  disabled={pending}
-  onClick={() =>
-    openAction({
-      kind: tab === 'decks' ? 'createDeck' : 'createManual',
-    })
-  }
->
-  {tab === 'decks' ? 'Tạo bộ mới' : 'Tạo thẻ mới'}
-</Button>
+            <Button
+              variant="ghost"
+              leadingIcon={<Icon name="plus" size={18} />}
+              className="ck-personal-create"
+              disabled={pending}
+              onClick={() =>
+                openAction({
+                  kind: tab === 'decks' ? 'createDeck' : 'createManual',
+                })
+              }
+            >
+              {tab === 'decks' ? 'Tạo bộ mới' : 'Tạo thẻ mới'}
+            </Button>
             {(decks.data?.some((deck) => deletingDecks.has(deck.id)) ||
               manuals.data?.some((card) => deletingManuals.has(card.id))) && (
               <Button
@@ -428,6 +474,10 @@ export function PersonalDecksPage() {
             setActiveDeck(null);
             decks.reload();
           }}
+          onCreateManual={() => {
+            setAdding(false);
+            openAction({ kind: 'createManualInDeck' });
+          }}
         />
       )}
       {action && (
@@ -436,7 +486,9 @@ export function PersonalDecksPage() {
           onClose={() => setAction(null)}
           closeDisabled={pending}
           size={
-            ['createManual', 'editManual'].includes(action.kind)
+            ['createManual', 'createManualInDeck', 'editManual'].includes(
+              action.kind,
+            )
               ? 'form'
               : 'compact'
           }
@@ -445,6 +497,7 @@ export function PersonalDecksPage() {
               createDeck: 'Tạo bộ mới',
               renameDeck: 'Đổi tên bộ',
               createManual: 'Tạo thẻ thủ công',
+              createManualInDeck: 'Tạo thẻ và thêm vào bộ',
               editManual: 'Sửa thẻ thủ công',
               deleteDeck: 'Xóa bộ riêng?',
               deleteManual: 'Xóa thẻ thủ công?',
@@ -464,17 +517,18 @@ export function PersonalDecksPage() {
                 }
                 loading={pending}
               >
-                {
-                  {
-                    createDeck: 'Tạo bộ',
-                    renameDeck: 'Lưu tên',
-                    createManual: 'Lưu thẻ',
-                    editManual: 'Lưu thay đổi',
-                    deleteDeck: 'Xóa bộ',
-                    deleteManual: 'Xóa thẻ',
-                    removeCard: 'Bỏ khỏi bộ',
-                  }[action.kind]
-                }
+                {action.kind === 'createManualInDeck' && manualCreatedForDeck
+                  ? 'Thử thêm vào bộ'
+                  : {
+                      createDeck: 'Tạo bộ',
+                      renameDeck: 'Lưu tên',
+                      createManual: 'Lưu thẻ',
+                      createManualInDeck: 'Tạo và thêm vào bộ',
+                      editManual: 'Lưu thay đổi',
+                      deleteDeck: 'Xóa bộ',
+                      deleteManual: 'Xóa thẻ',
+                      removeCard: 'Bỏ khỏi bộ',
+                    }[action.kind]}
               </Button>
             </>
           }
@@ -490,13 +544,19 @@ export function PersonalDecksPage() {
                 required
               />
             )}
-            {['createManual', 'editManual'].includes(action.kind) && (
+            {['createManual', 'createManualInDeck', 'editManual'].includes(
+              action.kind,
+            ) && (
               <div className="ck-personal-fields">
                 <label>
                   Mặt hỏi
                   <textarea
                     value={front}
                     onChange={(event) => setFront(event.target.value)}
+                    disabled={
+                      action.kind === 'createManualInDeck' &&
+                      manualCreatedForDeck
+                    }
                     aria-invalid={Boolean(fields.front)}
                     aria-describedby={fields.front ? 'front-error' : undefined}
                     required
@@ -512,6 +572,10 @@ export function PersonalDecksPage() {
                   <textarea
                     value={back}
                     onChange={(event) => setBack(event.target.value)}
+                    disabled={
+                      action.kind === 'createManualInDeck' &&
+                      manualCreatedForDeck
+                    }
                     aria-invalid={Boolean(fields.back)}
                     aria-describedby={fields.back ? 'back-error' : undefined}
                     required
@@ -524,6 +588,13 @@ export function PersonalDecksPage() {
                 )}
               </div>
             )}
+            {action.kind === 'createManualInDeck' &&
+              manualCreatedForDeck &&
+              !pending && (
+                <p role="status">
+                  Thẻ đã được lưu. Chưa thêm được vào bộ; bấm lại để thử tiếp.
+                </p>
+              )}
             {action.kind === 'deleteDeck' && (
               <p>
                 Chỉ xóa bộ “{activeDeck?.name}” và quan hệ với các thẻ. Thẻ gốc
@@ -617,11 +688,14 @@ function DeckDetail({
             <div className="ck-personal-detail-actions">
               <Button
                 variant="primary"
-                appearance="sticker"
+                className="ck-home-action ck-home-action--main ck-personal-add-cta"
+                leadingIcon={
+                  <Icon name="plus" size={18} className="ck-home-glyph" />
+                }
                 disabled={busy}
                 onClick={onAdd}
               >
-                Thêm thẻ
+                Thêm thẻ vào bộ
               </Button>
               {containsDeletingCard ? (
                 <span role="status">
@@ -645,7 +719,10 @@ function DeckDetail({
                 <p>Chọn thẻ đã lưu hoặc thẻ thủ công để bắt đầu học bộ.</p>
                 <Button
                   variant="primary"
-                  appearance="sticker"
+                  className="ck-home-action ck-home-action--main ck-personal-add-cta"
+                  leadingIcon={
+                    <Icon name="plus" size={18} className="ck-home-glyph" />
+                  }
                   disabled={busy}
                   onClick={onAdd}
                 >
@@ -687,6 +764,7 @@ function DeckDetail({
                           <Button
                             variant="ghost"
                             size="compact"
+                            leadingIcon={<Icon name="trash" size={16} />}
                             disabled={busy}
                             onClick={() =>
                               onAction({ kind: 'removeCard', entry: item })
@@ -729,8 +807,15 @@ function DeckDetail({
   );
 }
 
-/** @param {{deck: Deck, deletingManuals: Set<string>, onClose: () => void, onAdded: (deck: Deck) => void, onGone: () => void}} props */
-function AddCardDialog({ deck, deletingManuals, onClose, onAdded, onGone }) {
+/** @param {{deck: Deck, deletingManuals: Set<string>, onClose: () => void, onAdded: (deck: Deck) => void, onGone: () => void, onCreateManual: () => void}} props */
+function AddCardDialog({
+  deck,
+  deletingManuals,
+  onClose,
+  onAdded,
+  onGone,
+  onCreateManual,
+}) {
   const saved = useLibraryPage(readSavedPage);
   const manuals = useLibraryPage(readManualCardPage);
   const loadCards = useCallback(
@@ -810,6 +895,16 @@ function AddCardDialog({ deck, deletingManuals, onClose, onAdded, onGone }) {
           Thẻ thủ công
         </Button>
       </div>
+      {source === 'manual' && (
+        <Button
+          variant="ghost"
+          leadingIcon={<Icon name="plus" size={18} />}
+          disabled={pending}
+          onClick={onCreateManual}
+        >
+          Tạo thẻ mới và thêm vào bộ
+        </Button>
+      )}
       {error && (
         <p className="ck-personal-alert" role="alert">
           {error}
@@ -837,25 +932,29 @@ function AddCardDialog({ deck, deletingManuals, onClose, onAdded, onGone }) {
               return (
                 <li key={key}>
                   <span lang="ja">{title}</span>
-                  <Button
-                    size="compact"
-                    disabled={
-                      pending ||
-                      current.pending ||
-                      Boolean(current.error) ||
-                      keys.has(key) ||
-                      (key.startsWith('manual:') &&
-                        deletingManuals.has(key.slice('manual:'.length)))
-                    }
-                    onClick={() => add(key)}
-                  >
-                    {keys.has(key)
-                      ? 'Đã trong bộ'
-                      : key.startsWith('manual:') &&
-                          deletingManuals.has(key.slice('manual:'.length))
-                        ? 'Đang xóa'
-                        : 'Thêm'}
-                  </Button>
+                  {key.startsWith('manual:') &&
+                  deletingManuals.has(key.slice('manual:'.length)) ? (
+                    <span>Đang xóa</span>
+                  ) : (
+                    <IconButton
+                      name={keys.has(key) ? 'check' : 'plus'}
+                      label={
+                        keys.has(key)
+                          ? `Đã trong bộ: ${title}`
+                          : `Thêm ${title} vào bộ`
+                      }
+                      className={
+                        keys.has(key) ? 'ck-personal-picker-added' : ''
+                      }
+                      disabled={
+                        pending ||
+                        current.pending ||
+                        Boolean(current.error) ||
+                        keys.has(key)
+                      }
+                      onClick={() => add(key)}
+                    />
+                  )}
                 </li>
               );
             },
@@ -869,11 +968,13 @@ function AddCardDialog({ deck, deletingManuals, onClose, onAdded, onGone }) {
         </p>
       )}
       <LibraryMore {...page} />
-      <p className="ck-personal-picker-foot">
-        <Link to="/topics" onClick={onClose}>
-          Khám phá kho chủ đề
-        </Link>
-      </p>
+      {source === 'saved' && (
+        <p className="ck-personal-picker-foot">
+          <Link to="/topics" onClick={onClose}>
+            Khám phá kho chủ đề
+          </Link>
+        </p>
+      )}
     </Dialog>
   );
 }

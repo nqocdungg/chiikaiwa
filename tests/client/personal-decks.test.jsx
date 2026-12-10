@@ -30,8 +30,14 @@ function response(data) {
   };
 }
 
-/** @param {{cards?: {cardKey: string, content: unknown}[], saved?: unknown[], manuals?: unknown[], cardError?: Error}} [options] */
-function mockReads({ cards = [], saved = [], manuals = [], cardError } = {}) {
+/** @param {{cards?: {cardKey: string, content: unknown}[], saved?: unknown[], manuals?: unknown[], decks?: () => typeof deck[] | Promise<typeof deck[]>, cardError?: Error}} [options] */
+function mockReads({
+  cards = [],
+  saved = [],
+  manuals = [],
+  decks,
+  cardError,
+} = {}) {
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me')
       return response({
@@ -43,7 +49,8 @@ function mockReads({ cards = [], saved = [], manuals = [], cardError } = {}) {
           status: 'active',
         },
       });
-    if (path === '/me/decks') return response({ items: [deck] });
+    if (path === '/me/decks')
+      return response({ items: await (decks?.() ?? [deck]) });
     if (path === '/me/manual-cards') return response({ items: manuals });
     if (path === '/me/decks/deck-1/cards') {
       if (cardError) throw cardError;
@@ -85,10 +92,12 @@ it('adds a saved source using its stable knowledge ID', async () => {
   fireEvent.click(
     await screen.findByRole('button', { name: /Ôn ở quán cà phê/ }),
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Thêm thẻ vào bộ' }),
-  );
-  const addButton = await screen.findByRole('button', { name: 'Thêm' });
+  await screen.findByRole('heading', { name: 'Bộ này còn trống' });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm thẻ vào bộ' }));
+  const picker = await screen.findByRole('dialog');
+  const addButton = await within(picker).findByRole('button', {
+    name: /^Thêm /,
+  });
   await waitFor(() => expect(addButton).toBeEnabled());
   fireEvent.click(addButton);
   await waitFor(() =>
@@ -98,6 +107,73 @@ it('adds a saved source using its stable knowledge ID', async () => {
       expect.objectContaining({ idempotencyKey: expect.any(String) }),
     ),
   );
+});
+
+it('creates a manual card from the deck picker and adds it to that deck', async () => {
+  mockReads();
+  const created = {
+    id: 'manual-1',
+    cardKey: 'manual:manual-1',
+    front: 'Mặt hỏi mới',
+    back: 'Mặt đáp mới',
+    version: 1,
+  };
+  const create = vi.spyOn(api, 'post').mockResolvedValue(response(created));
+  let addAttempts = 0;
+  const add = vi.spyOn(api, 'put').mockImplementation(async () => {
+    addAttempts += 1;
+    if (addAttempts === 1)
+      throw new ApiError({
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Thử lại.',
+      });
+    return response({ ...deck, version: 5 });
+  });
+  open();
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Ôn ở quán cà phê/ }),
+  );
+  await screen.findByRole('heading', { name: 'Bộ này còn trống' });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm thẻ vào bộ' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thẻ thủ công' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Tạo thẻ mới và thêm vào bộ' }),
+  );
+  fireEvent.change(screen.getByLabelText('Mặt hỏi'), {
+    target: { value: created.front },
+  });
+  fireEvent.change(screen.getByLabelText('Mặt đáp'), {
+    target: { value: created.back },
+  });
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Tạo và thêm vào bộ',
+    }),
+  );
+  await waitFor(() =>
+    expect(create).toHaveBeenCalledWith(
+      '/me/manual-cards',
+      { front: created.front, back: created.back },
+      expect.objectContaining({ idempotencyKey: expect.any(String) }),
+    ),
+  );
+  expect(await screen.findByText(/Thẻ đã được lưu/)).toBeVisible();
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Thử thêm vào bộ',
+    }),
+  );
+  await waitFor(() =>
+    expect(add).toHaveBeenCalledWith(
+      '/me/decks/deck-1/cards/manual%3Amanual-1',
+      { expectedVersion: 4 },
+      expect.objectContaining({ idempotencyKey: expect.any(String) }),
+    ),
+  );
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(add).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 it('uses SC-14 and the server review ticket for a manual card in a personal deck', async () => {
@@ -154,12 +230,18 @@ it('uses SC-14 and the server review ticket for a manual card in a personal deck
 });
 
 it('shows the deck deletion scope and locks deck actions after 202', async () => {
-  mockReads();
-  const remove = vi
-    .spyOn(api, 'delete')
-    .mockImplementation(async () =>
-      response({ id: deck.id, status: 'deleting' }),
-    );
+  /** @type {(rows: typeof deck[]) => void} */
+  let finishReload = () => {};
+  /** @type {Promise<typeof deck[]>} */
+  const reloaded = new Promise((resolve) => {
+    finishReload = resolve;
+  });
+  let deleting = false;
+  mockReads({ decks: () => (deleting ? reloaded : [deck]) });
+  const remove = vi.spyOn(api, 'delete').mockImplementation(async () => {
+    deleting = true;
+    return response({ id: deck.id, status: 'deleting' });
+  });
   open();
   expect(
     within(
@@ -181,6 +263,8 @@ it('shows the deck deletion scope and locks deck actions after 202', async () =>
   );
   expect(screen.queryByRole('link', { name: 'Học bộ này' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Đổi tên' })).toBeDisabled();
+  finishReload([]);
+  expect(await screen.findByText(/Bạn chưa có bộ riêng/)).toBeVisible();
 });
 
 it('shows the manual deletion scope and locks its actions after 202', async () => {
@@ -228,7 +312,7 @@ it('stops deck actions while the API reports a deleting resource', async () => {
     await screen.findByText(/Bộ hoặc thẻ trong bộ đang được xóa/),
   ).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Học bộ này' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Thêm thẻ' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Thêm thẻ vào bộ' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Đổi tên' })).toBeDisabled();
 });
 
@@ -253,9 +337,11 @@ it('disables an already related card in the add picker', async () => {
   fireEvent.click(
     await screen.findByRole('button', { name: /Ôn ở quán cà phê/ }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Thêm thẻ' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm thẻ vào bộ' }));
   expect(
-    await screen.findByRole('button', { name: 'Đã trong bộ' }),
+    await within(screen.getByRole('dialog')).findByRole('button', {
+      name: /^Đã trong bộ:/,
+    }),
   ).toBeDisabled();
   expect(add).not.toHaveBeenCalled();
 });

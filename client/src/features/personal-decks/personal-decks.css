@@ -22,7 +22,7 @@
 
 .ck-personal-hero,
 .ck-personal-panel {
-  max-width: var(--page-max-width);
+  max-width: 60rem;
   margin-inline: auto;
 }
 
@@ -290,10 +290,11 @@
 }
 
 .ck-personal-detail-head {
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-warning-bg);
+  padding: 0 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.ck-personal-detail > .ck-button:first-child {
+  margin-bottom: var(--space-5);
 }
 .ck-personal-detail-label {
   color: var(--color-accent);
@@ -311,6 +312,21 @@
 .ck-personal-detail-actions a {
   text-decoration: none;
 }
+.ck-personal .ck-personal-add-cta.ck-button {
+  width: auto;
+  min-height: 2.75rem;
+  padding: 0.5rem var(--space-5);
+  font-size: 0.9375rem !important;
+}
+.ck-personal .ck-personal-add-cta .ck-button__content {
+  width: auto;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.ck-personal .ck-personal-add-cta svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
 .ck-personal-state {
   display: grid;
   justify-items: start;
@@ -323,15 +339,16 @@
   object-fit: contain;
 }
 .ck-personal-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-6);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
   min-height: 13rem;
-  padding: var(--space-5);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-info-bg);
+  padding: var(--space-6) var(--space-3);
+  text-align: center;
+}
+.ck-personal-empty > div {
+  display: grid;
+  justify-items: center;
 }
 .ck-personal-empty img {
   flex: none;
@@ -411,6 +428,21 @@
 .ck-personal-picker-list span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.ck-personal-picker-list .ck-icon-button {
+  flex: none;
+  border-color: var(--color-border);
+  color: var(--color-accent);
+}
+.ck-personal-picker-list .ck-icon-button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-selected);
+}
+.ck-personal-picker-list .ck-personal-picker-added.ck-icon-button {
+  border-color: var(--color-success);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  opacity: 1;
 }
 .ck-personal-source-picker .ck-personal-picker-list {
   margin-block: var(--space-3);
@@ -538,8 +570,7 @@
     grid-column: 1;
   }
   .ck-personal-empty {
-    justify-content: flex-start;
-    gap: var(--space-3);
+    padding-inline: 0;
   }
   .ck-personal-empty img {
     width: 5rem;
