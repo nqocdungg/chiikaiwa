@@ -3,6 +3,10 @@ import mongoose from 'mongoose';
 import { AppError } from '../../middleware/http-error.js';
 import { assertPairNotBlocked } from '../safety/safety-service.js';
 import { reconcileActorSessionMedia } from '../sessions/media-cleanup-service.js';
+import {
+  isWaitingGuestActive,
+  resolveGuestTrialDeadline,
+} from '../learning/guest-write-guard.js';
 import { SELECTION_TIMEOUT_MS } from '../sessions/session-clock.js';
 import {
   connectDatabase,
@@ -66,11 +70,33 @@ const sessionExpired = () =>
 const guestExpired = () =>
   error(410, 'GUEST_EXPIRED', 'Quyền truy cập tạm của khách đã hết hạn.');
 
-/** @param {any} guest @param {Date} now */
-function isGuestExpired(guest, now) {
+/** @param {any} guest @param {() => Date} now @param {import('mongoose').mongo.Db} db @param {import('mongoose').ClientSession} [session] */
+async function isGuestExpired(guest, now, db, session) {
+  const checkedAt = now();
+  if (guest.status === 'waiting' && !guest.practiceSessionId) {
+    return !(await isWaitingGuestActive(
+      db,
+      guest,
+      `guest:${guest._id}`,
+      checkedAt,
+      session,
+    ));
+  }
+  const trial = guest.practiceSessionId
+    ? await db.collection('practice_sessions').findOne(
+        {
+          _id: guest.practiceSessionId,
+          'members.actorKey': `guest:${guest._id}`,
+        },
+        { session, projection: { endedAt: 1 } },
+      )
+    : null;
+  const deadline = resolveGuestTrialDeadline(guest, trial);
   return (
     guest.status === 'expired' ||
-    (guest.expiresAt instanceof Date && guest.expiresAt <= now)
+    (guest.status === 'summary' && !deadline) ||
+    Boolean(guest.practiceSessionId && !trial) ||
+    Boolean(deadline && deadline <= checkedAt)
   );
 }
 
@@ -1099,8 +1125,10 @@ export async function createGuestTrial({
   code,
   operationId,
   existingGuestCredential,
-  now = new Date(),
+  now: requestedAt,
 }) {
+  const accessNow = () => requestedAt ?? new Date();
+  const now = accessNow();
   await reconcileInvitationByCode(code, now);
 
   // Case 4B: existing ck_guest cookie
@@ -1112,7 +1140,7 @@ export async function createGuestTrial({
       .findOne({ credentialHash });
 
     if (!guestDoc || guestDoc.revokedAt) throw sessionExpired();
-    if (isGuestExpired(guestDoc, now)) throw guestExpired();
+    if (await isGuestExpired(guestDoc, accessNow, db)) throw guestExpired();
 
     const actorKey = `guest:${idString(guestDoc._id)}`;
     const requestId = new ObjectId();
@@ -1129,7 +1157,18 @@ export async function createGuestTrial({
           .collection('guest_sessions')
           .findOne({ _id: guestDoc._id }, { session });
         if (!current || current.revokedAt) throw sessionExpired();
-        if (isGuestExpired(current, now)) throw guestExpired();
+        if (await isGuestExpired(current, accessNow, db, session))
+          throw guestExpired();
+        const guard = await db.collection('guest_sessions').updateOne(
+          {
+            _id: current._id,
+            version: current.version,
+            revokedAt: { $exists: false },
+          },
+          { $inc: { version: 1 } },
+          { session },
+        );
+        if (!guard.matchedCount) throw sessionExpired();
       },
       execute: async ({ session }) => {
         const txDb = await connectDatabase();
@@ -1146,7 +1185,8 @@ export async function createGuestTrial({
           .collection('guest_sessions')
           .findOne({ _id: guestDoc._id }, { session });
         if (!guest || guest.revokedAt) throw sessionExpired();
-        if (isGuestExpired(guest, now)) throw guestExpired();
+        if (await isGuestExpired(guest, accessNow, txDb, session))
+          throw guestExpired();
         if (
           guest.status !== 'waiting' ||
           idString(guest.invitationId) !== idString(invitation._id)

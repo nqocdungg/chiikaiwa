@@ -617,7 +617,53 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Kiểm chứng: `npm run check` đạt format, lint, typecheck, 570 ca server/client, 345 ca integration và build trên Node 24.22.3, npm 11.21.1, MongoDB 8.2.7 local. `npm run openapi:check` và suite flashcard đều đạt 15/15. Các ca bao phủ tiến độ dùng chung topic/saved, revision đã xem, replay sau khi vé hết hạn, stale version, rollback DB-T10, preview không ghi DB-T11, hết hạn khách và thẻ thủ công đang xóa.
 - Tiếp theo: Chạy CI trên PR và nghiệm thu AT-09 qua FE-017. Kiểm thử đầy đủ luồng bộ cá nhân sau khi tích hợp BE-035 trong Sprint 3.
 
+### BE-032 — Hết quyền truy cập dữ liệu khách đúng thời hạn
+
+- Ngày cập nhật: 2026-11-30
+- Trạng thái: In Progress — đã sửa review và kiểm chứng local hoàn tất; chờ CI và Yến Nhi kiểm lại trước Done.
+- PR: [#80](https://github.com/nqocdungg/chiikaiwa/pull/80); nhánh `feature/BE-032-guest-access-expiration`, source trước sửa review tại `311af41`.
+- Đã làm:
+  - Chuẩn hóa tính hạn dùng thử khách qua `resolveGuestTrialDeadline` (`min(endedAt + 15 phút, guest.expiresAt)`) trong `guest-write-guard.js`; từ chối `410 GUEST_EXPIRED` khi ở trạng thái `summary` thiếu deadline hoặc tại/sau deadline, kể cả khi document trong MongoDB còn tồn tại và không gia hạn khi reload `/auth/me`.
+  - Siết guard `guest_sessions` và CAS `version` trên toàn bộ luồng đọc/ghi cá nhân & phiên: `identity-service.js`, `session-service.js`, `session-learning-service.js` (`personal`, `note`, `self-assessment`, `summary`), `content-service.js`, `saved-item-service.js`, `study-scope.js`, `study-review-service.js`, `quiz-service.js`, `safety-service.js`.
+  - Gắn kế thừa `purgeAt` theo deadline cho dữ liệu khách tạo/cập nhật/xóa trong giai đoạn `summary` (`unsaveKnowledge`, `submitQuiz`, `deleteSessionNote`, `saveSessionNote`, `saveSelfAssessment`, `submitStudyReview`), từ chối replay idempotency sau deadline (`410 GUEST_EXPIRED`), bảo toàn dữ liệu riêng và lịch sử phiên của tài khoản đối tác (ưu tiên `ck_session` khi đi kèm `ck_guest` hết hạn), và không chuyển owner dữ liệu khách khi đăng ký tài khoản mới.
+- File liên quan:
+  - `server/modules/learning/guest-write-guard.js`
+  - `server/modules/content/content-service.js`
+  - `server/modules/identity/identity-service.js`
+  - `server/modules/learning/saved-item-repository.js`
+  - `server/modules/learning/saved-item-service.js`
+  - `server/modules/learning/session-personal-repository.js`
+  - `server/modules/learning/study-scope.js`
+  - `server/modules/quiz/quiz-service.js`
+  - `server/modules/safety/safety-service.js`
+  - `server/modules/sessions/session-learning-service.js`
+  - `server/modules/sessions/session-service.js`
+  - `tests/integration/guest-access-expiration.integration.test.js`
+  - `docs/PROGRESS-TRACKER.md`
+- Sửa review: Đã xử lý 4 Should fix và Nit waiting. Guard service cho list/delete/create block, CAS chống revocation và kiểm lại thời gian; endSession giữ hạn ngắn hơn và không hồi sinh khách hết hạn; auth/me trả deadline hiệu lực không ghi DB; guest-trials kiểm deadline của phiên trước replay/ACTOR_BUSY. Chi tiết và phản hồi Question SavedSource cũ tại [BE-032 review validation](qa/BE-032-review-validation.md).
+- Kiểm chứng: Node 24.22.3 / npm 11.21.1 / MongoDB 8.2.7 replica set tạm. 7 ca hồi quy thất bại đúng dự kiến trên code cũ. Các suite liên quan đạt 4 file/81 ca; ghép BE-033 trong worktree riêng đạt 2 file/30 ca. OpenAPI PASS 18/18. `npm run check` trên bản cuối PASS format, lint, typecheck, 46 file/623 ca unit-HTTP-component, 29 file/416 ca integration và production build. Lượt bị gián đoạn qua ngày 30/11 có lỗi khởi động MongoDB tạm; chạy lại 3 suite đạt 45/45 rồi chạy đầy đủ đạt kết quả trên. Build còn cảnh báo chunk JavaScript lớn hơn 500 kB. `git diff --check` PASS.
+- Tiếp theo: Theo dõi CI trên PR #80 và chờ Yến Nhi xác nhận review trước Done. Chưa đăng phản hồi review hoặc tự resolve nhận xét.
+- Lưu ý/blocker: Chưa merge/deploy hoặc cập nhật Project Tracker. Không sửa thiết kế 01–07. BE-033 tại `83714f9` đã cover SavedSource có sẵn thiếu purgeAt bằng reconcile/cleanup theo owner; source BE-033 không nằm trong diff PR này.
+- Cập nhật review 2026-12-06: Đọc lại thời gian sau truy vấn; CAS guest dùng `$$NOW < deadline` trong MongoDB. Từ chối createPairBlock nếu thiếu identity khách hoặc actorKey/guestId không khớp. Thêm ca nộp quiz bị từ chối 410 tại CAS, giữ inProgress, và ca gọi block trực tiếp không tạo block/receipt.
+- Kiểm chứng review 2026-12-06: `npm run check` PASS trên source PR mới nhất + bản sửa local; 723 ca unit/HTTP/component, 424 ca integration, format/lint/typecheck và production build đạt. Build còn cảnh báo chunk >500 kB. Bản sửa cần CI trên PR và reviewer kiểm tra lại trước merge.
+
 ## Sprint 3
+
+### BE-033 — Dọn dữ liệu khách và đối soát tác vụ bảo trì
+
+- Ngày cập nhật: 2026-11-30
+- Owner / reviewer: Hạnh Nhi / Yến Nhi, theo Task Handoff.
+- Trạng thái: Còn dở — code và kiểm chứng local hoàn tất; chờ CI, review và nghiệm thu online.
+- PR: [#83](https://github.com/nqocdungg/chiikaiwa/pull/83). Nhánh `feature/BE-033-maintenance-reconcile`, tách từ `origin/develop@59af56c`.
+- Đã làm: Thêm POST `/api/v1/maintenance/reconcile` và adapter GET `/api/v1/maintenance/cron`, xác thực bằng secret riêng; cookie Admin không cấp quyền. Hai endpoint gọi cùng service, tối đa 100 bước tổng cho các nhóm; từng document học riêng được tính riêng, không cascade không giới hạn. Trả `{processed,remaining}` trong envelope chuẩn, log mã lỗi và tiếp tục an toàn sau lỗi từng tài nguyên. Giải phóng lease/proposal/invitation/request hết hiệu lực và giữ chỗ còn sót; đối soát hiện diện, deadline logic, screen-share và thu hồi media qua service hiện có. Chuẩn hóa hạn khách từ endedAt, gán purgeAt trước hạn và cleanup đầy đủ theo owner sau hạn; xóa gốc sau dữ liệu con/giữ chỗ, giữ phiên/lá bài/report và dữ liệu tài khoản. Dọn bộ/thẻ deleting theo guard transaction, giữ thống kê tích lũy; bổ sung cleanup retention token/rate limit/receipt. Cập nhật OpenAPI, env example, cron và runbook.
+- File liên quan: `server/modules/maintenance/`, `server/app.js`, `docs/api/openapi.yaml`, `.env.example`, `vercel.json`, [runbook](development/maintenance.md), `tests/server/maintenance-http.test.js`, `tests/integration/maintenance.integration.test.js`.
+- Kiểm chứng: Node 24.22.3 / npm 11.21.1; cài đúng lockfile bằng `npm ci --offline --no-audit --no-fund`. Bộ HTTP/OpenAPI đạt 23/23 ca. Worktree kiểm thử riêng ghép patch BE-032 từ `311af41` vào cùng base develop: 16 ca BE-033 và 5 ca BE-032 đạt 21/21 trên MongoDB 8.2.7 replica set tạm. Tắt TTL monitor cho fixture BE-033 để chứng minh cleanup không dựa vào TTL; kiểm lỗi giữa lô/rollback, cron đồng thời/lặp, cookie cũ, lô lớn, dữ liệu chung và deadline logic. `npm run check` PASS: format, lint, typecheck, 47 file/628 ca unit-HTTP-component, 29 file/418 ca integration và production build. Lượt trong sandbox có 1 ca migration sẵn có lỗi import module tạm; chạy lại ngoài sandbox đạt toàn bộ, không sửa migration/test để bỏ qua lỗi. Bổ sung đối chiếu nguyên bộ counters sau xóa thẻ thủ công: ca DB-T12/17 pass khi chạy riêng. Build có cảnh báo chunk JavaScript lớn hơn 500 kB. `git diff --check` pass.
+- Sửa CI Secret scan: [Run 46277039985](https://github.com/nqocdungg/chiikaiwa/actions/runs/46277039985) có `check` và `Dependency audit` pass, Secret scan báo 2 giá trị Bearer giả được vi.stubEnv trong test integration. Xác minh bằng Gitleaks 8.30.1, bản tải từ release chính thức đã đối chiếu SHA-256; chỉ thêm hai fingerprint của commit `83714f9`, file `tests/integration/maintenance.integration.test.js`, rule `generic-api-key`, dòng 156/157 vào `.gitleaksignore` theo quy định repo. Quét cùng range CI `59af56c..83714f9`: trước sửa 2 phát hiện/exit 1, sau sửa 0 phát hiện/exit 0. Đối chứng key giả mới ngoài Git với cùng config và ignore file vẫn bị phát hiện/exit 1. Không đổi rule, workflow, test hoặc allowlist toàn file. Chờ xác nhận CI trên commit sửa.
+- Tiếp theo: Theo dõi CI trên PR #83 và nhờ Yến Nhi review. Nghiệm thu adapter có xác thực trên Preview, LiveKit thật và lịch cron production; ghi build/environment/actual/evidence trên Tracker/Test Cases trước Done. BE-032 chưa merge vào develop; BE-035 cần kiểm chứng luồng thêm entry/review cạnh tranh deleting và receipt trên implementation thực tế trước đóng các ca DB-T12/17 toàn luồng.
+- Lưu ý: Chưa merge/deploy, chưa thay đổi Project Tracker hoặc thiết kế 01–07. Không chạy maintenance trên dịch vụ thật. Kiểm chứng local không thay cho AV-07 online, CI hoặc review độc lập. Cron tự động của Vercel chỉ chạy production; Preview dùng request gọi adapter để kiểm chứng.
+
+- Cập nhật review 2026-12-06: Xếp phiên ended/pending theo lastAttemptAt, ưu tiên chưa thử; lỗi media tiêu ngân sách và tăng errors nhưng không tăng processed. Thêm ca 101 phòng với 100 lỗi kéo dài và ca retry lỗi → thành công.
+- Kiểm chứng review 2026-12-06: `npm run check` PASS trên source PR mới nhất + bản sửa local; 728 ca unit/HTTP/component, 424 ca integration, format/lint/typecheck và production build đạt. Build còn cảnh báo chunk >500 kB. Bản sửa cần CI trên PR và reviewer kiểm tra lại trước merge.
 
 ### BE-034 — Thống kê hoạt động tích lũy
 

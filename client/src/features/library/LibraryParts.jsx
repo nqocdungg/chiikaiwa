@@ -1,13 +1,13 @@
+import searchIcon from '../../assets/library/search.svg';
 import { Button } from '../../components/ui/controls.jsx';
 import { Badge, Card } from '../../components/ui/surfaces.jsx';
-import searchIcon from '../../assets/library/search.svg';
 import { libraryError } from './library-hooks.js';
 
 /** @param {{saved?: boolean}} props */
 export function LibraryIntro({ saved = false }) {
   return (
     <div className="ck-library-intro">
-      <p lang="ja">{saved ? '復習' : '会話ライブラリ'}</p>
+      <p lang="ja">{saved ? '復習しよう！' : '会話ライブラリ'}</p>
       <h1>{saved ? 'Ôn cá nhân' : 'Kho chủ đề'}</h1>
       <p>
         {saved

@@ -7,7 +7,10 @@ import { LearningLayout } from './components/layout/LearningLayout.jsx';
 import { LibraryLayout } from './features/library/LibraryLayout.jsx';
 import { SavedPage } from './features/library/SavedPage.jsx';
 import { TopicDetailPage } from './features/library/TopicDetailPage.jsx';
-import { TopicFlashcardPage } from './features/library/TopicFlashcardPage.jsx';
+import {
+  StudyPage,
+  TopicFlashcardPage,
+} from './features/library/TopicFlashcardPage.jsx';
 import { TopicQuizPage } from './features/library/TopicQuizPage.jsx';
 import { TopicsPage } from './features/library/TopicsPage.jsx';
 import {
@@ -46,6 +49,7 @@ import {
 import { AdminLayout } from './features/admin/AdminLayout.jsx';
 import { QuizEntryPage } from './features/quiz/QuizEntryPage.jsx';
 import { QuizPage } from './features/quiz/QuizPage.jsx';
+import { PersonalDecksPage } from './features/personal-decks/PersonalDecksPage.jsx';
 
 const ComponentPreview = import.meta.env.DEV
   ? lazy(() =>
@@ -200,10 +204,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             <Route element={<ProtectedRoute allowedRoles={['U']} />}>
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/match" element={<MatchPage />} />
-              <Route
-                path="/decks"
-                element={<RouteShell screenId="SC-13" title="Bộ thẻ cá nhân" />}
-              />
+              <Route path="/decks" element={<PersonalDecksPage />} />
               <Route
                 path="/history"
                 element={
@@ -238,12 +239,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
                 />
                 <Route path="/saved" element={<SavedPage />} />
               </Route>
-              <Route
-                path="/study"
-                element={
-                  <RouteShell screenId="SC-14" title="Ôn tập Flashcard" />
-                }
-              />
+              <Route path="/study" element={<StudyPage />} />
             </Route>
 
             {/* SC-10: Session summary */}
