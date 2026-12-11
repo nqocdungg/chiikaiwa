@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useParams } from 'react-router';
 import { resolvePostLoginRedirect } from '../features/auth/auth-validation.js';
 import { useAuth } from '../features/auth/use-auth.js';
+import { GuestAccessCheck } from '../features/guest/GuestAccessCheck.jsx';
 import {
   isCredentialInvalidError,
   isGuestExpiryError,
@@ -45,8 +46,17 @@ export function ProtectedRoute({
   learnerOnly = false,
   children,
 }) {
-  const { kind, role, status, isLoading, isCheckingAuth } = useAuth();
+  const {
+    kind,
+    role,
+    status,
+    isLoading,
+    isCheckingAuth,
+    isGuestAccessPending,
+  } = useAuth();
   const location = useLocation();
+
+  if (isGuestAccessPending) return <GuestAccessCheck />;
 
   if (isCheckingAuth || isLoading) {
     return (
@@ -126,6 +136,7 @@ export function SessionMemberRoute({ children }) {
     role,
     status,
     guest,
+    isGuestAccessPending,
     isLoading,
     isCheckingAuth,
     expireGuest,
@@ -145,7 +156,7 @@ export function SessionMemberRoute({ children }) {
     authActionsRef.current = { kind, expireGuest, invalidateSession };
   }, [expireGuest, invalidateSession, kind]);
 
-  const isAuthBusy = isCheckingAuth || isLoading;
+  const isAuthBusy = isCheckingAuth || isLoading || isGuestAccessPending;
   const hasValidIdentity =
     !isAuthBusy &&
     status === 'active' &&
@@ -209,6 +220,8 @@ export function SessionMemberRoute({ children }) {
       cancelled = true;
     };
   }, [hasValidIdentity, isGuestSessionMismatch, isValidSessionId, sessionId]);
+
+  if (isGuestAccessPending) return <GuestAccessCheck />;
 
   if (isAuthBusy) {
     return (
@@ -318,7 +331,9 @@ export function PublicOnlyRoute({ children }) {
  * @param {import('react').ReactNode} [props.children]
  */
 export function InvitationRoute({ children }) {
-  const { status, isLoading, isCheckingAuth } = useAuth();
+  const { status, isLoading, isCheckingAuth, isGuestAccessPending } = useAuth();
+
+  if (isGuestAccessPending) return <GuestAccessCheck />;
 
   if (isCheckingAuth || isLoading) {
     return (

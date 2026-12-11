@@ -17,9 +17,11 @@ export function LearningLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { pathname } = location;
-  const { kind, role, status, logout } = useAuth();
+  const { kind, role, status, logout, isGuestAccessPending } = useAuth();
   const active =
-    status === 'active' && (role === 'learner' || kind === 'guest');
+    !isGuestAccessPending &&
+    status === 'active' &&
+    (role === 'learner' || kind === 'guest');
   const isHome = /^\/home\/?$/iu.test(pathname);
   const isInvitation = /^\/invitation\/?$/iu.test(pathname);
   const coordination = useHomeCoordination(active && isHome);

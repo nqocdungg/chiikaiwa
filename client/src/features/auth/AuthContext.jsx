@@ -126,12 +126,12 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
       if (responseEpoch !== undefined && responseEpoch !== getIdentityEpoch()) {
         return;
       }
-      setGuestAccessPending(false);
       const parsedServerTime = serverTime ? Date.parse(serverTime) : Number.NaN;
       const offsetMs = Number.isFinite(parsedServerTime)
         ? parsedServerTime - Date.now()
         : 0;
       if (data?.kind === 'user' && data.user) {
+        setGuestAccessPending(false);
         clearGuestTrialMarker();
         const nextStatus = data.user.status ?? 'active';
         kindRef.current = 'user';
@@ -144,10 +144,18 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
         setServerTimeOffsetMs(offsetMs);
         setIdentityKey(data.user.id);
       } else if (data?.kind === 'guest' && data.guest) {
-        if (data.guest.status === 'expired') {
+        const expiresAt = Date.parse(data.guest.expiresAt ?? '');
+        const checkedAt = Number.isFinite(parsedServerTime)
+          ? parsedServerTime
+          : Date.now();
+        if (
+          data.guest.status === 'expired' ||
+          (Number.isFinite(expiresAt) && expiresAt <= checkedAt)
+        ) {
           expireGuest(null);
           return;
         }
+        setGuestAccessPending(false);
         markGuestTrialActive();
         kindRef.current = 'guest';
         statusRef.current = 'active';
@@ -331,6 +339,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
         const data = /** @type {{user: SelfUser, expiresAt: string}} */ (
           res.data
         );
+        setGuestAccessPending(false);
         const loggedInUser = data.user;
         const nextStatus = loggedInUser.status ?? 'active';
         api.setCsrfToken(null);
@@ -463,6 +472,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
       status,
       isLoading,
       isCheckingAuth,
+      isGuestAccessPending: guestAccessPending,
       isLoginPending,
       error,
       serverTimeOffsetMs,
@@ -485,6 +495,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
       status,
       isLoading,
       isCheckingAuth,
+      guestAccessPending,
       isLoginPending,
       error,
       serverTimeOffsetMs,
@@ -500,28 +511,5 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
     ],
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {guestAccessPending ? (
-        <section role="status" aria-live="polite">
-          <p>Đang xác minh quyền truy cập tạm. Nội dung đã được ẩn.</p>
-          {error && (
-            <>
-              <p>Không thể kiểm tra kết nối. Vui lòng thử lại.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  void checkAuth({ silent: true });
-                }}
-              >
-                Thử lại
-              </button>
-            </>
-          )}
-        </section>
-      ) : (
-        children
-      )}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

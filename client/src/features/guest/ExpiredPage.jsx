@@ -1,9 +1,13 @@
 import { Link } from 'react-router';
 import { useAuth } from '../auth/use-auth.js';
+import { GuestAccessCheck } from './GuestAccessCheck.jsx';
 import './guest-expiry.css';
 
 export function ExpiredPage() {
-  const { kind, role, status, guest, isCheckingAuth } = useAuth();
+  const { kind, role, status, guest, isCheckingAuth, isGuestAccessPending } =
+    useAuth();
+
+  if (isGuestAccessPending) return <GuestAccessCheck />;
 
   if (isCheckingAuth) {
     return (
