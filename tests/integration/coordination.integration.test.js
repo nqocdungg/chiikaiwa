@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 import mongoose from 'mongoose';
 import {
@@ -12,6 +13,15 @@ import {
 import request from 'supertest';
 import { readAuthEnv } from '../../server/config/env.js';
 import { createApp } from '../../server/app.js';
+import {
+  startSearch,
+  changeProposal,
+  loadProposal,
+  heartbeat,
+  cancelSearch,
+  reconcileMatching,
+} from '../../server/modules/matching/matching-service.js';
+import { withTransaction } from '../../server/persistence/database.js';
 import { AppError } from '../../server/middleware/http-error.js';
 import { signJwt } from '../../server/modules/identity/crypto.js';
 import {
@@ -66,6 +76,271 @@ afterAll(async () => {
 });
 
 describe('coordination persistence', () => {
+  async function queueLearner() {
+    const _id = new ObjectId();
+    const key = 'user:' + _id;
+    await db.collection('users').insertOne({
+      _id,
+      emailKey: key,
+      status: 'active',
+      displayName: 'Learner',
+    });
+    await withTransaction((s) =>
+      startSearch(
+        key,
+        { level: 'N2', desiredMinutes: 20, allowAdjacent: false },
+        s,
+      ),
+    );
+    return key;
+  }
+  it('uses the HTTP search, heartbeat, cancellation and replay contracts', async () => {
+    const userId = new ObjectId(),
+      sid = new ObjectId();
+    const now = new Date(),
+      expiresAt = new Date(now.getTime() + 60000);
+    await db.collection('users').insertOne({
+      _id: userId,
+      emailKey: String(userId),
+      role: 'learner',
+      status: 'active',
+      authVersion: 0,
+    });
+    await db.collection('auth_sessions').insertOne({
+      _id: sid,
+      userId,
+      authVersion: 0,
+      issuedAt: now,
+      expiresAt,
+      purgeAt: expiresAt,
+    });
+    const env = readAuthEnv();
+    const token = signJwt(
+      {
+        sub: String(userId),
+        sid: String(sid),
+        authVersion: 0,
+        iat: Math.floor(+now / 1000),
+        exp: Math.floor(+expiresAt / 1000),
+      },
+      env.jwtSecret,
+      { issuer: env.jwtIssuer, audience: env.jwtAudience },
+    );
+    const csrf = await request(app).get('/api/v1/auth/csrf').expect(200);
+    const headers = {
+      Origin: 'http://127.0.0.1:5173',
+      Cookie:
+        csrf.headers['set-cookie'][0].split(';')[0] + '; ck_session=' + token,
+      'X-CSRF-Token': csrf.body.data.csrfToken,
+    };
+    const base = '/api/v1/matching/searches';
+    const payload = { level: 'N3', desiredMinutes: 20, allowAdjacent: false };
+    const op = randomUUID();
+    const start = () =>
+      request(app)
+        .post(base)
+        .set(headers)
+        .set('Idempotency-Key', op)
+        .send(payload)
+        .expect(201);
+    const first = (await start()).body.data;
+    expect((await start()).body.data).toEqual(first);
+    const path = base + '/' + first.search.requestId;
+    await request(app)
+      .post(path + '/heartbeat')
+      .set(headers)
+      .send({})
+      .expect(200);
+    await request(app)
+      .delete(path + '?expectedVersion=' + first.version)
+      .set(headers)
+      .set('Idempotency-Key', randomUUID())
+      .expect(204);
+    expect((await start()).body.data.mode).toBe('idle');
+  });
+  it.each(['busy', 'blocked', 'locked', 'changedProfile'])(
+    'excludes a %s candidate',
+    async (reason) => {
+      const key = await queueLearner();
+      const id = new ObjectId(key.slice(5)),
+        other = new ObjectId();
+      if (reason === 'busy')
+        await actorStateCollection().updateOne(
+          { _id: key },
+          {
+            $set: { mode: 'inviting', resourceId: String(new ObjectId()) },
+            $unset: { search: '' },
+          },
+        );
+      if (reason === 'locked')
+        await db
+          .collection('users')
+          .updateOne({ _id: id }, { $set: { status: 'locked' } });
+      if (reason === 'changedProfile')
+        await db
+          .collection('users')
+          .updateOne({ _id: id }, { $inc: { version: 1 } });
+      if (reason === 'blocked')
+        await db
+          .collection('blocks')
+          .insertOne({ blockerKey: key, blockedKey: 'user:' + other });
+      await db
+        .collection('users')
+        .insertOne({ _id: other, emailKey: String(other), status: 'active' });
+      await withTransaction((s) =>
+        startSearch(
+          'user:' + other,
+          { level: 'N2', desiredMinutes: 20, allowAdjacent: false },
+          s,
+        ),
+      );
+      expect(await getActorCoordination('user:' + other)).toMatchObject({
+        mode: 'searching',
+      });
+    },
+  );
+  it.each(['cancel', 'reject', 'expire'])(
+    'releases both actors after %s and rejects late confirmation',
+    async (action) => {
+      const a = await queueLearner(),
+        b = await queueLearner();
+      const id = String((await getActorCoordination(a)).resourceId);
+      await withTransaction((s) => changeProposal(a, id, 0, 'accept', s));
+      if (action === 'expire') {
+        await db
+          .collection('match_proposals')
+          .updateOne(
+            { _id: new ObjectId(id) },
+            { $set: { expiresAt: new Date() } },
+          );
+        await reconcileMatching(a);
+      } else await withTransaction((s) => changeProposal(b, id, 1, action, s));
+      await expect(
+        withTransaction((s) => changeProposal(b, id, 1, 'accept', s)),
+      ).rejects.toThrow();
+      for (const key of [a, b])
+        expect(await getActorCoordination(key)).toMatchObject({ mode: 'idle' });
+      expect(
+        await db
+          .collection('practice_sessions')
+          .countDocuments({ originId: new ObjectId(id) }),
+      ).toBe(0);
+    },
+  );
+  it('serializes cancellation against final acceptance', async () => {
+    const a = await queueLearner(),
+      b = await queueLearner();
+    const id = String((await getActorCoordination(a)).resourceId);
+    await withTransaction((s) => changeProposal(a, id, 0, 'accept', s));
+    const outcomes = await Promise.allSettled([
+      withTransaction((s) => changeProposal(a, id, 1, 'cancel', s)),
+      withTransaction((s) => changeProposal(b, id, 1, 'accept', s)),
+    ]);
+    expect(outcomes.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    const proposal = await loadProposal(a, id);
+    expect(
+      await db
+        .collection('practice_sessions')
+        .countDocuments({ originId: new ObjectId(id) }),
+    ).toBe(proposal.status === 'accepted' ? 1 : 0);
+  });
+  it('rolls back both reservations if session creation fails', async () => {
+    const a = await queueLearner(),
+      b = await queueLearner();
+    const id = String((await getActorCoordination(a)).resourceId);
+    await withTransaction((s) => changeProposal(a, id, 0, 'accept', s));
+    await db.collection('practice_sessions').insertOne({
+      originKind: 'match',
+      originId: new ObjectId(id),
+      roomName: 'conflict-' + id,
+    });
+    await expect(
+      withTransaction((s) => changeProposal(b, id, 1, 'accept', s)),
+    ).rejects.toThrow();
+    expect(await loadProposal(b, id)).toMatchObject({
+      status: 'pending',
+      version: 1,
+    });
+    for (const key of [a, b])
+      expect(await getActorCoordination(key)).toMatchObject({
+        mode: 'proposed',
+        resourceId: id,
+      });
+  });
+  it('reserves both searches and serializes competing accepts into one room', async () => {
+    const keys = [];
+    for (const minutes of [10, 30]) {
+      const _id = new ObjectId();
+      const key = 'user:' + _id;
+      keys.push(key);
+      await db.collection('users').insertOne({
+        _id,
+        emailKey: key,
+        status: 'active',
+        displayName: 'Learner',
+        profile: { goal: 'travel' },
+      });
+      await withTransaction((s) =>
+        startSearch(
+          key,
+          { level: 'N3', desiredMinutes: minutes, allowAdjacent: false },
+          s,
+        ),
+      );
+    }
+    const id = String((await getActorCoordination(keys[0])).resourceId);
+    const respond = (
+      /** @type {string} */ key,
+      /** @type {number} */ version,
+    ) => withTransaction((s) => changeProposal(key, id, version, 'accept', s));
+    const attempts = await Promise.allSettled(
+      keys.map((key) => respond(key, 0)),
+    );
+    expect(attempts.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    const second = keys[attempts.findIndex((x) => x.status === 'rejected')];
+    expect(
+      await db
+        .collection('practice_sessions')
+        .countDocuments({ originId: new ObjectId(id) }),
+    ).toBe(0);
+    await respond(second, 1);
+    expect(await loadProposal(second, id)).toMatchObject({
+      status: 'accepted',
+      suggestedMinutes: 10,
+    });
+    expect(
+      await db
+        .collection('practice_sessions')
+        .countDocuments({ originId: new ObjectId(id) }),
+    ).toBe(1);
+  });
+  it('renews only a live lease and leaves the expired actor idle', async () => {
+    const _id = new ObjectId(),
+      key = 'user:' + _id;
+    await db
+      .collection('users')
+      .insertOne({ _id, emailKey: key, status: 'active' });
+    await withTransaction((s) =>
+      startSearch(
+        key,
+        { level: 'N3', desiredMinutes: 10, allowAdjacent: false },
+        s,
+      ),
+    );
+    const state = await actorStateCollection().findOne({ _id: key });
+    const id = state.search.requestId;
+    await expect(heartbeat(key, id)).resolves.toHaveProperty('leaseUntil');
+    await expect(
+      withTransaction((s) => cancelSearch(key, id, state.version + 1, s)),
+    ).rejects.toHaveProperty('code', 'VERSION_CONFLICT');
+    await actorStateCollection().updateOne(
+      { _id: key },
+      { $set: { 'search.leaseUntil': new Date() } },
+    );
+    await expect(heartbeat(key, id)).rejects.toThrow();
+    await reconcileMatching(key);
+    expect(await getActorCoordination(key)).toMatchObject({ mode: 'idle' });
+  });
   it('serves GET /me/coordination for the current authenticated actor', async () => {
     const now = new Date();
     const userId = new ObjectId();

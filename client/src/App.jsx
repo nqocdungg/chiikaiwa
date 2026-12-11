@@ -117,6 +117,10 @@ export function App({ skipInitialAuthCheck = false } = {}) {
   }, [location]);
   const { pathname } = location;
 
+  const invitationBackground =
+    pathname === '/invitation'
+      ? location.state?.invitationBackground
+      : undefined;
   const isRoom = /^\/room\//u.test(pathname);
   const roomBackground =
     isRoom && location.key !== enteredRoomKey
@@ -153,7 +157,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
   return (
     <AuthProvider skipInitialCheck={skipInitialAuthCheck}>
       <div className={!isRoom || roomBackground ? 'ck-app' : undefined}>
-        <Routes location={roomBackground}>
+        <Routes location={invitationBackground ?? roomBackground}>
           {/* SC-01: Public Landing */}
           <Route path="/" element={<Landing />} />
 
@@ -325,6 +329,13 @@ export function App({ skipInitialAuthCheck = false } = {}) {
           </Route>
         </Routes>
       </div>
+      {invitationBackground && (
+        <Routes>
+          <Route element={<InvitationRoute />}>
+            <Route path="/invitation" element={<InvitationDialog overlay />} />
+          </Route>
+        </Routes>
+      )}
       {isRoom && (
         <div
           className={`ck-app ck-app--room ck-room-view${roomBackground ? ' ck-room-overlay' : ''}`}

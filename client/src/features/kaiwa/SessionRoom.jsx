@@ -75,6 +75,16 @@ function SessionRoomContent({ sessionId, onRoomReady }) {
     return <Navigate to="/expired" replace />;
   }
   if (live.accessStatus === 401) return null;
+  if (
+    live.leaving ||
+    (live.session?.status === 'ended' && !selectionTimedOut)
+  ) {
+    return (
+      <p role="status">
+        {live.leaving ? 'Đang rời phòng…' : 'Đang mở tổng kết phiên…'}
+      </p>
+    );
+  }
   return (
     <>
       <KaiwaRoom

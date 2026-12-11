@@ -1,5 +1,5 @@
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
 import { chiikawa } from '../../assets/mascots/mascots.js';
 import { Mascot } from '../../components/Mascot.jsx';
@@ -11,6 +11,7 @@ import '../../components/ui/study-studio.css';
 import './landing.css';
 
 export function Landing() {
+  const location = useLocation();
   const { kind, user, role, isLoading } = useAuth();
   const isAuthenticated = kind === 'user' && Boolean(user);
   const isAdmin = role === 'admin';
@@ -86,6 +87,7 @@ export function Landing() {
               <Link
                 className="ck-button ck-button--secondary ck-home-action"
                 to="/invitation?mode=join"
+                state={{ invitationBackground: location }}
               >
                 <span className="ck-button__content">
                   <StudyIcon name="join" />

@@ -1,5 +1,5 @@
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
-import { Link, useNavigate, useOutletContext } from 'react-router';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { StudyScene } from '../../components/ui/StudyScene.jsx';
@@ -34,6 +34,7 @@ const activeFlows = {
 };
 
 export function Home() {
+  const location = useLocation();
   const navigate = useNavigate();
   const {
     coordination,
@@ -166,7 +167,11 @@ export function Home() {
                 size="compact"
                 className="ck-home-action"
                 leadingIcon={<StudyIcon name="join" />}
-                onClick={() => navigate('/invitation?mode=join')}
+                onClick={() =>
+                  navigate('/invitation?mode=join', {
+                    state: { invitationBackground: location },
+                  })
+                }
                 disabled={isStartDisabled}
               >
                 Nhập mã

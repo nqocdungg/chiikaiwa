@@ -157,7 +157,9 @@ export function useInvitationFlow() {
       }
       navigate(`/room/${encodeURIComponent(sessionId)}`, {
         replace: true,
-        state: { roomBackground: location },
+        state: {
+          roomBackground: location.state?.invitationBackground ?? location,
+        },
       });
     },
     [kind, location, navigate, refreshSession],
@@ -484,10 +486,12 @@ export function useInvitationFlow() {
       void cancelInvitation();
     } else if (phase === 'requestWaiting') {
       void cancelRequest();
+    } else if (location.state?.invitationBackground) {
+      navigate(-1);
     } else {
       navigate(kind === 'user' ? '/home' : '/', { replace: true });
     }
-  }, [cancelInvitation, cancelRequest, kind, navigate, phase]);
+  }, [cancelInvitation, cancelRequest, kind, location.state, navigate, phase]);
 
   const resetJoin = useCallback(() => {
     setInviteRequest(null);

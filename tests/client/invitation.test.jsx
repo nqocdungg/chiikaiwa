@@ -48,11 +48,12 @@ function response(data) {
   return { data, meta: { serverTime }, epoch: 0 };
 }
 
-/** @param {{kind?: 'user'|'guest'|'unauthenticated', path?: string, strict?: boolean}} [options] */
+/** @param {{kind?: 'user'|'guest'|'unauthenticated', path?: string, strict?: boolean, overlay?: boolean}} [options] */
 function renderInvitation({
   kind = 'user',
   path = '/invitation?mode=join',
   strict = false,
+  overlay = false,
 } = {}) {
   const refreshSession = vi.fn().mockResolvedValue(undefined);
   const isUser = kind === 'user';
@@ -92,7 +93,10 @@ function renderInvitation({
     <AuthContext.Provider value={value}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/invitation" element={<InvitationDialog />} />
+          <Route
+            path="/invitation"
+            element={<InvitationDialog overlay={overlay} />}
+          />
           <Route path="/room/:sessionId" element={<h1>Phòng hội thoại</h1>} />
           <Route path="/home" element={<h1>Trang chính</h1>} />
           <Route path="/" element={<h1>Landing</h1>} />
@@ -108,6 +112,12 @@ function renderInvitation({
 }
 
 describe('FE-008 invitation and guest page', () => {
+  it('keeps the code input inside the invitation dialog when opened over another page', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce(response({ mode: 'idle' }));
+    renderInvitation({ overlay: true });
+    const dialog = await screen.findByRole('dialog', { name: 'Nhập mã mời' });
+    expect(dialog).toContainElement(screen.getByLabelText('Mã mời'));
+  });
   beforeEach(() => {
     vi.restoreAllMocks();
   });
