@@ -180,6 +180,26 @@ describe('Session lifecycle', () => {
     expect(createMediaRoom).not.toHaveBeenCalled();
     expect(result.current.session?.status).toBe('ended');
   });
+  it('stops publishing while the server confirms leave', async () => {
+    const media = fakeMedia();
+    vi.mocked(createMediaRoom).mockReturnValue(/** @type {any} */ (media));
+    const pending = deferred();
+    vi.mocked(leaveSession).mockReturnValue(pending.promise);
+    const { result } = renderHook(() => useSessionRoom('session-a'));
+    await act(async () => {});
+    await act(async () => {
+      await result.current.connect();
+    });
+    await act(async () => {
+      void result.current.leave();
+    });
+    expect(media.dispose).toHaveBeenCalled();
+    expect(result.current.leaving).toBe(true);
+    await act(async () =>
+      pending.resolve(response({ ...preparing, status: 'ended', version: 2 })),
+    );
+    expect(result.current.session?.status).toBe('ended');
+  });
   it('never connects a token arriving after server ended or unmount', async () => {
     for (const terminal of ['ended', 'unmount']) {
       const token = deferred();
@@ -1074,6 +1094,16 @@ describe('Connected room UI', () => {
     });
     expect(screen.getAllByText('Đang kết nối lại')).toHaveLength(2);
     expect(screen.queryByText('Đã kết nối')).toBeNull();
+  });
+  it('removes the remote tile after the participant disappears from LiveKit', () => {
+    renderRoom({
+      media: /** @type {any} */ (fakeMedia()),
+      session: { ...preparing, status: 'active' },
+    });
+    expect(screen.getByRole('region', { name: 'Video của bạn' })).toBeDefined();
+    expect(
+      screen.queryByRole('region', { name: 'Video của An Nhiên' }),
+    ).toBeNull();
   });
   it('does not show deck selection heading or countdown when Session already has a card', () => {
     renderRoom({

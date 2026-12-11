@@ -530,21 +530,23 @@ export function KaiwaRoom({
               className="ck-participants ck-scroll-region"
               aria-label="Hai người luyện"
             >
-              <ParticipantVideo
-                name={partnerName || 'Người kia'}
-                self={false}
-                camera={live ? !!remote?.isCameraEnabled : false}
-                paused={live ? !connected || !remote : paused}
-                videoTrack={
-                  remote?.getTrackPublication(Track.Source.Camera)?.videoTrack
-                }
-                audioTrack={
-                  remote?.getTrackPublication(Track.Source.Microphone)
-                    ?.audioTrack
-                }
-                microphone={!!remote?.isMicrophoneEnabled}
-                speaking={remote?.isSpeaking}
-              />
+              {(!live || remote) && (
+                <ParticipantVideo
+                  name={partnerName || 'Người kia'}
+                  self={false}
+                  camera={live ? !!remote?.isCameraEnabled : false}
+                  paused={live ? !connected || !remote : paused}
+                  videoTrack={
+                    remote?.getTrackPublication(Track.Source.Camera)?.videoTrack
+                  }
+                  audioTrack={
+                    remote?.getTrackPublication(Track.Source.Microphone)
+                      ?.audioTrack
+                  }
+                  microphone={!!remote?.isMicrophoneEnabled}
+                  speaking={remote?.isSpeaking}
+                />
+              )}
               <ParticipantVideo
                 name={live ? (selfMember?.displayName ?? 'Bạn') : 'Minh Anh'}
                 self

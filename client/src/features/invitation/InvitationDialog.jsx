@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Dialog } from '../../components/ui/Dialog.jsx';
 import { Link } from 'react-router';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { Countdown } from '../../components/ui/Countdown.jsx';
@@ -284,7 +285,8 @@ function EndedView({ flow }) {
   );
 }
 
-export function InvitationDialog() {
+/** @param {{overlay?:boolean}} props */
+export function InvitationDialog({ overlay = false } = {}) {
   const flow = useInvitationFlow();
   const inputRef = useRef(/** @type {HTMLInputElement|null} */ (null));
   const headingRef = useRef(/** @type {HTMLHeadingElement|null} */ (null));
@@ -360,6 +362,19 @@ export function InvitationDialog() {
     content = <EndedView flow={flow} />;
   }
 
+  if (overlay)
+    return (
+      <Dialog
+        open
+        title={title}
+        description={description}
+        onClose={flow.handleClose}
+        closeDisabled={isPending}
+        initialFocusRef={inputRef}
+      >
+        {content}
+      </Dialog>
+    );
   if (flow.kind === 'user' && flow.phase === 'loading') {
     return (
       <div className="ck-invitation-page" data-screen-id="SC-06">
