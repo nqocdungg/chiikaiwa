@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import chiikawaFace from '../../assets/mascots/flashcard-chiikawa-face.webp';
 import hachiwareFace from '../../assets/mascots/hachiware-face.webp';
 import { chiikawa } from '../../assets/mascots/mascots.js';
@@ -297,6 +297,7 @@ function OptionalDeviceCheck() {
 
 /** @param {{ flow: ReturnType<typeof useMatchingFlow> }} props */
 function CriteriaView({ flow }) {
+  const location = useLocation();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const profile = flow.user?.profile;
   const goalLabel = getCatalogLabel(flow.catalogs.goals, profile?.goal);
@@ -339,7 +340,12 @@ function CriteriaView({ flow }) {
             aria-label="Cách bắt đầu luyện nói"
           >
             <span aria-current="page">Tìm bạn tự động</span>
-            <Link to="/invitation?mode=join">Dùng mã mời</Link>
+            <Link
+              to="/invitation?mode=join"
+              state={{ invitationBackground: location }}
+            >
+              Dùng mã mời
+            </Link>
           </nav>
           <section
             className="ck-match-criteria"

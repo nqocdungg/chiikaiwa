@@ -307,12 +307,14 @@ export function useSessionRoom(sessionId) {
     setError('');
     shareRef.current?.reset();
     setScreenShare({ action: null });
-    await mediaRef.current?.dispose();
-    mediaRef.current = null;
-    setMedia(null);
-    setMessages([]);
     try {
-      const result = await leaveSession(sessionId, leaveKey.current);
+      const pendingLeave = leaveSession(sessionId, leaveKey.current);
+      const previousMedia = mediaRef.current;
+      mediaRef.current = null;
+      setMedia(null);
+      setMessages([]);
+      void previousMedia?.dispose().catch(() => {});
+      const result = await pendingLeave;
       if (valid() && result.epoch === scope.current.epoch) {
         acceptSessionRef.current(result.data);
         refreshRef.current();
