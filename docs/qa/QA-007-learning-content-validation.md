@@ -1,7 +1,7 @@
 # QA-007 — Kiểm chứng học tập và học liệu
 
 Ngày chạy: 2026-12-06 (Asia/Saigon). Người kiểm tra: Hạnh Nhi, thực hiện qua agent.
-Build: `c604fbc` trên `origin/develop`, checkout `codex/QA-007-learning-content`.
+Build: `c604fbc` trên `origin/develop`, checkout `docs/QA-007-learning-content`.
 Reviewer theo Task Handoff: Yến Nhi.
 
 ## Kết luận
@@ -73,6 +73,12 @@ node node_modules/vitest/vitest.mjs run --project server tests/server/fsrs.test.
 node node_modules/vitest/vitest.mjs run --project integration tests/integration/saved-items.test.js tests/integration/saved-item-api.test.js tests/integration/study-cards.test.js tests/integration/content-admin.integration.test.js tests/integration/content-publishing.integration.test.js
 ```
 
-Đã chạy thêm harness HTTP local với login/CSRF/idempotency thật; request status và kết luận nằm trong JSON evidence. Harness và bootstrap local nằm ngoài source tại `D:/cn web/output/qa007/`, không chứa credential dịch vụ thật. QA không thay code ứng dụng, dependency hoặc migration; kiểm tra tài liệu bằng Prettier, JSON parse và `git diff --check`.
+Đã chạy thêm harness HTTP local với login/CSRF/idempotency thật; request status và kết luận nằm trong JSON evidence. Harness và bootstrap đã được đưa vào [hướng dẫn tái chạy](reproduce/README.md); reviewer không cần thư mục riêng của người kiểm tra. QA không thay code ứng dụng, dependency hoặc migration; kiểm tra tài liệu bằng Prettier, JSON parse và `git diff --check`.
 
 Lưu ý môi trường: lần UI Good đầu tiên gặp 500 vì bootstrap QA thiếu migration lifetime. Đã xác định log `counter=reviewCount reason=document-missing`, khởi tạo lại database tạm với đủ migration và retest UI thành công; đây là lỗi setup QA, không ghi thành defect sản phẩm.
+
+## Rà soát PR #93 ngày 2026-12-11
+
+Đã sửa tên branch trong báo cáo và đưa harness vào source để tái hiện độc lập. [Lượt HTTP/DB chạy lại](evidence/qa007-20261211/http-results.json) đạt **11/11 nhóm** trên cùng source ứng dụng `c604fbc`, không phải nghiệm thu develop hiện tại. Harness kiểm tra diff source trước khi chạy, tạo replica set riêng, áp migration và seed mới; chỉ reset dữ liệu fixture khi marker của lượt chạy khớp.
+
+DB-T09 được bổ sung thao tác đổi đáp án đúng và xuất bản revision câu hỏi qua Admin API. Kiểm tra trực tiếp MongoDB xác nhận revision mới mang đáp án mới, revision cũ và toàn bộ snapshot quiz cũ không đổi; GET quiz cũ vẫn trả cùng nội dung. Các evidence ngày 06/12 được giữ nguyên. Không chạy lại UI, LiveKit hoặc Preview trong lượt 11/12; các giới hạn và blocker phía trên vẫn còn hiệu lực.
