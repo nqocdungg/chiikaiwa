@@ -895,9 +895,72 @@ it('preserves the current quiz draft across topic study tabs without submitting'
   expect(post).not.toHaveBeenCalled();
 });
 
+it.each(['inProgress', 'submitted'])(
+  'restores the session summary link from a %s quiz after a fresh page load',
+  async (status) => {
+    const sourceSessionId = '507f1f77bcf86cd799439014';
+    const quiz = {
+      id: 'reloaded',
+      deckVersionId: 'deck-version',
+      sourceSessionId,
+      status,
+      version: 1,
+      total: 1,
+      score: 1,
+      questions: [
+        {
+          questionVersionId: 'q',
+          type: 'shortAnswer',
+          prompt: '駅の読み方は？',
+        },
+      ],
+      answers: [{ questionVersionId: 'q', text: 'えき' }],
+      results: [
+        {
+          questionVersionId: 'q',
+          isCorrect: true,
+          acceptedAnswers: ['えき'],
+          explanation: '駅 đọc là えき.',
+          knowledgeVersionIds: [],
+        },
+      ],
+    };
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') return response(user);
+      if (path === '/quizzes/reloaded') return response(quiz);
+      if (path === '/topic-versions/deck-version') return response(detail);
+      if (path === `/sessions/${sourceSessionId}/summary`)
+        return response({
+          session: {
+            members: [],
+            activeDurationMs: 0,
+            deckVersionId: 'deck-version',
+          },
+          drawnCards: [],
+          personal: { sessionId: sourceSessionId, noteVersion: 0, version: 0 },
+          savedSources: [],
+        });
+      throw new Error('Unexpected GET ' + path);
+    });
+    const post = vi.spyOn(api, 'post');
+    open('/topics/deck-version/quiz?attempt=reloaded');
+    const back = await screen.findByRole('link', { name: 'Về tổng kết phiên' });
+    expect(back).toHaveAttribute(
+      'href',
+      `/sessions/${sourceSessionId}/summary`,
+    );
+    fireEvent.click(back);
+    expect(
+      await screen.findByRole('heading', { name: 'Buổi luyện đã kết thúc' }),
+    ).toBeVisible();
+    expect(post).not.toHaveBeenCalled();
+  },
+);
+
 it('keeps an uncertain quiz submission frozen and retries it with the original key', async () => {
   const quiz = {
     id: 'uncertain',
+    sourceSessionId: '507f1f77bcf86cd799439014',
     deckVersionId: 'deck-version',
     status: 'inProgress',
     version: 4,
@@ -941,6 +1004,11 @@ it('keeps an uncertain quiz submission frozen and retries it with the original k
   fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
   const retry = await screen.findByRole('button', { name: 'Thử nộp lại' });
   expect(screen.getByRole('textbox')).toBeDisabled();
+  fireEvent.click(screen.getByRole('link', { name: 'Về tổng kết phiên' }));
+  expect(
+    screen.queryByRole('dialog', { name: 'Rời bài quiz?' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: 'Flashcard' }));
   expect(screen.getByRole('textbox')).toBeInTheDocument();
   fireEvent.click(retry);

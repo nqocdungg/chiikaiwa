@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
+import { libraryPath } from '../library/library-api.js';
 import {
   createQuiz,
   formatQuizError,
@@ -47,9 +48,13 @@ export function QuizEntryPage() {
       .then((quiz) => {
         if (controller.signal.aborted) return;
         releaseCreateKey(deckVersionId, sourceSessionId);
-        navigateRef.current(`/quiz/${encodeURIComponent(quiz.id)}`, {
-          replace: true,
-        });
+        const target = sourceSessionId
+          ? libraryPath(
+              `/topics/${encodeURIComponent(quiz.deckVersionId)}/quiz`,
+              { attempt: quiz.id },
+            )
+          : `/quiz/${encodeURIComponent(quiz.id)}`;
+        navigateRef.current(target, { replace: true });
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
