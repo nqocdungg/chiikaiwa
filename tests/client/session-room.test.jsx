@@ -1098,6 +1098,13 @@ describe('Connected room UI', () => {
     expect(screen.getAllByText('Đang kết nối lại')).toHaveLength(2);
     expect(screen.queryByText('Đã kết nối')).toBeNull();
   });
+  it('hides connection recovery notice after the server ends the session', () => {
+    renderRoom({
+      session: { ...preparing, status: 'ended', endReason: 'left' },
+      media: null,
+    });
+    expect(screen.queryByText(/Đang chờ phục hồi kết nối/u)).toBeNull();
+  });
   it('keeps an entered room out of prejoin while terminal state is being read', () => {
     const { props, rerender } = renderRoom();
     rerender(<KaiwaRoom {...props} live={{ ...props.live, media: null }} />);

@@ -174,7 +174,9 @@ export function KaiwaRoom({
     /** @type {Record<string, HTMLButtonElement|null>} */ ({}),
   );
   const scenario = scenarios[cardIndex];
-  const paused = stage === 'reconnecting' || (!!live && !connected);
+  const paused =
+    live?.session?.status !== 'ended' &&
+    (stage === 'reconnecting' || (!!live && !connected));
   const cardSession =
     !showPrejoin && !demoData ? (live?.session ?? null) : null;
   const cards = useSessionCards(cardSession, live?.refresh);
