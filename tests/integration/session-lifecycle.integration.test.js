@@ -1333,6 +1333,10 @@ describe('BE-012 lifecycle on a real replica set', () => {
       .get(`/api/v1/sessions/${SESSION_ID}`)
       .set('Cookie', `ck_session=${cookies[1]}`);
     expect(read.status).toBe(200);
+    expect(read.body.data).toMatchObject({
+      status: 'ended',
+      endReason: 'left',
+    });
     expect(read.headers['cache-control']).toBe('no-store');
   });
   it('default signed webhook route uses the real lifecycle consumer', async () => {

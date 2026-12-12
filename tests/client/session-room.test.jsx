@@ -94,6 +94,7 @@ function fakeMedia() {
     deviceErrors: new Map(),
     connect: vi.fn().mockResolvedValue(undefined),
     dispose: vi.fn().mockResolvedValue(undefined),
+    stopLocalCapture: vi.fn(),
     setDevice: vi.fn(),
     send: vi.fn().mockResolvedValue(undefined),
     canCaptureScreen: vi.fn().mockReturnValue(true),
@@ -193,12 +194,14 @@ describe('Session lifecycle', () => {
     await act(async () => {
       void result.current.leave();
     });
-    expect(media.dispose).toHaveBeenCalled();
+    expect(media.stopLocalCapture).toHaveBeenCalled();
+    expect(media.dispose).not.toHaveBeenCalled();
     expect(result.current.leaving).toBe(true);
     await act(async () =>
       pending.resolve(response({ ...preparing, status: 'ended', version: 2 })),
     );
     expect(result.current.session?.status).toBe('ended');
+    expect(media.dispose).toHaveBeenCalled();
   });
   it('never connects a token arriving after server ended or unmount', async () => {
     for (const terminal of ['ended', 'unmount']) {
@@ -273,7 +276,7 @@ describe('Session lifecycle', () => {
     await act(async () => {
       await result.current.leave();
     });
-    expect(result.current.error).toBe('timeout');
+    expect(result.current.leaveError).toBe('timeout');
     await act(async () => {
       await result.current.leave();
     });
@@ -1094,6 +1097,13 @@ describe('Connected room UI', () => {
     });
     expect(screen.getAllByText('Đang kết nối lại')).toHaveLength(2);
     expect(screen.queryByText('Đã kết nối')).toBeNull();
+  });
+  it('keeps an entered room out of prejoin while terminal state is being read', () => {
+    const { props, rerender } = renderRoom();
+    rerender(<KaiwaRoom {...props} live={{ ...props.live, media: null }} />);
+    expect(
+      screen.queryByRole('dialog', { name: 'Sẵn sàng vào phòng?' }),
+    ).toBeNull();
   });
   it('removes the remote tile after the participant disappears from LiveKit', () => {
     renderRoom({

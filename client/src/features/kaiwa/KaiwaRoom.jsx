@@ -133,12 +133,19 @@ export function KaiwaRoom({
   const remote =
     partner && media?.room.remoteParticipants.get(partner.actorKey);
   const connected = media?.room.state === ConnectionState.Connected;
+  const [enteredLiveRoom, setEnteredLiveRoom] = useState(false);
+  if (
+    !enteredLiveRoom &&
+    identity &&
+    connected &&
+    live?.session?.status === 'active'
+  ) {
+    setEnteredLiveRoom(true);
+  }
   const showPrejoin =
     !!live &&
-    !(
-      live.session?.status === 'ended' &&
-      live.session.endReason === 'selection_timeout'
-    ) &&
+    !enteredLiveRoom &&
+    live.session?.status !== 'ended' &&
     (live.connecting ||
       !live.session ||
       live.session.status === 'preparing' ||
