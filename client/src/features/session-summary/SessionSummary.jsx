@@ -376,7 +376,7 @@ export function SessionSummary({
             </Link>
             <Link
               className="ck-button ck-button--primary"
-              to={`/study?scope=topic&topicVersionId=${encodeURIComponent(deckVersionId)}&mode=all`}
+              to={`/topics/${encodeURIComponent(deckVersionId)}/flashcard`}
             >
               Ôn flashcard
             </Link>
