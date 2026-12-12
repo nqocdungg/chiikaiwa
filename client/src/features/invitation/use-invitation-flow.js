@@ -186,7 +186,7 @@ export function useInvitationFlow() {
         setPhase('ended');
         return;
       }
-      setPhase(loadedRequests.data.length ? 'hostRequest' : 'hostWaiting');
+      setPhase('hostWaiting');
     },
     [enterSession],
   );
@@ -295,7 +295,7 @@ export function useInvitationFlow() {
     if (
       !invitation?.id ||
       invitation.status !== 'open' ||
-      (phase !== 'hostWaiting' && phase !== 'hostRequest')
+      phase !== 'hostWaiting'
     ) {
       return undefined;
     }
@@ -443,9 +443,10 @@ export function useInvitationFlow() {
   }, [inviteRequest, loadRequesterState, runMutation, setFailure]);
 
   const respond = useCallback(
-    async (/** @type {'accept' | 'reject'} */ decision) => {
-      const request = requests[0];
-      if (!request) return;
+    async (
+      /** @type {import('./invitation-api.js').InviteRequest} */ request,
+      /** @type {'accept' | 'reject'} */ decision,
+    ) => {
       const intent = `${decision}-request-${request.id}`;
       await performOperation(
         () =>
@@ -460,7 +461,6 @@ export function useInvitationFlow() {
           setRequests((current) =>
             current.filter((item) => item.id !== request.id),
           );
-          setPhase(requests.length > 1 ? 'hostRequest' : 'hostWaiting');
         },
         async (caught, retry) => {
           if (
@@ -478,18 +478,11 @@ export function useInvitationFlow() {
         },
       );
     },
-    [
-      enterSession,
-      invitation,
-      loadHostState,
-      requests,
-      runMutation,
-      setFailure,
-    ],
+    [enterSession, invitation, loadHostState, runMutation, setFailure],
   );
 
   const handleClose = useCallback(() => {
-    if (phase === 'hostWaiting' || phase === 'hostRequest') {
+    if (phase === 'hostWaiting') {
       void cancelInvitation();
     } else if (phase === 'requestWaiting') {
       void cancelRequest();
@@ -509,7 +502,7 @@ export function useInvitationFlow() {
   return {
     kind,
     user,
-    phase,
+    phase: phase === 'hostWaiting' && requests.length ? 'hostRequest' : phase,
     invitation,
     requests,
     inviteRequest,

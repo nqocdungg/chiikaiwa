@@ -22,6 +22,7 @@ export function createMediaRoom({
   room = new Room(),
 }) {
   let disposed = false;
+  let captureStopped = false;
   let generation = 0;
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const encoder = new TextEncoder();
@@ -45,6 +46,8 @@ export function createMediaRoom({
   if (onPresenceChange) {
     listen(RoomEvent.Reconnected, onPresenceChange);
     listen(RoomEvent.ParticipantConnected, onPresenceChange);
+    listen(RoomEvent.ParticipantDisconnected, onPresenceChange);
+    listen(RoomEvent.Disconnected, onPresenceChange);
   }
   for (const event of [
     RoomEvent.ConnectionStateChanged,
@@ -105,8 +108,15 @@ export function createMediaRoom({
         publication.track?.detach();
     }
   }
+  function stopLocalCapture() {
+    captureStopped = true;
+    for (const track of publishingInputs) track.stop();
+    for (const publication of room.localParticipant.trackPublications.values())
+      publication.track?.stop();
+  }
   return {
     room,
+    stopLocalCapture,
     pendingDevices,
     deviceErrors,
     canCaptureScreen: () =>
@@ -115,6 +125,7 @@ export function createMediaRoom({
       const permissions = room.localParticipant.permissions;
       return (
         !disposed &&
+        !captureStopped &&
         room.state === ConnectionState.Connected &&
         !!permissions?.canPublish &&
         permissions.canPublishSources.includes(
@@ -169,6 +180,7 @@ export function createMediaRoom({
     async setDevice(device, enabled, prepared) {
       if (
         disposed ||
+        captureStopped ||
         pendingDevices.has(device) ||
         room.state !== ConnectionState.Connected
       ) {
@@ -192,6 +204,7 @@ export function createMediaRoom({
           await room.localParticipant.setCameraEnabled(enabled);
         else await room.localParticipant.setMicrophoneEnabled(enabled);
         if (disposed) await room.disconnect(true);
+        else if (captureStopped) stopLocalCapture();
       } catch (error) {
         prepared?.stop();
         deviceErrors.set(device, mediaDeviceError(error));

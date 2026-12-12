@@ -75,6 +75,25 @@ function SessionRoomContent({ sessionId, onRoomReady }) {
     return <Navigate to="/expired" replace />;
   }
   if (live.accessStatus === 401) return null;
+  if (live.leaveError && live.session?.status !== 'ended') {
+    return (
+      <section className="ck-connection-screen">
+        <Dialog
+          open
+          closeDisabled
+          onClose={() => {}}
+          title="Chưa xác nhận được việc rời phòng"
+          footer={
+            <Button variant="primary" onClick={() => void live.leave()}>
+              Thử rời lại
+            </Button>
+          }
+        >
+          <p role="alert">{live.leaveError}</p>
+        </Dialog>
+      </section>
+    );
+  }
   if (
     live.leaving ||
     (live.session?.status === 'ended' && !selectionTimedOut)

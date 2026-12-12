@@ -19,6 +19,7 @@ export function useSessionRoom(sessionId) {
     /** @type {'token'|'transport'|'devices'|null} */ (null),
   );
   const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState('');
   const [accessDenied, setAccessDenied] = useState(false);
   const [accessStatus, setAccessStatus] = useState(
     /** @type {number|null} */ (null),
@@ -52,6 +53,7 @@ export function useSessionRoom(sessionId) {
   const leaveKey = useRef(createIdempotencyKey());
   const connectingRef = useRef(false);
   const leavingRef = useRef(false);
+  const leaveRequested = useRef(false);
   const connectionGeneration = useRef(0);
   const stopJoinTracks = useRef(/** @type {(() => void)|null} */ (null));
   useEffect(() => {
@@ -210,7 +212,7 @@ export function useSessionRoom(sessionId) {
       !session ||
       session.status === 'ended' ||
       connectingRef.current ||
-      leavingRef.current ||
+      leaveRequested.current ||
       !valid()
     ) {
       stopPending();
@@ -267,7 +269,8 @@ export function useSessionRoom(sessionId) {
       setConnectionStep('transport');
       await media.connect(result.data);
       if (!isCurrent()) {
-        await media.dispose();
+        if (!leaveRequested.current || mediaRef.current !== media)
+          await media.dispose();
         return;
       }
       if (pending.length) setConnectionStep('devices');
@@ -279,6 +282,12 @@ export function useSessionRoom(sessionId) {
       refreshRef.current();
       await publishing;
     } catch (failure) {
+      if (
+        leaveRequested.current &&
+        createdMedia &&
+        mediaRef.current === createdMedia
+      )
+        return;
       await createdMedia?.dispose();
       if (mediaRef.current === createdMedia) {
         mediaRef.current = null;
@@ -301,31 +310,31 @@ export function useSessionRoom(sessionId) {
   async function leave() {
     if (leavingRef.current || !valid()) return;
     leavingRef.current = true;
+    leaveRequested.current = true;
     connectionGeneration.current++;
     stopJoinTracks.current?.();
     setLeaving(true);
+    setLeaveError('');
     setError('');
     shareRef.current?.reset();
     setScreenShare({ action: null });
     try {
-      const pendingLeave = leaveSession(sessionId, leaveKey.current);
-      const previousMedia = mediaRef.current;
-      mediaRef.current = null;
-      setMedia(null);
+      mediaRef.current?.stopLocalCapture();
       setMessages([]);
-      void previousMedia?.dispose().catch(() => {});
-      const result = await pendingLeave;
+      const result = await leaveSession(sessionId, leaveKey.current);
       if (valid() && result.epoch === scope.current.epoch) {
         acceptSessionRef.current(result.data);
         refreshRef.current();
       }
     } catch (failure) {
-      if (valid())
-        setError(
+      if (valid()) {
+        setLeaveError(
           failure instanceof Error
             ? failure.message
             : 'Chưa xác nhận được việc rời phiên. Hãy thử lại.',
         );
+        refreshRef.current();
+      }
     } finally {
       leavingRef.current = false;
       if (valid()) {
@@ -343,6 +352,7 @@ export function useSessionRoom(sessionId) {
     connecting: connectionStep !== null,
     connectionStep,
     leaving,
+    ...(leaveError ? { leaveError } : {}),
     accessDenied,
     screenShare,
     claimScreen: () => shareRef.current?.claim(),
