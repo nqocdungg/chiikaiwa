@@ -156,13 +156,17 @@ function HostWaitingView({ flow }) {
 function HostRequestView({ flow }) {
   if (!flow.requests.length) return <HostWaitingView flow={flow} />;
   return (
-    <>
+    <div className="ck-invitation-request-list">
       <InvitationNotice notice={flow.notice} />
       {flow.requests.map((request) => {
         const { displayName, profile } = request.requester;
         return (
-          <section key={request.id} aria-label={displayName}>
-            <div className="ck-invitation-request-card">
+          <section
+            className="ck-invitation-request-card"
+            key={request.id}
+            aria-label={displayName}
+          >
+            <div className="ck-invitation-request-card__person">
               <Avatar name={displayName} size={48} />
               <div className="ck-invitation-request-card__identity">
                 <strong>{displayName}</strong>
@@ -193,7 +197,7 @@ function HostRequestView({ flow }) {
           </section>
         );
       })}
-    </>
+    </div>
   );
 }
 
