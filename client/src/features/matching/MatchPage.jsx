@@ -359,6 +359,15 @@ function CriteriaView({ flow }) {
                 </h2>
               </div>
             </header>
+            {flow.phase === 'ended' && flow.endedReason === 'expired' && (
+              <div role="status">
+                <h3>Yêu cầu ghép đã hết hạn</h3>
+                <p>
+                  Chưa đủ hai xác nhận trong 30 giây. Bạn có thể tìm lại với các
+                  tiêu chí này.
+                </p>
+              </div>
+            )}
             <form
               id="match-criteria-form"
               className="ck-match-criteria-form"
@@ -987,20 +996,28 @@ function BusyOtherView({ flow }) {
  */
 export function MatchPage({ matchingApi } = {}) {
   const flow = useMatchingFlow({ matchingApi });
+  const showCriteria =
+    flow.phase === 'criteria' ||
+    (flow.phase === 'ended' && flow.endedReason === 'expired');
   const pageRef = useRef(/** @type {HTMLElement|null} */ (null));
 
   useEffect(() => {
     if (flow.phase === 'loading') return;
     const heading = pageRef.current?.querySelector(
-      flow.phase === 'criteria' ? '#match-criteria-heading' : 'h1[tabindex]',
+      showCriteria ? '#match-criteria-heading' : 'h1[tabindex]',
     );
     if (heading instanceof HTMLElement) heading.focus({ preventScroll: true });
-  }, [flow.phase, flow.longWaitVisible, flow.proposal?.acceptedByMe]);
+  }, [
+    showCriteria,
+    flow.phase,
+    flow.longWaitVisible,
+    flow.proposal?.acceptedByMe,
+  ]);
 
   return (
     <section
       ref={pageRef}
-      className={`ck-match-page${flow.phase !== 'criteria' && flow.phase !== 'loading' ? ' ck-match-page--stage' : ''}`}
+      className={`ck-match-page${!showCriteria && flow.phase !== 'loading' ? ' ck-match-page--stage' : ''}`}
       data-screen-id="SC-05"
     >
       {flow.phase === 'loading' ? (
@@ -1018,7 +1035,7 @@ export function MatchPage({ matchingApi } = {}) {
       ) : null}
 
       {flow.phase === 'busyOther' ? <BusyOtherView flow={flow} /> : null}
-      {flow.phase === 'criteria' ? <CriteriaView flow={flow} /> : null}
+      {showCriteria ? <CriteriaView flow={flow} /> : null}
       {flow.phase === 'searching' ? (
         <SearchingView
           flow={flow}
@@ -1026,7 +1043,7 @@ export function MatchPage({ matchingApi } = {}) {
         />
       ) : null}
       {flow.phase === 'proposal' ? <ProposalView flow={flow} /> : null}
-      {flow.phase === 'ended' ? (
+      {flow.phase === 'ended' && !showCriteria ? (
         <EndedView flow={flow} onReturnToCriteria={flow.returnToCriteria} />
       ) : null}
     </section>
