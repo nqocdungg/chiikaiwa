@@ -9,7 +9,7 @@ import { ensureLibraryIdentity } from './library-api.js';
 /** @typedef {{questionVersionId: string, type: 'multipleChoice'|'shortAnswer', prompt: string, options?: {id: string, text: string}[]}} QuizQuestion */
 /** @typedef {{questionVersionId: string, text?: string, optionId?: string}} QuizAnswer */
 /** @typedef {{questionVersionId: string, isCorrect: boolean, correctOptionId?: string, acceptedAnswers?: string[], explanation?: string, knowledgeVersionIds: string[]}} QuizFeedback */
-/** @typedef {{id: string, deckVersionId: string, version: number, total: number, questions: QuizQuestion[]}} QuizAttempt */
+/** @typedef {{id: string, deckVersionId: string, sourceSessionId?: string, version: number, total: number, questions: QuizQuestion[]}} QuizAttempt */
 /** @typedef {QuizAttempt & {status: 'submitted', score: number, answers: QuizAnswer[], results: QuizFeedback[]}} QuizResult */
 /** @typedef {(QuizAttempt & {status: 'inProgress'}) | QuizResult} Quiz */
 
