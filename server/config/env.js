@@ -245,3 +245,26 @@ export function readBrevoEnv(source = process.env) {
     appOrigin: authEnv.origin,
   };
 }
+
+/** @param {'MAINTENANCE_SECRET' | 'CRON_SECRET'} variable @param {NodeJS.ProcessEnv} [source] */
+export function readMaintenanceSecret(variable, source = process.env) {
+  const secret = source[variable];
+  if (
+    !secret ||
+    secret.trim().length < 32 ||
+    secret.trim() !== secret ||
+    secret === source.JWT_SECRET
+  ) {
+    throw new Error(
+      `${variable} must be a distinct secret of at least 32 characters`,
+    );
+  }
+  const other =
+    variable === 'MAINTENANCE_SECRET' ? 'CRON_SECRET' : 'MAINTENANCE_SECRET';
+  if (source[other] && secret === source[other]) {
+    throw new Error(
+      'MAINTENANCE_SECRET and CRON_SECRET must be distinct secrets',
+    );
+  }
+  return secret;
+}

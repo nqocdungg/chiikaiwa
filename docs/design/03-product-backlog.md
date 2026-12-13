@@ -234,7 +234,7 @@ Là thành viên phòng, tôi muốn phục hồi phiên khi mất mạng hoặc
 
 1. Rời chủ động kết thúc cho cả hai, giải phóng chỗ và mở tổng kết; hết thời lượng mong muốn không tự ngắt cuộc gọi.
 2. Mất kết nối chờ tối đa 5 phút; người còn lại được rời trước; quá hạn hoặc phiên đã kết thúc không khôi phục.
-3. Khôi phục từ backend đúng bộ/lá/vai; dừng thao tác chung và đồng hồ chọn bộ khi chờ, không đặt lại 60 giây; chỉ cộng thời gian cả hai kết nối, không đếm trùng.
+3. Khôi phục từ backend đúng bộ/lá/vai; dừng thao tác chung và đồng hồ chọn bộ hoặc bốc lá đầu khi chờ, giữ thời gian còn lại; chỉ cộng thời gian cả hai kết nối, không đếm trùng.
 
 ### PB-12 — Cùng chọn bộ chủ đề
 
@@ -246,7 +246,7 @@ Là thành viên phòng, tôi muốn cùng bạn thống nhất một bộ chủ
 
 1. Hai máy hiển thị cùng danh sách bộ đã xuất bản với chủ đề, cấp độ N5–N1 và số tình huống.
 2. Server random người điều khiển khi bắt đầu phiên; chỉ người giữ quyền chọn bộ. Người kia lấy quyền trực tiếp, không cần duyệt; cả hai thấy người điều khiển hiện tại; không thêm xác nhận sau chọn.
-3. Lấy quyền cạnh tranh chọn bộ chỉ ghi thao tác đúng quyền/version; chuyển quyền không đặt lại đồng hồ; hết 60 giây hoạt động chưa chọn kết thúc phiên với đúng lý do; kiểm tra kết hợp mất mạng theo PB-11.
+3. Lấy quyền cạnh tranh chọn bộ chỉ ghi thao tác đúng quyền/version; chuyển quyền không đặt lại đồng hồ; nhắc ở phút thứ 5, hết 15 phút hoạt động ở bước chọn thì kết thúc phiên với đúng lý do; kiểm tra kết hợp mất mạng theo PB-11.
 
 ### PB-13 — Bốc thẻ tình huống và nhận vai
 
@@ -256,7 +256,7 @@ Là thành viên phòng, tôi muốn bốc một lá từ bàn bài chung và nh
 
 **Tiêu chí chấp nhận:**
 
-1. Giữ một bộ trong phiên; server xáo và giữ ánh xạ lá úp, không gửi sẵn nội dung chưa bốc cho client.
+1. Server xáo và giữ ánh xạ lá úp, không gửi sẵn nội dung chưa bốc cho client. Hết 60 giây chưa bốc lá đầu thì cả hai quay lại chọn với thời gian còn lại. Bốc lá đầu thành công thì giữ bộ đó đến hết phiên.
 2. Người điều khiển hiện tại bốc; chuyển quyền dùng cùng version với thao tác bốc, không đặt lại thời gian hoặc đổi lá; bấm lá nào chọn đúng ánh xạ lá đó; bấm đồng thời hoặc gửi lại chỉ tạo một tình huống.
 3. Cả hai thấy cùng bối cảnh/mục tiêu; random vai A/B và chỉ gửi vai hiện tại cho đúng người; không bốc lại lá đã dùng.
 

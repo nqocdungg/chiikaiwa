@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Icon } from '../../components/ui/controls.jsx';
+import { Icon } from '../../components/ui/controls.jsx';
+import { TopicLevelFilter } from '../../components/ui/TopicLevelFilter.jsx';
 
-/** @param {{level: string, levels: string[], query: string, onChange: (level: string, query: string) => void}} props */
-export function TopicCatalogControls({ level, levels, query, onChange }) {
+/** @param {{level: string, query: string, onChange: (level: string, query: string) => void}} props */
+export function TopicCatalogControls({ level, query, onChange }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const search = useRef(/** @type {HTMLDivElement|null} */ (null));
   const trigger = useRef(/** @type {HTMLButtonElement|null} */ (null));
@@ -34,24 +35,13 @@ export function TopicCatalogControls({ level, levels, query, onChange }) {
 
   return (
     <div className="ck-topic-island__controls">
-      <div className="ck-topic-levels" role="group" aria-label="Trình độ">
-        {['', ...levels].map((item) => (
-          <Button
-            key={item}
-            variant="secondary"
-            size="compact"
-            className="ck-topic-filter"
-            type="button"
-            aria-pressed={level === item}
-            onClick={() => {
-              setSearchOpen(false);
-              if (item !== level) onChange(item, query);
-            }}
-          >
-            {item || 'Tất cả'}
-          </Button>
-        ))}
-      </div>
+      <TopicLevelFilter
+        level={level}
+        onChange={(item) => {
+          setSearchOpen(false);
+          if (item !== level) onChange(item, query);
+        }}
+      />
       <div
         className="ck-topic-search"
         data-expanded={searchOpen}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/use-auth.js';
 import { api, createIdempotencyKey } from '../../services/api-client.js';
 import { ApiError } from '../../services/errors.js';
@@ -81,6 +81,7 @@ function isRetryable(caught) {
 export function useInvitationFlow() {
   const { kind, user, refreshSession } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const requestedMode = searchParams.get('mode');
   const [phase, setPhase] = useState('loading');
@@ -101,6 +102,7 @@ export function useInvitationFlow() {
   const [endedReason, setEndedReason] = useState('cancelled');
   const intentKeysRef = useRef(new Map());
   const pendingRef = useRef(false);
+  const enteredSession = useRef('');
 
   const setFailure = useCallback(
     (/** @type {unknown} */ caught, /** @type {() => void} */ retry) => {
@@ -144,16 +146,23 @@ export function useInvitationFlow() {
 
   const enterSession = useCallback(
     async (/** @type {string} */ sessionId) => {
+      if (enteredSession.current === sessionId) return;
+      enteredSession.current = sessionId;
       if (kind === 'guest') {
         try {
           await refreshSession();
         } catch {
-          // SessionMemberRoute still verifies membership against the server.
+          // The room API verifies membership before exposing session data.
         }
       }
-      navigate(`/room/${encodeURIComponent(sessionId)}`, { replace: true });
+      navigate(`/room/${encodeURIComponent(sessionId)}`, {
+        replace: true,
+        state: {
+          roomBackground: location.state?.invitationBackground ?? location,
+        },
+      });
     },
-    [kind, navigate, refreshSession],
+    [kind, location, navigate, refreshSession],
   );
 
   const loadHostState = useCallback(
@@ -177,7 +186,7 @@ export function useInvitationFlow() {
         setPhase('ended');
         return;
       }
-      setPhase(loadedRequests.data.length ? 'hostRequest' : 'hostWaiting');
+      setPhase('hostWaiting');
     },
     [enterSession],
   );
@@ -286,7 +295,7 @@ export function useInvitationFlow() {
     if (
       !invitation?.id ||
       invitation.status !== 'open' ||
-      (phase !== 'hostWaiting' && phase !== 'hostRequest')
+      phase !== 'hostWaiting'
     ) {
       return undefined;
     }
@@ -434,9 +443,10 @@ export function useInvitationFlow() {
   }, [inviteRequest, loadRequesterState, runMutation, setFailure]);
 
   const respond = useCallback(
-    async (/** @type {'accept' | 'reject'} */ decision) => {
-      const request = requests[0];
-      if (!request) return;
+    async (
+      /** @type {import('./invitation-api.js').InviteRequest} */ request,
+      /** @type {'accept' | 'reject'} */ decision,
+    ) => {
       const intent = `${decision}-request-${request.id}`;
       await performOperation(
         () =>
@@ -451,7 +461,6 @@ export function useInvitationFlow() {
           setRequests((current) =>
             current.filter((item) => item.id !== request.id),
           );
-          setPhase(requests.length > 1 ? 'hostRequest' : 'hostWaiting');
         },
         async (caught, retry) => {
           if (
@@ -469,25 +478,20 @@ export function useInvitationFlow() {
         },
       );
     },
-    [
-      enterSession,
-      invitation,
-      loadHostState,
-      requests,
-      runMutation,
-      setFailure,
-    ],
+    [enterSession, invitation, loadHostState, runMutation, setFailure],
   );
 
   const handleClose = useCallback(() => {
-    if (phase === 'hostWaiting' || phase === 'hostRequest') {
+    if (phase === 'hostWaiting') {
       void cancelInvitation();
     } else if (phase === 'requestWaiting') {
       void cancelRequest();
+    } else if (location.state?.invitationBackground) {
+      navigate(-1);
     } else {
       navigate(kind === 'user' ? '/home' : '/', { replace: true });
     }
-  }, [cancelInvitation, cancelRequest, kind, navigate, phase]);
+  }, [cancelInvitation, cancelRequest, kind, location.state, navigate, phase]);
 
   const resetJoin = useCallback(() => {
     setInviteRequest(null);
@@ -498,7 +502,7 @@ export function useInvitationFlow() {
   return {
     kind,
     user,
-    phase,
+    phase: phase === 'hostWaiting' && requests.length ? 'hostRequest' : phase,
     invitation,
     requests,
     inviteRequest,

@@ -149,7 +149,15 @@
   gap: 0.65rem;
 }
 
-:is(.ck-home-studio, .ck-topic-start, .ck-topic-island) .ck-home-action {
+:is(
+    .ck-home-studio,
+    .ck-topic-start,
+    .ck-topic-island,
+    .ck-match-page,
+    .ck-personal-empty,
+    .ck-personal-detail-actions
+  )
+  .ck-home-action {
   --sticker-face: #fff4e9;
   --sticker-press: #f9a1bb;
   --sticker-hover-edge: #be6984;
@@ -174,7 +182,15 @@
     background-color 135ms ease;
 }
 
-:is(.ck-home-studio, .ck-topic-start, .ck-topic-island) .ck-home-action--main {
+:is(
+    .ck-home-studio,
+    .ck-topic-start,
+    .ck-topic-island,
+    .ck-match-page,
+    .ck-personal-empty,
+    .ck-personal-detail-actions
+  )
+  .ck-home-action--main {
   --sticker-face: #f6bed2;
   --sticker-press: #e982a4;
   --sticker-hover-edge: #b0486e;
@@ -240,14 +256,28 @@
   color: #782645;
 }
 
-:is(.ck-home-studio, .ck-topic-start, .ck-topic-island)
+:is(
+    .ck-home-studio,
+    .ck-topic-start,
+    .ck-topic-island,
+    .ck-match-page,
+    .ck-personal-empty,
+    .ck-personal-detail-actions
+  )
   .ck-home-action:not(:disabled):is(:hover, :focus-visible) {
   --sticker-edge: var(--sticker-hover-edge);
   background: var(--sticker-hover);
   transform: translateY(-1px);
 }
 
-:is(.ck-home-studio, .ck-topic-start, .ck-topic-island)
+:is(
+    .ck-home-studio,
+    .ck-topic-start,
+    .ck-topic-island,
+    .ck-match-page,
+    .ck-personal-empty,
+    .ck-personal-detail-actions
+  )
   .ck-home-action:not(:disabled):is(:active, [data-home-touched]) {
   --sticker-edge: #9d4264;
   background: var(--sticker-press);
@@ -262,7 +292,14 @@
   transform: scale(0.92);
 }
 
-:is(.ck-home-studio, .ck-topic-start, .ck-topic-island)
+:is(
+    .ck-home-studio,
+    .ck-topic-start,
+    .ck-topic-island,
+    .ck-match-page,
+    .ck-personal-empty,
+    .ck-personal-detail-actions
+  )
   .ck-home-action:disabled {
   --sticker-face: #f4e9ed;
   background: #f4e9ed;
@@ -481,7 +518,15 @@
   .ck-home-glyph,
   .ck-home-shortcut-icon img,
   .ck-home-shortcut,
-  :is(.ck-home-studio, .ck-topic-start, .ck-topic-island) .ck-home-action {
+  :is(
+      .ck-home-studio,
+      .ck-topic-start,
+      .ck-topic-island,
+      .ck-match-page,
+      .ck-personal-empty,
+      .ck-personal-detail-actions
+    )
+    .ck-home-action {
     transition: none;
   }
 

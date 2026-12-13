@@ -101,7 +101,7 @@ export function Input({
 }
 
 /**
- * @param {import('react').SelectHTMLAttributes<HTMLSelectElement> & {
+ * @param {import('react').ComponentPropsWithRef<'select'> & {
  * label: string,
  * helperText?: string,
  * error?: string,

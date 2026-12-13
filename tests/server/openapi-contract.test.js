@@ -12,6 +12,8 @@ import {
 } from '../../server/modules/safety/admin-service.js';
 
 const expectedPaths = [
+  '/maintenance/reconcile',
+  '/maintenance/cron',
   '/webhooks/livekit',
   '/health',
   '/invitations',
@@ -130,6 +132,10 @@ describe('OpenAPI contract', () => {
     expect(
       document.components.schemas.SessionHistoryItem.properties,
     ).not.toHaveProperty('currentCard');
+    expect(
+      document.components.schemas.SessionHistoryResponse.properties.data
+        .required,
+    ).toContain('totalCount');
   });
 
   it('documents study-card rights and keeps answers out of the query projection', () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { createIdempotencyKey } from '../../services/api-client.js';
 import { getIdentityEpoch } from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
@@ -128,6 +128,7 @@ function formFromActiveSearch(search) {
 export function useMatchingFlow({ matchingApi = defaultMatchingApi } = {}) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [phase, setPhase] = useState(/** @type {MatchPhase} */ ('loading'));
   const [reloadKey, setReloadKey] = useState(0);
@@ -163,6 +164,7 @@ export function useMatchingFlow({ matchingApi = defaultMatchingApi } = {}) {
   const pendingRef = useRef(false);
   const syncSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  const enteredSession = useRef('');
   const phaseRef = useRef(phase);
   const coordinationRef = useRef(coordination);
   const proposalRef = useRef(proposal);
@@ -209,9 +211,14 @@ export function useMatchingFlow({ matchingApi = defaultMatchingApi } = {}) {
 
   const enterSession = useCallback(
     (/** @type {string} */ sessionId) => {
-      navigate(`/room/${encodeURIComponent(sessionId)}`, { replace: true });
+      if (enteredSession.current === sessionId) return;
+      enteredSession.current = sessionId;
+      navigate(`/room/${encodeURIComponent(sessionId)}`, {
+        replace: true,
+        state: { roomBackground: location },
+      });
     },
-    [navigate],
+    [location, navigate],
   );
 
   const applyProposalState = useCallback(
@@ -257,20 +264,17 @@ export function useMatchingFlow({ matchingApi = defaultMatchingApi } = {}) {
       ) {
         return;
       }
-      updateServerClock(nextServerTime);
-      coordinationRef.current = nextCoord;
-      setCoordination(nextCoord);
-
-      if (nextCoord.mode === 'inSession' && nextCoord.resourceId) {
-        enterSession(nextCoord.resourceId);
-        return;
-      }
-
-      if (nextCoord.mode === 'proposed' && nextCoord.resourceId) {
-        const proposalRes = await matchingApi.readProposal(
-          nextCoord.resourceId,
-          { signal: ctx.signal },
-        );
+      // Keep the search and its polling request alive until proposal details arrive.
+      const proposalId =
+        nextCoord.mode === 'proposed'
+          ? nextCoord.resourceId
+          : nextCoord.mode === 'idle' && phaseRef.current === 'proposal'
+            ? proposalRef.current?.id
+            : undefined;
+      if (proposalId) {
+        const proposalRes = await matchingApi.readProposal(proposalId, {
+          signal: ctx.signal,
+        });
         if (
           !mountedRef.current ||
           ctx.seq !== syncSeqRef.current ||
@@ -278,12 +282,22 @@ export function useMatchingFlow({ matchingApi = defaultMatchingApi } = {}) {
         ) {
           return;
         }
+        coordinationRef.current = nextCoord;
+        setCoordination(nextCoord);
         applyProposalState(proposalRes.data, proposalRes.serverTime);
         return;
       }
 
+      const prevRequestId = coordinationRef.current?.search?.requestId;
+      updateServerClock(nextServerTime);
+      coordinationRef.current = nextCoord;
+      setCoordination(nextCoord);
+      if (nextCoord.mode === 'inSession' && nextCoord.resourceId) {
+        enterSession(nextCoord.resourceId);
+        return;
+      }
+
       if (nextCoord.mode === 'searching' && nextCoord.search) {
-        const prevRequestId = coordinationRef.current?.search?.requestId;
         if (prevRequestId && prevRequestId !== nextCoord.search.requestId) {
           setLongWaitDismissed(false);
         }

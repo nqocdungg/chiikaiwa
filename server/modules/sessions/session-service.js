@@ -6,6 +6,10 @@ import {
 import { AppError } from '../../middleware/http-error.js';
 import { runIdempotentOperation } from '../coordination/coordination-service.js';
 import {
+  guestExpired,
+  resolveGuestTrialDeadline,
+} from '../learning/guest-write-guard.js';
+import {
   reconcileSessionDeadline,
   endSession,
 } from './session-lifecycle-service.js';
@@ -47,7 +51,6 @@ export async function authorizedSession(id, identity, at, session) {
       {
         _id: identity.guestId,
         practiceSessionId: id,
-        revokedAt: { $exists: false },
       },
       { session },
     );
@@ -57,28 +60,45 @@ export async function authorizedSession(id, identity, at, session) {
         code: 'RESOURCE_NOT_FOUND',
         message: 'Không tìm thấy phiên.',
       });
+    const deadline = resolveGuestTrialDeadline(guest, doc);
     if (
+      guest.revokedAt ||
       !['active', 'summary'].includes(guest.status) ||
-      (guest.expiresAt && guest.expiresAt <= at)
-    )
-      throw new AppError({
-        status: 410,
-        code: 'GUEST_EXPIRED',
-        message: 'Quyền truy cập tạm đã hết hạn.',
-      });
+      (guest.status === 'summary' && !deadline) ||
+      (deadline && deadline.getTime() <= at.getTime())
+    ) {
+      throw guestExpired();
+    }
   }
   return doc;
 }
 
-/** Commit expiry before a caller rejects its now-ended resource. @param {any} id @param {Identity} identity @param {() => Date} now */
-export async function reconcileSession(id, identity, now = () => new Date()) {
-  let changed = false;
-  const doc = await withTransaction(async (session) => {
+/** Commit expiry before a caller rejects its now-ended resource.
+ * @param {any} id
+ * @param {Identity} identity
+ * @param {() => Date} now
+ * @param {{waitForPresence?: boolean}} [options]
+ */
+export async function reconcileSession(
+  id,
+  identity,
+  now = () => new Date(),
+  { waitForPresence = false } = {},
+) {
+  const result = await withTransaction(async (session) => {
     const before = await authorizedSession(id, identity, now(), session);
-    const after = await reconcileSessionDeadline(before, now(), session);
-    changed = after.version !== before.version;
-    return after;
+    if (waitForPresence && before.status !== 'ended' && before.presenceCheck)
+      return { pending: before };
+    const doc = await reconcileSessionDeadline(before, now(), session);
+    return { doc, changed: doc.version !== before.version };
   });
+  if (result.pending) {
+    const reconciled = await reconcileMediaPresence(result.pending, now);
+    if (reconciled.version !== result.pending.version)
+      await finishSessionEffects(reconciled);
+    return reconcileSession(id, identity, now, { waitForPresence });
+  }
+  const { doc, changed } = result;
   if (changed) await finishSessionEffects(doc);
   else if (doc.status === 'ended') await cleanupSessionMedia(id);
   return doc;
@@ -93,7 +113,9 @@ export async function reconcileRoomSession(
   const before = await authorizedSession(id, identity, now());
   const after = await reconcileMediaPresence(before, now);
   if (after.version !== before.version) await finishSessionEffects(after);
-  await reconcileScreenShare(await reconcileSession(id, identity, now));
+  await reconcileScreenShare(
+    await reconcileSession(id, identity, now, { waitForPresence: true }),
+  );
 }
 
 /** @param {{sessionId: string, getIdentity: () => Promise<Identity>, now?: () => Date}} input */
@@ -110,11 +132,14 @@ export async function readSession({
 
 /** Read the session, its cards and revisions from the same authoritative snapshot.
  * @param {any} id @param {Identity} identity @param {() => Date} now
+ * @returns {Promise<{data: Awaited<ReturnType<typeof projectSession>>, at: Date}>}
  */
-async function sessionSnapshot(id, identity, now) {
+async function sessionSnapshot(id, identity, now, waitForPresence = true) {
   const snapshot = await withTransaction(async (session) => {
     const at = now();
     const before = await authorizedSession(id, identity, at, session);
+    if (waitForPresence && before.status !== 'ended' && before.presenceCheck)
+      return { pending: before };
     const doc = await reconcileSessionDeadline(before, at, session);
     return {
       data: await projectSession(doc, identity.actorKey, at, session),
@@ -123,6 +148,10 @@ async function sessionSnapshot(id, identity, now) {
       changed: doc.version !== before.version,
     };
   });
+  if (snapshot.pending) {
+    await reconcileSession(id, identity, now, { waitForPresence: true });
+    return sessionSnapshot(id, identity, now, false);
+  }
   if (snapshot.changed) await finishSessionEffects(snapshot.doc);
   // Expiry must stay committed even when this ends an already-expired trial.
   if (identity.kind === 'guest') await authorizedSession(id, identity, now());
@@ -139,33 +168,45 @@ export async function leaveSession({
 }) {
   const id = sessionObjectId(sessionId);
   const identity = await getIdentity();
-  // Expiry commits independently; returning an auth error must not undo it.
-  await reconcileSession(id, identity, now);
   /** @type {any} */ let doc;
-  await runIdempotentOperation({
-    actorKey: identity.actorKey,
-    method: 'POST',
-    path: `/api/v1/sessions/${id}/leave`,
-    operationId,
-    payload: {},
-    now: now(),
-    authorize: async ({ session }) => {
-      const current = await getIdentity();
-      if (current.actorKey !== identity.actorKey)
-        throw new AppError({
-          status: 401,
-          code: 'SESSION_EXPIRED',
-          message: 'Danh tính đã thay đổi.',
-        });
-      doc = await authorizedSession(id, current, now(), session);
-    },
-    execute: async ({ session }) => {
-      doc = await reconcileSessionDeadline(doc, now(), session);
-      doc = await endSession(doc, now(), 'left', session);
-      return { resultRef: String(id), value: null };
-    },
-    replay: async () => null,
-  });
+  const presenceChanged = new Error('Presence check started during leave');
+  for (;;) {
+    // Commit deadlines before a later identity check can reject an expired guest.
+    await reconcileSession(id, identity, now, { waitForPresence: true });
+    try {
+      await runIdempotentOperation({
+        actorKey: identity.actorKey,
+        method: 'POST',
+        path: `/api/v1/sessions/${id}/leave`,
+        operationId,
+        payload: {},
+        now: now(),
+        authorize: async ({ session }) => {
+          const current = await getIdentity();
+          if (current.actorKey !== identity.actorKey)
+            throw new AppError({
+              status: 401,
+              code: 'SESSION_EXPIRED',
+              message: 'Danh tính đã thay đổi.',
+            });
+          doc = await authorizedSession(id, current, now(), session);
+        },
+        execute: async ({ session }) => {
+          if (doc.status !== 'ended' && doc.presenceCheck)
+            throw presenceChanged;
+          doc = await reconcileSessionDeadline(doc, now(), session);
+          doc = await endSession(doc, now(), 'left', session);
+          return { resultRef: String(id), value: null };
+        },
+        replay: async () => null,
+      });
+      break;
+    } catch (error) {
+      // A poll acquired the lease after reconciliation. Release the transaction
+      // before waiting, then retry the same intent and recheck membership.
+      if (error !== presenceChanged) throw error;
+    }
+  }
   await effects(doc);
   const currentIdentity = await getIdentity();
   return sessionSnapshot(id, currentIdentity, now);

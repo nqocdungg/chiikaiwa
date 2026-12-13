@@ -92,7 +92,7 @@ export function ComponentPreview() {
             <Button variant="ghost">Để sau</Button>
             <Button variant="danger">Xóa bộ thẻ</Button>
             <Button variant="primary" loading>
-              Đang tìm bạn luyện nói
+              Đang tìm Tomodachi
             </Button>
             <Button disabled>Nút đang bị vô hiệu hóa</Button>
           </div>

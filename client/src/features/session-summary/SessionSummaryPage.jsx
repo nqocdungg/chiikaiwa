@@ -244,6 +244,11 @@ export function SessionSummaryPage() {
         if (handleActionAuthError(failure, startEpoch)) {
           return;
         }
+        const status = /** @type {{status?: number}} */ (failure)?.status;
+        if (status === 403 || status === 404 || status === 410) {
+          navigate('/expired', { replace: true });
+          return;
+        }
         setError(message(failure, 'Không tải được tổng kết phiên.'));
       }
     } finally {
@@ -251,7 +256,7 @@ export function SessionSummaryPage() {
         setPending(false);
       }
     }
-  }, [handleActionAuthError, sessionId]);
+  }, [handleActionAuthError, navigate, sessionId]);
 
   useEffect(() => {
     let stopped = false;
@@ -529,6 +534,7 @@ export function SessionSummaryPage() {
         }}
         onAssessmentSave={() => void saveAssessment()}
         onHome={() => navigate(kind === 'guest' ? '/' : '/home')}
+        showHistoryLink={kind === 'user'}
         safetyNotice={safetyNotice}
         onOpenSafety={partner ? () => setSafetyOpen(true) : undefined}
       />

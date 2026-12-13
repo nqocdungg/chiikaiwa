@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { Avatar, Badge, Card } from '../../components/ui/surfaces.jsx';
 import { Friends } from '../../components/Friends.jsx';
+import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { libraryPath } from '../library/library-api.js';
 
 const confidenceLabels = [
@@ -36,7 +37,7 @@ function duration(milliseconds) {
   return `${minutes} phút ${String(seconds % 60).padStart(2, '0')} giây`;
 }
 
-/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, personalWritePending?: boolean, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
+/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, personalWritePending?: boolean, showHistoryLink?: boolean, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
 export function SessionSummary({
   sessionId: propSessionId,
   summary,
@@ -54,6 +55,7 @@ export function SessionSummary({
   onAssessmentSave,
   safetyNotice = '',
   onOpenSafety,
+  showHistoryLink = false,
   phase,
   scenarioTitle = '',
   outcomes = [],
@@ -84,18 +86,41 @@ export function SessionSummary({
   const members = session.members ?? [];
   const deckVersionId = session.deckVersionId;
   const sessionId = propSessionId ?? '';
+  const hasPractice = drawnCards.length > 0;
   return (
-    <main className="ck-summary" data-screen-id="SC-10">
-      <header className="ck-summary-hero">
+    <main className="ck-summary ck-scroll-region" data-screen-id="SC-10">
+      {showHistoryLink ? (
+        <Link className="ck-summary-back" to="/history">
+          <span aria-hidden="true">←</span> Quay lại lịch sử
+        </Link>
+      ) : null}
+      <header
+        className={`ck-summary-hero${hasPractice ? ' ck-summary-hero--celebration' : ''}`}
+      >
         <div className="ck-summary-art" aria-hidden="true">
-          <Friends />
+          {hasPractice ? (
+            <AssetImage
+              className="ck-summary-mascot"
+              assetId="mascot_flashcard_greeting"
+            />
+          ) : (
+            <Friends />
+          )}
         </div>
-        <div>
+        <div className="ck-summary-hero__copy">
           <p className="ck-summary-kicker" lang="ja">
             おつかれさま！
           </p>
-          <h1>Một cuộc trò chuyện thật vui!</h1>
-          <p>Bạn vừa hoàn thành thêm một buổi luyện nói.</p>
+          <h1>
+            {hasPractice
+              ? 'Một cuộc trò chuyện thật vui!'
+              : 'Buổi luyện đã kết thúc'}
+          </h1>
+          <p>
+            {hasPractice
+              ? 'Cùng nhìn lại những điều bạn đã luyện và lưu lại.'
+              : 'Bạn có thể xem lại lý do kết thúc và ghi chú của mình.'}
+          </p>
         </div>
       </header>
 
@@ -113,18 +138,19 @@ export function SessionSummary({
                 key={member.actorKey}
                 name={member.displayName}
                 size={48}
+                toneKey={member.actorKey}
               />
             ))}
           </div>
           <div>
-            <span>Thành viên phiên</span>
+            <span>Cùng tham gia phiên</span>
             <strong>
               {members.map((member) => member.displayName).join(' · ')}
             </strong>
           </div>
         </div>
         <dl>
-          <div>
+          <div className="ck-summary-overview__duration">
             <dt>Thời lượng thực tế</dt>
             <dd>{duration(session.activeDurationMs)}</dd>
           </div>
@@ -293,6 +319,7 @@ export function SessionSummary({
                   <input
                     type="radio"
                     name="confidence"
+                    aria-label={`${value} sao, ${label}`}
                     value={value}
                     checked={assessment.confidence === value}
                     onChange={() =>
@@ -301,7 +328,19 @@ export function SessionSummary({
                     onFocus={() => setHoveredConfidence(value)}
                   />
                   <span className="ck-confidence-star">
-                    <Icon name="star" size={36} />
+                    <svg
+                      width="40"
+                      height="40"
+                      viewBox="0 0 32 32"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M14.7 5.1Q16 2.5 17.3 5.1L20.2 10.8 26.5 11.7Q29.4 12.1 27.3 14.2L22.8 18.6 23.9 24.9Q24.4 27.8 21.8 26.4L16 23.4 10.2 26.4Q7.6 27.8 8.1 24.9L9.2 18.6 4.7 14.2Q2.6 12.1 5.5 11.7L11.8 10.8Z" />
+                    </svg>
                   </span>
                   <strong className="ck-sr-only">{value} sao</strong>
                   <span className="ck-confidence-caption">{label}</span>
@@ -362,46 +401,62 @@ export function SessionSummary({
       </Card>
 
       <nav className="ck-summary-actions" aria-label="Học tiếp sau phiên">
-        {deckVersionId && (
-          <>
-            <Link
-              className="ck-button ck-button--secondary"
-              to={`/topics/${encodeURIComponent(deckVersionId)}`}
-            >
-              Xem chủ đề
+        <section className="ck-summary-next">
+          <h2>Tiếp tục học</h2>
+          <div className="ck-summary-actions__study">
+            {deckVersionId && (
+              <>
+                <Link
+                  className="ck-button ck-button--secondary"
+                  to={`/topics/${encodeURIComponent(deckVersionId)}`}
+                >
+                  <Icon name="book" />
+                  Xem chủ đề
+                </Link>
+                <Link
+                  className="ck-button ck-button--primary"
+                  to={`/topics/${encodeURIComponent(deckVersionId)}/flashcard`}
+                >
+                  <Icon name="cards" />
+                  Ôn flashcard
+                </Link>
+                <Link
+                  className="ck-button ck-button--secondary"
+                  to={libraryPath('/quiz', {
+                    deckVersionId,
+                    sourceSessionId: sessionId,
+                  })}
+                >
+                  <Icon name="note" />
+                  Luyện quiz
+                </Link>
+              </>
+            )}
+            <Link className="ck-button ck-button--secondary" to="/saved">
+              <Icon name="star" />
+              Kiến thức đã lưu
             </Link>
-            <Link
-              className="ck-button ck-button--primary"
-              to={`/study?scope=topic&topicVersionId=${encodeURIComponent(deckVersionId)}&mode=all`}
+          </div>
+        </section>
+        <div className="ck-summary-actions__other">
+          {onOpenSafety ? (
+            <button
+              type="button"
+              className="ck-summary-utility-action"
+              onClick={onOpenSafety}
             >
-              Ôn flashcard
-            </Link>
-            <Link
-              className="ck-button ck-button--secondary"
-              to={libraryPath('/quiz', {
-                deckVersionId,
-                sourceSessionId: sessionId,
-              })}
-            >
-              Luyện quiz
-            </Link>
-          </>
-        )}
-        <Link className="ck-button ck-button--secondary" to="/saved">
-          Kiến thức đã lưu
-        </Link>
-        {onOpenSafety ? (
-          <Button
-            variant="secondary"
-            leadingIcon={<Icon name="shield" size={18} />}
-            onClick={onOpenSafety}
+              <Icon name="shield" size={16} />
+              Báo cáo / Chặn đối tác
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="ck-summary-utility-action"
+            onClick={onHome}
           >
-            Báo cáo / Chặn đối tác
-          </Button>
-        ) : null}
-        <Button variant="ghost" onClick={onHome}>
-          Về trang chính
-        </Button>
+            Về trang chính
+          </button>
+        </div>
       </nav>
     </main>
   );

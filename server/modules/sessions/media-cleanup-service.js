@@ -59,6 +59,7 @@ export async function cleanupSessionMedia(
     console.warn(
       JSON.stringify({ code: 'MEDIA_CLEANUP_FAILED', sessionId: String(id) }),
     );
+  return !failed;
 }
 
 /** @param {any} doc */

@@ -20,3 +20,6 @@ eca4ebaa3b07f24e6d01ad13a2c13aa7e5a66300:docs/design/07-api-specification.md:gen
 8d542510d846966574fce8c6ddafb76e1c276f25:tests/integration/admin-reports.integration.test.js:generic-api-key:77
 8d542510d846966574fce8c6ddafb76e1c276f25:tests/integration/admin-users.integration.test.js:generic-api-key:88
 8d542510d846966574fce8c6ddafb76e1c276f25:tests/integration/admin-users.integration.test.js:generic-api-key:91
+# Synthetic maintenance/cron Bearer secrets injected only into BE-033 integration tests, not service credentials.
+83714f9b20c193c6b244698789d8e019b4c27eed:tests/integration/maintenance.integration.test.js:generic-api-key:156
+83714f9b20c193c6b244698789d8e019b4c27eed:tests/integration/maintenance.integration.test.js:generic-api-key:157

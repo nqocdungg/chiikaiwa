@@ -82,3 +82,27 @@ Yêu cầu sản phẩm đầy đủ: [UI/UX](../design/04-ui-ux-design.md), [SR
 - Quiz dùng sidebar chứa tiến độ và các số câu có thể chọn trực tiếp. Trước, Câu tiếp theo và Nộp bài luôn nằm ở cuối vùng câu hỏi. Nộp toàn bài một lần theo contract; kết quả cho xem từng câu, đáp án đúng, đáp án đã chọn và giải thích. Không chấm ở trình duyệt. Đáp án nháp và vị trí câu được giữ trong bộ nhớ khi chuyển giữa các tab của cùng bộ chủ đề; tải lại trang không cam kết phục hồi đáp án chưa nộp.
 
 Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiều cao theo nội dung; Flashcard và Quiz dùng phần chiều cao còn lại dưới header, giữ điều hướng trong khung. Header giữ vị trí khi chuyển mục học, dùng landmark trên ô pastel theo trình độ; breadcrumb không lặp badge. Từ vựng/Ngữ pháp dùng một pill switch, các nút chuyển nội dung dùng hồng flat.
+
+## Bộ riêng và thẻ thủ công
+
+`/decks` dành cho người học có tài khoản, mở từ Ôn cá nhân. Hai vùng Bộ riêng và Thẻ thủ công có danh sách phân trang, trạng thái tải/rỗng/lỗi riêng. Người học tạo, đổi tên và xóa bộ; tạo, sửa và xóa thẻ thủ công; chọn thẻ đã lưu hoặc thẻ thủ công để thêm vào bộ. Một mục kiến thức trong Kho chủ đề có nút dấu cộng mở danh sách bộ ngay tại card để thêm nhanh. Danh sách kiểm tra từng bộ, hiện dấu cộng khi có thể thêm và dấu kiểm khi thẻ đã nằm trong bộ; một thẻ vẫn có thể thuộc nhiều bộ.
+
+Ôn cá nhân luôn có lối vào Bộ riêng và Thẻ thủ công cho người học có tài khoản. Khi chưa lưu kiến thức nguồn, màn hình hướng người học tới Kho chủ đề; ô tìm kiếm chỉ hiện khi có mục đã lưu hoặc đang lọc. Bộ rỗng đặt hành động Thêm thẻ cạnh hướng dẫn, còn danh sách thẻ thủ công trình bày mặt hỏi và mặt đáp theo cặp.
+
+Ôn cá nhân đặt Kiến thức đã lưu và Bộ thẻ tự tạo trong hai card rộng bằng nhau trên desktop, cùng kiểu tiêu đề và đường phân cách; màn hẹp xếp hai card thành một cột. `/saved` và `/decks` dùng nền chuyển hồng sang kem đồng bộ với các màn học tập khác.
+
+Trên `/decks`, thanh hai tab chia đều bề ngang và có nút về Ôn cá nhân; header vẫn đánh dấu Ôn cá nhân khi xem bộ hoặc học ở `/study`. Các hộp thoại quản lý bộ/thẻ và chọn thẻ dùng `Dialog` mặc định với nút đóng hoặc hủy ở footer. Nút tạo, sửa và xóa trên thanh công cụ/thẻ dùng icon có tên truy cập và tooltip; nút tạo chỉ nổi bật khi hover hoặc focus.
+
+Xác nhận xóa phân biệt xóa bộ, xóa thẻ thủ công và chỉ bỏ quan hệ bộ–thẻ. Sau phản hồi `202 deleting`, giao diện hiển thị trạng thái đang xóa và khóa thao tác mới trên tài nguyên đó. Các thao tác gửi `expectedVersion` và khóa idempotency; lỗi version tải lại trạng thái, còn lỗi mạng giữ ý định để thử lại. Liên kết học bộ trỏ tới `/study` theo phạm vi `personalDeck`; màn ôn thẻ đã lưu và học bộ riêng dùng chung bố cục flashcard của Kho chủ đề với nhãn phạm vi và lối về nguồn. Nghiệm thu học bộ cần màn SC-14 và API BE-035 hoàn tất.
+
+## Lịch sử luyện tập
+
+`/history` dành cho người học có tài khoản, hiển thị phiên đã kết thúc từ `GET /me/sessions` và kết quả quiz đã nộp từ `GET /me/quizzes`, gồm cả quiz độc lập. Ô thống kê lấy `totalCount` của phiên ended từ server, không suy ra từ số mục đã tải. Hai danh sách có nút tải thêm và cursor riêng. Một phiên mở lại `/sessions/:sessionId/summary`; kết quả quiz mở `/quiz/:id`. Trạng thái đang tải, rỗng và lỗi được hiển thị riêng cho từng danh sách. Khách không có lịch sử tài khoản.
+
+Màn tổng kết phiên dùng chung cho lúc vừa kết thúc và khi mở lại từ lịch sử. Phần đầu nhấn vào thành viên và thời lượng; lý do kết thúc, bộ hội thoại, tình huống, mục đã lưu, ghi chú riêng và tự đánh giá vẫn lấy từ summary thật. Phiên kết thúc trước khi bốc tình huống dùng lời dẫn trung tính. Người học có nút quay lại lịch sử ở đầu màn; khách chỉ xem tổng kết trong thời hạn được cấp.
+
+API danh sách hiện chưa hỗ trợ tìm kiếm hoặc lọc theo thời gian trên toàn bộ lịch sử, nên màn này chưa có hai control đó. Danh sách rút gọn cũng chưa trả tên bộ chủ đề hoặc tổng số kết quả quiz; không suy ra các giá trị này từ một trang dữ liệu đã tải.
+
+## Luyện nói
+
+`/match` mở màn thiết lập hai cột theo luồng luyện nói: tiêu chí ở trái, mascot và hướng dẫn ngắn ở phải. Tab mã mời dùng cùng phần giới thiệu và cột mascot; phần trái chia hai cách tạo/nhập mã cho người học, còn khách chỉ nhập mã. Trong lúc chờ trạng thái điều phối từ server, hai route hiển thị ngay khung trang và placeholder ở vùng nội dung; các thao tác tạo lượt chỉ xuất hiện sau khi xác nhận trạng thái. Bộ lọc bổ sung mở trong khung bo góc thông thường và giữ các ưu tiên hồ sơ ở bên trong. Sau khi bắt đầu, các bước đang tìm, đề nghị ghép, chờ đối phương, chờ lâu và hết hạn hiển thị thành màn tập trung trên nền hồng; tiêu chí, quyền và mốc thời gian vẫn do server quyết định. Sau hai phút, người học có thể tiếp tục, sửa tiêu chí, chuyển sang mã mời hoặc ôn tập; chuyển cách chỉ sau khi hủy lượt tìm được xác nhận. Hủy, từ chối hoặc hết hạn không tự tìm lại. Trang không tự khởi tạo lượt tìm hoặc yêu cầu quyền micro khi chỉ mở `/match`.

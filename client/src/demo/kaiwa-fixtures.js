@@ -12,19 +12,6 @@ export const stages = {
   ended: 'Tổng kết',
 };
 
-export const decks = [
-  { title: 'Một buổi hẹn cà phê', level: 'N4', count: 3 },
-  { title: 'Mua sắm cuối tuần', level: 'N4', count: 5 },
-  { title: 'Hỏi đường trong thành phố', level: 'N5', count: 5 },
-  { title: 'Giới thiệu bản thân', level: 'N5', count: 5 },
-  { title: 'Một chuyến tàu', level: 'N4', count: 5 },
-  { title: 'Đặt phòng khách sạn', level: 'N3', count: 5 },
-  { title: 'Ăn trưa cùng đồng nghiệp', level: 'N3', count: 5 },
-  { title: 'Cuộc hẹn cuối tuần', level: 'N4', count: 5 },
-  { title: 'Trao đổi kế hoạch', level: 'N2', count: 5 },
-  { title: 'Thảo luận một ý kiến', level: 'N1', count: 5 },
-];
-
 // Authored bilingual fixtures only. Real room DTOs must contain just the assigned role.
 export const scenarios = [
   {

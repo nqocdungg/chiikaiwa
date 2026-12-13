@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { Input, Select } from '../../components/ui/forms.jsx';
 import { Badge, Card } from '../../components/ui/surfaces.jsx';
@@ -43,6 +43,16 @@ function formatDate(iso) {
  * SC-19 Admin content list, filter, and cursor pagination (04 SC-19, 07 §10).
  */
 export function AdminContentListPage() {
+  const location = useLocation();
+  return <ContentList key={location.search} />;
+}
+function ContentList() {
+  const location = useLocation();
+  const tableStart = useRef(/** @type {HTMLDivElement|null} */ (null));
+  const [initialCursors] = useState(
+    () => /** @type {string[]} */ (location.state?.contentCursors ?? []),
+  );
+  const [cursors, setCursors] = useState(initialCursors);
   const navigate = useNavigate();
   const auth = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -53,7 +63,16 @@ export function AdminContentListPage() {
   const rawLevelFilter = safeParam(searchParams.get('level'), CONTENT_LEVELS);
   const levelAllowed = !kindFilter || kindFilter === 'deck';
   const levelFilter = levelAllowed ? rawLevelFilter : '';
-  const [searchText, setSearchText] = useState('');
+  const searchText = String(location.state?.contentSearch ?? '');
+  const remember = (
+    /** @type {string[]} */ stack,
+    /** @type {string} */ search,
+  ) =>
+    navigate(location.pathname + location.search, {
+      replace: true,
+      preventScrollReset: true,
+      state: { contentCursors: stack, contentSearch: search },
+    });
 
   const [items, setItems] = useState(
     /** @type {import('./admin-content-api.js').ContentItem[]} */ ([]),
@@ -111,6 +130,7 @@ export function AdminContentListPage() {
           status: statusFilter || undefined,
           level: levelFilter || undefined,
           limit: ADMIN_CONTENT_PAGE_LIMIT,
+          cursor: initialCursors.at(-1),
           signal: controller.signal,
         });
         if (!active || startEpoch !== getIdentityEpoch()) return;
@@ -143,6 +163,7 @@ export function AdminContentListPage() {
     };
   }, [
     handleAuthOrPermissionError,
+    initialCursors,
     kindFilter,
     levelFilter,
     reloadToken,
@@ -168,10 +189,9 @@ export function AdminContentListPage() {
     setSearchParams(query.startsWith('?') ? query.slice(1) : '');
   };
 
-  const handleLoadMore = async () => {
+  const changePage = async (/** @type {string[]} */ target) => {
     const signal = listController.current?.signal;
-    if (!signal || signal.aborted || !nextCursor || loading || loadingMore)
-      return;
+    if (!signal || signal.aborted || loading || loadingMore) return;
     const startEpoch = getIdentityEpoch();
     setLoadingMore(true);
     setLoadMoreError(null);
@@ -182,22 +202,21 @@ export function AdminContentListPage() {
         status: statusFilter || undefined,
         level: levelFilter || undefined,
         limit: ADMIN_CONTENT_PAGE_LIMIT,
-        cursor: nextCursor,
+        cursor: target.at(-1),
         signal,
       });
       if (signal.aborted || startEpoch !== getIdentityEpoch()) return;
-      setItems((prev) => {
-        const seen = new Set(prev.map((entry) => entry.id));
-        const appended = res.data.items.filter((entry) => !seen.has(entry.id));
-        return [...prev, ...appended];
-      });
+      setItems(res.data.items);
+      setCursors(target);
+      remember(target, searchText);
+      tableStart.current?.scrollIntoView?.({ block: 'start' });
       setNextCursor(res.data.nextCursor);
     } catch (err) {
       if (signal.aborted || startEpoch !== getIdentityEpoch()) return;
       if (handleAuthOrPermissionError(err)) return;
       const formatted = formatAdminContentError(
         err,
-        'Không thể tải thêm học liệu. Vui lòng thử lại.',
+        'Không thể chuyển trang học liệu. Vui lòng thử lại.',
       );
       setLoadMoreError(formatted.message);
     } finally {
@@ -232,6 +251,8 @@ export function AdminContentListPage() {
     kindFilter || statusFilter || levelFilter || normalizedSearch,
   );
 
+  const emptyCatalog =
+    !hasFilters && !cursors.length && !items.length && !nextCursor;
   return (
     <section
       aria-labelledby="admin-content-heading"
@@ -301,151 +322,182 @@ export function AdminContentListPage() {
           </Select>
 
           <Input
-            label="Lọc nhanh danh sách"
+            label="Lọc trong trang này"
+            disabled={loadingMore}
             type="search"
             value={searchText}
-            helperText="Chỉ lọc nhanh trên các trang đã tải."
-            onChange={(event) => setSearchText(event.target.value)}
+
+            onChange={(event) => remember(cursors, event.target.value)}
             placeholder="Tên, từ tiếng Nhật, ID..."
           />
         </div>
       </Card>
 
-      <Card>
-        {loading ? (
-          <div className="ck-admin-state" role="status" aria-live="polite">
-            Đang tải danh sách học liệu...
-          </div>
-        ) : listError ? (
-          <div className="ck-admin-state" role="alert">
-            <p className="ck-field__message--error">{listError}</p>
-            <Button
-              variant="secondary"
-              size="compact"
-              onClick={() => setReloadToken((c) => c + 1)}
-            >
-              Thử lại
-            </Button>
-          </div>
-        ) : (
-          <>
-            {visibleItems.length === 0 ? (
-              <div className="ck-admin-state">
-                <p>
-                  {normalizedSearch && nextCursor
-                    ? 'Chưa có học liệu khớp từ khóa trong các trang đã tải. Hãy bấm "Xem thêm" để tải tiếp hoặc xóa bộ lọc.'
-                    : hasFilters
-                      ? 'Không có học liệu nào khớp điều kiện đang lọc.'
-                      : 'Chưa có học liệu nào trong hệ thống.'}
-                </p>
-                <div className="ck-admin-actions-group">
-                  {hasFilters ? (
-                    <Button
-                      variant="secondary"
-                      size="compact"
-                      onClick={() => {
-                        setSearchText('');
-                        setSearchParams('');
-                      }}
-                    >
-                      Xóa bộ lọc
-                    </Button>
-                  ) : null}
-                  <Button
-                    variant="primary"
-                    size="compact"
-                    onClick={() => navigate('/admin/content/new')}
-                  >
-                    Tạo học liệu đầu tiên
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="ck-admin-table-wrap">
-                <table className="ck-admin-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Học liệu</th>
-                      <th scope="col">Loại</th>
-                      <th scope="col">Trình độ</th>
-                      <th scope="col">Trạng thái</th>
-                      <th scope="col">Phiên bản</th>
-                      <th scope="col">Cập nhật</th>
-                      <th scope="col">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleItems.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <div
-                            className="ck-admin-item-title"
-                            lang={item.kind === 'knowledge' ? 'ja' : undefined}
-                          >
-                            {resolveContentTitle(item)}
-                          </div>
-                          <div className="ck-admin-item-sub ck-admin-mono">
-                            ID: {item.id}
-                            {item.publishedVersionId
-                              ? ` · Bản xuất bản: ${item.publishedVersionId}`
-                              : ''}
-                          </div>
-                        </td>
-                        <td>
-                          <Badge tone="accent">
-                            {KIND_LABELS[item.kind] ?? item.kind}
-                          </Badge>
-                        </td>
-                        <td>{item.level || '—'}</td>
-                        <td>
-                          <Badge tone={STATUS_TONES[item.status] ?? 'neutral'}>
-                            {STATUS_LABELS[item.status] ?? item.status}
-                          </Badge>
-                        </td>
-                        <td>
-                          <div>v{item.version}</div>
-                          <div className="ck-admin-item-sub">
-                            {item.latestRevision > 0
-                              ? `rev ${item.latestRevision}`
-                              : 'Chưa xuất bản'}
-                          </div>
-                        </td>
-                        <td>{formatDate(item.updatedAt || item.createdAt)}</td>
-                        <td>
-                          <Link
-                            className="ck-button ck-button--secondary ck-button--compact"
-                            to={`/admin/content/${encodeURIComponent(item.id)}`}
-                          >
-                            Chỉnh sửa
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {nextCursor ? (
-              <div className="ck-admin-pagination">
-                {loadMoreError ? (
-                  <p className="ck-field__message--error" role="alert">
-                    {loadMoreError}
+      <div ref={tableStart}>
+        <Card>
+          {loading ? (
+            <div className="ck-admin-state" role="status" aria-live="polite">
+              Đang tải danh sách học liệu...
+            </div>
+          ) : listError ? (
+            <div className="ck-admin-state" role="alert">
+              <p className="ck-field__message--error">{listError}</p>
+              <Button
+                variant="secondary"
+                size="compact"
+                onClick={() => setReloadToken((c) => c + 1)}
+              >
+                Thử lại
+              </Button>
+            </div>
+          ) : (
+            <>
+              {visibleItems.length === 0 ? (
+                <div className="ck-admin-state">
+                  <p>
+                    {normalizedSearch
+                      ? 'Chưa có học liệu khớp từ khóa trong trang này. Hãy chuyển trang hoặc xóa bộ lọc.'
+                      : hasFilters
+                        ? 'Không có học liệu nào khớp điều kiện đang lọc.'
+                        : emptyCatalog
+                          ? 'Chưa có học liệu nào trong hệ thống.'
+                          : 'Trang này chưa có học liệu.'}
                   </p>
-                ) : null}
+                  <div className="ck-admin-actions-group">
+                    {hasFilters ? (
+                      <Button
+                        variant="secondary"
+                        size="compact"
+                        disabled={loadingMore}
+                        onClick={() => {
+                          if (location.search) setSearchParams('');
+                          else remember(cursors, '');
+                        }}
+                      >
+                        Xóa bộ lọc
+                      </Button>
+                    ) : null}
+                    {emptyCatalog && (
+                      <Button
+                        variant="primary"
+                        size="compact"
+                        onClick={() => navigate('/admin/content/new')}
+                      >
+                        Tạo học liệu đầu tiên
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="ck-admin-table-wrap">
+                  <table className="ck-admin-table ck-admin-table--content">
+                    <thead>
+                      <tr>
+                        <th scope="col">Học liệu</th>
+                        <th scope="col">Loại</th>
+                        <th scope="col">Trình độ</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Phiên bản</th>
+                        <th scope="col">Cập nhật</th>
+                        <th scope="col">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleItems.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <div
+                              className="ck-admin-item-title"
+                              lang={
+                                item.kind === 'knowledge' ? 'ja' : undefined
+                              }
+                            >
+                              {resolveContentTitle(item)}
+                            </div>
+                            <div className="ck-admin-item-sub ck-admin-mono">
+                              ID: {item.id}
+                              {item.publishedVersionId
+                                ? ` · Bản xuất bản: ${item.publishedVersionId}`
+                                : ''}
+                            </div>
+                          </td>
+                          <td>
+                            <Badge tone="accent">
+                              {KIND_LABELS[item.kind] ?? item.kind}
+                            </Badge>
+                          </td>
+                          <td>{item.level || '—'}</td>
+                          <td>
+                            <Badge
+                              tone={STATUS_TONES[item.status] ?? 'neutral'}
+                            >
+                              {STATUS_LABELS[item.status] ?? item.status}
+                            </Badge>
+                          </td>
+                          <td>
+                            <div>v{item.version}</div>
+                            <div className="ck-admin-item-sub">
+                              {item.latestRevision > 0
+                                ? `rev ${item.latestRevision}`
+                                : 'Chưa xuất bản'}
+                            </div>
+                          </td>
+                          <td>
+                            {formatDate(item.updatedAt || item.createdAt)}
+                          </td>
+                          <td>
+                            <Link
+                              className="ck-button ck-button--secondary ck-button--compact"
+                              to={`/admin/content/${encodeURIComponent(item.id)}`}
+                              state={{
+                                listSearch: location.search,
+                                contentCursors: cursors,
+                                contentSearch: searchText,
+                              }}
+                            >
+                              Chỉnh sửa
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <nav
+                className="ck-admin-pagination"
+                aria-label="Phân trang học liệu"
+              >
+                {loadMoreError && <p role="alert">{loadMoreError}</p>}
                 <Button
                   variant="secondary"
                   size="compact"
-                  loading={loadingMore}
-                  onClick={handleLoadMore}
+                  disabled={loadingMore || !cursors.length}
+                  onClick={() => changePage(cursors.slice(0, -1))}
                 >
-                  {loadMoreError ? 'Thử tải lại' : 'Xem thêm'}
+                  Trước
                 </Button>
-              </div>
-            ) : null}
-          </>
-        )}
-      </Card>
+                <span aria-live="polite">
+                  {loadingMore
+                    ? 'Đang chuyển trang…'
+                    : 'Trang ' + (cursors.length + 1)}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  disabled={loadingMore || !nextCursor}
+                  onClick={() =>
+                    nextCursor && changePage([...cursors, nextCursor])
+                  }
+                >
+                  Sau
+                </Button>
+              </nav>
+            </>
+          )}
+        </Card>
+      </div>
     </section>
   );
 }

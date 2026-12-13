@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router';
-import { Button } from '../../components/ui/controls.jsx';
+import { Button, Icon } from '../../components/ui/controls.jsx';
 import {
   collectLibraryItems,
   libraryPath,
@@ -14,6 +14,8 @@ import { LibraryStatus } from './LibraryParts.jsx';
 import { PillMotion } from '../../components/ui/PillMotion.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { KnowledgeSaveFlight } from './KnowledgeSaveFlight.jsx';
+import { useAuth } from '../auth/use-auth.js';
+import { AddKnowledgeToDeck } from '../personal-decks/AddKnowledgeToDeck.jsx';
 import './topic-island.css';
 
 /** @typedef {import('./library-api.js').Knowledge} Knowledge */
@@ -311,14 +313,20 @@ function TopicKnowledgeCard({
   onSave,
   trackSave,
 }) {
+  const { role } = useAuth();
   const { write, pending, error } = useLibraryWrite();
+  const [addingToDeck, setAddingToDeck] = useState(false);
+  const deckTrigger = useRef(/** @type {HTMLButtonElement|null} */ (null));
+  const deckPickerId = useId();
   const [optimisticSaved, setOptimisticSaved] = useState(
     /** @type {boolean|null} */ (null),
   );
   const isSaved = optimisticSaved ?? Boolean(entry);
   const [stretch, setStretch] = useState(false);
   return (
-    <article className="ck-knowledge-card">
+    <article
+      className={`ck-knowledge-card${addingToDeck ? ' ck-knowledge-card--picker-open' : ''}`}
+    >
       <div className="ck-knowledge-card__word">
         <h2 lang="ja">{item.expression}</h2>
         {item.reading && <p lang="ja">{item.reading}</p>}
@@ -340,6 +348,29 @@ function TopicKnowledgeCard({
           </div>
         </div>
       </div>
+      {role === 'learner' && (
+        <div className="ck-knowledge-card__deck">
+          <Button
+            buttonRef={deckTrigger}
+            size="compact"
+            variant="ghost"
+            leadingIcon={<Icon name="plus" size={17} />}
+            aria-expanded={addingToDeck}
+            aria-controls={addingToDeck ? deckPickerId : undefined}
+            onClick={() => setAddingToDeck((open) => !open)}
+          >
+            Thêm vào bộ
+          </Button>
+          {addingToDeck && (
+            <AddKnowledgeToDeck
+              id={deckPickerId}
+              knowledge={item}
+              triggerRef={deckTrigger}
+              onClose={() => setAddingToDeck(false)}
+            />
+          )}
+        </div>
+      )}
       <div className="ck-knowledge-card__save">
         <Button
           variant="secondary"

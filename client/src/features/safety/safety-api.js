@@ -71,7 +71,7 @@ export function resolvePartnerDisplayName(partner) {
   if (partner?.actorKey?.toLowerCase().startsWith('guest:')) {
     return 'Khách';
   }
-  return 'Bạn luyện';
+  return 'Người kia';
 }
 
 /**

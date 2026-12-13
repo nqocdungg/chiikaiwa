@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -791,7 +792,20 @@ describe('FE-025 Guest expiration UI and data isolation', () => {
     });
     fireEvent.click(unsaveBtn);
 
-    expect(await screen.findByText('Tài nguyên đang được xóa.')).toBeVisible();
+    expect(
+      await screen.findByText(
+        'Trạng thái đã thay đổi. Danh sách đang được tải lại.',
+      ),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(
+        vi
+          .mocked(api.get)
+          .mock.calls.filter(([path]) => path.startsWith('/me/saved-items'))
+          .length,
+      ).toBeGreaterThanOrEqual(2);
+    });
+    expect(screen.getByRole('button', { name: 'Bỏ lưu 注文' })).toBeVisible();
     expect(
       screen.queryByRole('heading', { name: 'Phiên dùng thử đã kết thúc' }),
     ).toBeNull();

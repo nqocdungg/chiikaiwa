@@ -26,6 +26,255 @@ tags:
   - name: Admin Operations
 
 paths:
+  /me/coordination:
+    get:
+      operationId: getActorCoordination
+      security:
+        - sessionCookie: []
+        - guestCookie: []
+      responses:
+        '200':
+          description: getActorCoordination
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/MatchingCoordination' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /matching/searches:
+    post:
+      operationId: createMatchSearch
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MatchingCriteria' }
+      responses:
+        '201':
+          description: createMatchSearch
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/MatchingCoordination' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /matching/searches/{requestId}/heartbeat:
+    post:
+      operationId: renewMatchSearch
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {
+            in: path,
+            name: requestId,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: renewMatchSearch
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    {
+                      type: object,
+                      required: [leaseUntil],
+                      properties:
+                        { leaseUntil: { type: string, format: date-time } },
+                    }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /matching/searches/{requestId}:
+    delete:
+      operationId: cancelMatchSearch
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {
+            in: path,
+            name: requestId,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+        - { $ref: '#/components/parameters/ExpectedVersion' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: cancelMatchSearch
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /matching/proposals/{id}:
+    get:
+      operationId: getMatchProposal
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+      responses:
+        '200':
+          description: getMatchProposal
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/MatchingProposal' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      operationId: cancelMatchProposal
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+        - { $ref: '#/components/parameters/ExpectedVersion' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: cancelMatchProposal
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /matching/proposals/{id}/responses:
+    post:
+      operationId: respondToMatchProposal
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [expectedVersion, decision],
+                properties:
+                  {
+                    expectedVersion: { type: integer, minimum: 0 },
+                    decision: { enum: [accept, reject] },
+                  },
+              }
+      responses:
+        '200':
+          description: respondToMatchProposal
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/MatchingProposal' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /maintenance/reconcile:
+    post:
+      tags: [System]
+      operationId: reconcileMaintenance
+      summary: Đối soát và dọn dữ liệu theo lô
+      description: >-
+        Bearer secret vận hành riêng, không dùng cookie Admin, CSRF hoặc Idempotency-Key.
+        Tối đa 100 tài nguyên mỗi lượt, gồm từng document học riêng và tài nguyên
+        điều phối/phiên. Guard và giải phóng giữ chỗ thuộc cùng tài nguyên gốc.
+        processed là số bước xử lý thành công; remaining là số bước còn cần xử lý
+        tại thời điểm kiểm kê sau lượt chạy (không phải snapshot nguyên tử).
+        Lỗi từng tài nguyên được ghi bằng mã và được thử lại ở lượt sau.
+      security:
+        - maintenanceBearer: []
+      responses: &maintenanceResponses
+        '200':
+          description: Kết quả lượt bảo trì, có thể còn dữ liệu chờ xử lý
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceResponse'
+        '401':
+          $ref: '#/components/responses/RequestError'
+        '503':
+          $ref: '#/components/responses/RequestError'
+  /maintenance/cron:
+    get:
+      tags: [System]
+      operationId: reconcileMaintenanceCron
+      summary: Adapter cron hằng ngày
+      description: >-
+        Dùng Bearer secret cron của nền tảng, gọi cùng service và cùng giới hạn
+        với POST /maintenance/reconcile. Không cấp quyền qua cookie hoặc query string.
+      security:
+        - cronBearer: []
+      responses: *maintenanceResponses
   /sessions/{id}:
     get:
       tags:
@@ -339,7 +588,7 @@ paths:
       tags: [Sessions]
       operationId: selectSessionDeck
       summary: Chọn và trải một bộ chủ đề
-      description: Trả 404 RESOURCE_NOT_FOUND nếu revision không thuộc bộ đang xuất bản hoặc không còn là revision được chọn mới.
+      description: Chọn bộ trong 15 phút hoạt động ở bước chọn. Nếu thành công, giữ số thời gian chọn còn lại và mở bàn bài trong 60 giây hoạt động để bốc lá đầu. Trả 404 RESOURCE_NOT_FOUND nếu revision không còn được xuất bản.
       security: *a3
       parameters:
         - *a2
@@ -430,6 +679,7 @@ paths:
       tags: [Sessions]
       operationId: drawSessionCard
       summary: Bốc đúng lá ở slot được chọn
+      description: Bốc lá đầu trong thời gian còn lại của bàn bài. Nếu yêu cầu đến sau hạn và bàn bài đã quay về bước chọn bộ, version cũ bị từ chối với 409 VERSION_CONFLICT.
       security: *a3
       parameters:
         - *a2
@@ -973,6 +1223,8 @@ paths:
         cũ; khác code trả 409 `IDEMPOTENCY_CONFLICT`; key mới khi khách còn giữ
         lượt trả 409 `ACTOR_BUSY`. Cookie khách không tồn tại hoặc đã thu hồi
         trả 401 `SESSION_EXPIRED`; hết hạn trả 410 `GUEST_EXPIRED`.
+        Kiểm deadline hiệu lực từ phiên và gốc khách trước cả replay hoặc báo ACTOR_BUSY,
+        kể cả khi trạng thái/hạn trên gốc khách chưa được đồng bộ sau kết thúc phiên.
       security:
         - csrfToken: []
       parameters:
@@ -1034,8 +1286,12 @@ paths:
       description: >-
         Không gia hạn hạn dùng thử của khách. Khách `waiting` không có
         `sessionId`; khách `active`/`summary` trả đúng `sessionId`; `summary` có
-        `expiresAt`. Không trả trường nội bộ như `credentialHash`, `emailKey`
+        `expiresAt`. Khi đã xác định được deadline, expiresAt trả về luôn là
+        min(endedAt + 15 phút, hạn lưu trên gốc khách), kể cả gốc còn active.
+        Không ghi hoặc gia hạn gốc khách khi đọc. Không trả trường nội bộ như `credentialHash`, `emailKey`
         hay `authVersion`.
+        Khách waiting còn hiệu lực vẫn là danh tính hợp lệ nhưng chưa có quyền học;
+        guard học tập trả 403 FORBIDDEN, không coi đó là lượt đã hết hạn.
       security:
         - sessionCookie: []
         - guestCookie: []
@@ -1800,7 +2056,7 @@ paths:
       tags: [Sessions]
       operationId: listMySessions
       summary: Liệt kê lịch sử phiên đã bắt đầu của tài khoản
-      description: Không đưa phòng chờ/chưa bắt đầu, vai, gợi ý hoặc dữ liệu cá nhân của đối tác vào danh sách.
+      description: Không đưa phòng chờ/chưa bắt đầu, vai, gợi ý hoặc dữ liệu cá nhân của đối tác vào danh sách. totalCount là tổng phiên đã kết thúc của tài khoản, không phụ thuộc cursor hoặc limit; danh sách vẫn có thể gồm phiên đang hoạt động đã bắt đầu.
       security:
         - sessionCookie: []
       parameters:
@@ -1823,6 +2079,363 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /me/decks:
+    get:
+      tags: [Flashcards]
+      operationId: listPersonalDecks
+      summary: Liệt kê bộ cá nhân của người dùng
+      security: &personalRead [{ sessionCookie: [] }]
+      parameters: &personalPage
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 50, default: 20 },
+          }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 512 } }
+      responses:
+        '200':
+          {
+            description: Danh sách bộ,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      { $ref: '#/components/schemas/PersonalDeckPageResponse' },
+                  },
+              },
+          }
+        '400': &personalError { $ref: '#/components/responses/RequestError' }
+        '401': *personalError
+    post:
+      tags: [Flashcards]
+      operationId: createPersonalDeck
+      summary: Tạo bộ cá nhân
+      security: &personalWrite [{ sessionCookie: [], csrfToken: [] }]
+      parameters: &personalWriteParams
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [name],
+                properties:
+                  { name: { type: string, minLength: 1, maxLength: 100 } },
+              }
+      responses:
+        '201':
+          {
+            description: Bộ vừa tạo,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      { $ref: '#/components/schemas/PersonalDeckResponse' },
+                  },
+              },
+          }
+        '400': *personalError
+        '401': *personalError
+        '403': *personalError
+        '409': *personalError
+        '422': *personalError
+        '429': *personalError
+  /me/decks/{id}:
+    patch:
+      tags: [Flashcards]
+      operationId: updatePersonalDeck
+      summary: Sửa tên bộ cá nhân
+      security: *personalWrite
+      parameters: &personalIdWrite
+        - &personalId {
+            name: id,
+            in: path,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [expectedVersion, name],
+                properties:
+                  {
+                    expectedVersion: { type: integer, minimum: 0 },
+                    name: { type: string, minLength: 1, maxLength: 100 },
+                  },
+              }
+      responses:
+        '200':
+          &personalDeckSuccess {
+            description: Bộ cá nhân,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      { $ref: '#/components/schemas/PersonalDeckResponse' },
+                  },
+              },
+          }
+        '400': *personalError
+        '401': *personalError
+        '403': *personalError
+        '404': *personalError
+        '409': *personalError
+        '410': *personalError
+        '422': *personalError
+        '429': *personalError
+    delete:
+      tags: [Flashcards]
+      operationId: deletePersonalDeck
+      summary: Đánh dấu xóa bộ, chỉ dọn quan hệ bộ–thẻ
+      security: *personalWrite
+      parameters:
+        - *personalId
+        - { $ref: '#/components/parameters/ExpectedVersion' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '202':
+          &personalDeleting {
+            description: Đang xóa,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: '#/components/schemas/DeletingResponse' } },
+              },
+          }
+        '400': *personalError
+        '401': *personalError
+        '403': *personalError
+        '404': *personalError
+        '409': *personalError
+        '410': *personalError
+        '422': *personalError
+        '429': *personalError
+  /me/decks/{id}/cards:
+    get:
+      tags: [Flashcards]
+      operationId: listPersonalDeckCards
+      summary: Liệt kê thẻ trong bộ cá nhân
+      security: *personalRead
+      parameters:
+        - *personalId
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 50, default: 20 },
+          }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 512 } }
+      responses:
+        '200':
+          {
+            description: Trang thẻ,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        $ref: '#/components/schemas/PersonalDeckCardsResponse',
+                      },
+                  },
+              },
+          }
+        '400': *personalError
+        '401': *personalError
+        '404': *personalError
+        '410': *personalError
+  /me/decks/{id}/cards/{cardKey}:
+    parameters:
+      - *personalId
+      - {
+          name: cardKey,
+          in: path,
+          required: true,
+          schema:
+            { type: string, pattern: '^(knowledge|manual):[a-f0-9]{24}$' },
+        }
+    put:
+      tags: [Flashcards]
+      operationId: addPersonalDeckCard
+      summary: Thêm thẻ nguồn hoặc thẻ thủ công vào bộ, không tạo bản sao
+      security: *personalWrite
+      parameters: *personalWriteParams
+      requestBody: &personalVersionBody
+        required: true
+        content:
+          application/json:
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [expectedVersion],
+                properties: { expectedVersion: { type: integer, minimum: 0 } },
+              }
+      responses:
+        '200': *personalDeckSuccess
+        '400': *personalError
+        '401': *personalError
+        '403': *personalError
+        '404': *personalError
+        '409': *personalError
+        '410': *personalError
+        '422': *personalError
+        '429': *personalError
+    delete:
+      tags: [Flashcards]
+      operationId: removePersonalDeckCard
+      summary: Bỏ quan hệ bộ–thẻ; giữ thẻ và tiến độ
+      security: *personalWrite
+      parameters:
+        - { $ref: '#/components/parameters/ExpectedVersion' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204': { description: Đã bỏ quan hệ }
+        '400': *personalError
+        '401': *personalError
+        '403': *personalError
+        '404': *personalError
+        '409': *personalError
+        '410': *personalError
+        '422': *personalError
+        '429': *personalError
+  /me/manual-cards:
+    get:
+      tags: [Flashcards]
+      operationId: listManualCards
+      summary: Liệt kê thẻ thủ công của người dùng
+      security: *personalRead
+      parameters: *personalPage
+      responses:
+        '200':
+          {
+            description: Danh sách thẻ,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      { $ref: '#/components/schemas/ManualCardPageResponse' },
+                  },
+              },
+          }
+        '400': *personalError
+        '401': *personalError
+    post:
+      tags: [Flashcards]
+      operationId: createManualCard
+      summary: Tạo thẻ thủ công
+      security: *personalWrite
+      parameters: *personalWriteParams
+      requestBody: &manualCardBody
+        required: true
+        content:
+          application/json:
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [front, back],
+                properties:
+                  {
+                    front: { type: string, minLength: 1, maxLength: 2000 },
+                    back: { type: string, minLength: 1, maxLength: 2000 },
+                  },
+              }
+      responses:
+        '201':
+          &manualCardCreated {
+            description: Thẻ thủ công,
+            content:
+              {
+                application/json:
+                  {
+                    schema: { $ref: '#/components/schemas/ManualCardResponse' },
+                  },
+              },
+          }
+        '400': *personalError
+        '401': *personalError
+        '403': *personalError
+        '409': *personalError
+        '422': *personalError
+        '429': *personalError
+  /me/manual-cards/{id}:
+    get:
+      tags: [Flashcards]
+      operationId: getManualCard
+      summary: Đọc thẻ thủ công theo owner
+      security: *personalRead
+      parameters: [*personalId]
+      responses:
+        '200': *manualCardCreated
+        '400': *personalError
+        '401': *personalError
+        '404': *personalError
+        '410': *personalError
+    patch:
+      tags: [Flashcards]
+      operationId: updateManualCard
+      summary: Sửa thẻ thủ công
+      security: *personalWrite
+      parameters: *personalIdWrite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [expectedVersion],
+                properties:
+                  {
+                    expectedVersion: { type: integer, minimum: 0 },
+                    front: { type: string, minLength: 1, maxLength: 2000 },
+                    back: { type: string, minLength: 1, maxLength: 2000 },
+                  },
+              }
+      responses:
+        '200': *manualCardCreated
+        '400': *personalError
+        '401': *personalError
+        '403': *personalError
+        '404': *personalError
+        '409': *personalError
+        '410': *personalError
+        '422': *personalError
+        '429': *personalError
+    delete:
+      tags: [Flashcards]
+      operationId: deleteManualCard
+      summary: Đánh dấu xóa thẻ và dọn dữ liệu con
+      security: *personalWrite
+      parameters:
+        - *personalId
+        - { $ref: '#/components/parameters/ExpectedVersion' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '202': *personalDeleting
+        '400': *personalError
+        '401': *personalError
+        '403': *personalError
+        '404': *personalError
+        '409': *personalError
+        '410': *personalError
+        '422': *personalError
+        '429': *personalError
 
   /me/saved-items:
     get:
@@ -2402,6 +3015,7 @@ paths:
       description: >-
         Chỉ trả các bản chặn mà người gọi là blockerKey, sắp xếp theo createdAt giảm dần rồi _id giảm dần.
         Partner projection không bao gồm email hoặc dữ liệu riêng tư; khách được gắn nhãn "Khách".
+        Service kiểm tra lại quyền và deadline khách; hết hạn trả 410 GUEST_EXPIRED dù dữ liệu còn tồn tại.
       security:
         - sessionCookie: []
         - guestCookie: []
@@ -2498,6 +3112,8 @@ paths:
       description: >-
         Chỉ xóa bản chặn thuộc sở hữu của người gọi; không ảnh hưởng bản chặn chiều ngược lại từ đối tác.
         Bản chặn không tồn tại hoặc của người khác trả 404 RESOURCE_NOT_FOUND.
+        Kiểm quyền khách và CAS guest version trong cùng transaction, kể cả replay.
+        Khách hết hạn hoặc bị thu hồi sau middleware bị từ chối tại service.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -2886,6 +3502,14 @@ paths:
 
 components:
   securitySchemes:
+    maintenanceBearer:
+      type: http
+      scheme: bearer
+      description: Secret server-to-server riêng cho công cụ vận hành
+    cronBearer:
+      type: http
+      scheme: bearer
+      description: Secret server-to-server do nền tảng cron gửi
     livekitWebhookSignature:
       type: apiKey
       in: header
@@ -2955,6 +3579,62 @@ components:
         pattern: '^(user:)?[0-9a-fA-F]{24}$'
 
   schemas:
+    MatchingCriteria:
+      type: object
+      additionalProperties: false
+      required: [level, desiredMinutes, allowAdjacent]
+      properties:
+        level: { enum: [N5, N4, N3, N2, N1] }
+        desiredMinutes: { enum: [10, 20, 30] }
+        allowAdjacent: { type: boolean }
+        filters:
+          type: object
+          additionalProperties: false
+          properties:
+            countryCode: { type: string }
+            ageGroup: { type: string }
+            gender: { type: string }
+      example: { level: N3, desiredMinutes: 20, allowAdjacent: false }
+    MatchingCoordination:
+      type: object
+      required: [mode, version]
+      properties:
+        mode: { type: string }
+        version: { type: integer }
+        resourceId: { type: string }
+        search:
+          type: object
+          required: [criteria, requestId, queuedAt, leaseUntil]
+          properties:
+            criteria: { $ref: '#/components/schemas/MatchingCriteria' }
+            requestId: { type: string }
+            queuedAt: { type: string, format: date-time }
+            leaseUntil: { type: string, format: date-time }
+    MatchingProposal:
+      type: object
+      required:
+        [
+          id,
+          status,
+          version,
+          partner,
+          commonCriteria,
+          suggestedMinutes,
+          expiresAt,
+          acceptedByMe,
+          acceptedByPartner,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/ObjectId' }
+        status: { enum: [pending, accepted, rejected, cancelled, expired] }
+        version: { type: integer }
+        partner: { $ref: '#/components/schemas/Partner' }
+        commonCriteria: { type: object }
+        suggestedMinutes: { enum: [10, 20, 30] }
+        expiresAt: { type: string, format: date-time }
+        acceptedByMe: { type: boolean }
+        acceptedByPartner: { type: boolean }
+        sessionId: { $ref: '#/components/schemas/ObjectId' }
     SessionSelfAssessment:
       type: object
       additionalProperties: false
@@ -3119,7 +3799,7 @@ components:
         data:
           type: object
           additionalProperties: false
-          required: [items, nextCursor]
+          required: [items, nextCursor, totalCount]
           properties:
             items:
               type: array
@@ -3127,6 +3807,10 @@ components:
                 $ref: '#/components/schemas/SessionHistoryItem'
             nextCursor:
               type: [string, 'null']
+            totalCount:
+              type: integer
+              minimum: 0
+              description: Tổng phiên ended đã bắt đầu của tài khoản, không phụ thuộc phân trang.
         meta:
           $ref: '#/components/schemas/Meta'
     SavedItem:
@@ -3154,6 +3838,118 @@ components:
         sessionId: *savedId
         scenarioVersionId: *savedId
         createdAt: *savedDate
+    PersonalDeck:
+      type: object
+      additionalProperties: false
+      required: [id, name, version, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/ObjectId' }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+    ManualCard:
+      type: object
+      additionalProperties: false
+      required: [id, cardKey, front, back, version]
+      properties:
+        id: { $ref: '#/components/schemas/ObjectId' }
+        cardKey: { type: string, pattern: '^manual:[a-f0-9]{24}$' }
+        front: { type: string, minLength: 1, maxLength: 2000 }
+        back: { type: string, minLength: 1, maxLength: 2000 }
+        version: { type: integer, minimum: 1 }
+    PersonalDeckResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/PersonalDeck' }
+        meta: { $ref: '#/components/schemas/Meta' }
+    ManualCardResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/ManualCard' }
+        meta: { $ref: '#/components/schemas/Meta' }
+    DeletingResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, status]
+          properties:
+            id: { $ref: '#/components/schemas/ObjectId' }
+            status: { const: deleting }
+        meta: { $ref: '#/components/schemas/Meta' }
+    PersonalDeckPageResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [items, nextCursor]
+          properties:
+            items:
+              {
+                type: array,
+                items: { $ref: '#/components/schemas/PersonalDeck' },
+              }
+            nextCursor: { type: [string, 'null'] }
+        meta: { $ref: '#/components/schemas/Meta' }
+    ManualCardPageResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [items, nextCursor]
+          properties:
+            items:
+              {
+                type: array,
+                items: { $ref: '#/components/schemas/ManualCard' },
+              }
+            nextCursor: { type: [string, 'null'] }
+        meta: { $ref: '#/components/schemas/Meta' }
+    PersonalDeckCardsResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [items, nextCursor]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [cardKey, content]
+                properties:
+                  cardKey:
+                    {
+                      type: string,
+                      pattern: '^(knowledge|manual):[a-f0-9]{24}$',
+                    }
+                  content:
+                    {
+                      oneOf:
+                        [
+                          { $ref: '#/components/schemas/KnowledgeItem' },
+                          { $ref: '#/components/schemas/ManualCard' },
+                        ],
+                    }
+            nextCursor: { type: [string, 'null'] }
+        meta: { $ref: '#/components/schemas/Meta' }
     SavedItemResponse:
       type: object
       additionalProperties: false
@@ -3515,7 +4311,20 @@ components:
             - 20
             - 30
         activeDurationMs: *a2
-        selectionRemainingMs: *a2
+        selectionRemainingMs:
+          type: integer
+          minimum: 0
+          description: Thời gian chọn bộ còn lại tính bằng ms, ban đầu 900000 ms. Tạm dừng trong lúc chờ bốc lá đầu hoặc phục hồi kết nối.
+        selectionReminderDue:
+          type: boolean
+          description: Có giá trị true khi phiên đang chọn bộ và đã dùng ít nhất 5 phút trong thời gian chọn.
+        firstDrawRemainingMs:
+          type: integer
+          minimum: 0
+          description: Thời gian bốc lá đầu còn lại tính bằng ms. Chỉ có khi bộ đang chờ bốc lá đầu.
+        firstDrawExpired:
+          type: boolean
+          description: Có giá trị true khi phiên đã quay lại bước chọn bộ do hết thời gian bốc lá đầu.
         reconnectUntil: *a1
         deckVersionId:
           $ref: '#/components/schemas/ObjectId'
@@ -3565,6 +4374,15 @@ components:
         context: *a3
         objective: *a3
         myRole: *a3
+        titleVietnamese:
+          type: string
+          description: Tiêu đề tình huống bằng tiếng Việt, nếu có.
+        contextVietnamese:
+          type: string
+          description: Bối cảnh bằng tiếng Việt, nếu có.
+        objectiveVietnamese:
+          type: string
+          description: Mục tiêu chung bằng tiếng Việt, nếu có.
         myRoleVietnamese:
           type: string
           description: Bản dịch tiếng Việt của vai người gọi, nếu có.
@@ -3640,6 +4458,24 @@ components:
     InviteRequestStatus:
       type: string
       enum: [pending, accepted, rejected, cancelled, expired]
+    MaintenanceResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [processed, remaining]
+          properties:
+            processed:
+              type: integer
+              minimum: 0
+              maximum: 100
+            remaining:
+              type: integer
+              minimum: 0
+        meta:
+          $ref: '#/components/schemas/Meta'
     Meta:
       type: object
       required: [requestId, serverTime]

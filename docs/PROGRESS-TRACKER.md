@@ -468,6 +468,28 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 
 ## Sprint 2
 
+### FE-019 — Giao diện chọn bộ, bốc lá và đồng thuận
+
+- Ngày cập nhật: 2026-12-01
+- Trạng thái: Đã triển khai local, còn nghiệm thu hai client và review nhóm.
+- PR: Chưa có; nhánh `feature/FE-019-integrate-session-cards` từ `develop`.
+- Đã làm: Nối deck-options có phân trang và scenarioCount, lấy quyền, chọn revision, bốc slot, đề nghị và phản hồi đồng thuận qua API. Tái sử dụng DeckPicker, CardTable, RoleCard và ConsentBanner. Quyền/lá/vai chỉ cập nhật theo DTO đã commit; giữ expectedVersion và key cho retry lỗi mạng. Khóa thao tác khi mất transport của một bên, reconnect, lỗi đồng bộ hoặc đang gửi. Giữ GET theo session.updated và polling/backoff hiện có; không thêm thư viện.
+- File liên quan: `client/src/features/kaiwa/use-session-cards.js`, `components/LiveSessionCards.jsx`, `KaiwaRoom.jsx`, `use-session-room.js` và các component phòng.
+- Kiểm chứng: npm run check đạt format/lint/typecheck, 713 ca unit/HTTP/component, 406 integration và build trước bản sửa khóa transport. Sau bản sửa, 22 ca mục tiêu đạt; typecheck/lint đạt. Visual QA component chọn bộ và thẻ vai/bản dịch/đồng thuận trên trình duyệt local với fixture, chưa nghiệm thu toàn phòng. Build có cảnh báo chunk lớn.
+- Review: Đã sửa phát hiện khóa thao tác khi đối tác mất transport trước webhook/poll, có test hồi quy.
+- Tiếp theo: AT-06/07 trên hai client với API/LiveKit thật, kiểm claim race, retry, mất event, reconnect và vai riêng; kiểm toàn phòng ở 1440×900, 1366×768, keyboard và nội dung dài. Reviewer theo Task Handoff là Hạnh Nhi; cần PR/CI và đối chiếu dependencies BE-022, FE-004, BE-017 trước Done.
+
+### FE-014 — Giao diện chia sẻ màn hình
+
+- Ngày cập nhật: 2026-12-03.
+- Trạng thái: Đã triển khai trên nhánh `feature/FE-014-screen-share`. Chờ nghiệm thu LiveKit thật.
+- PR: Chưa có.
+- Đã làm: Nối claim/release BE-017 và đối soát Session vào SC-08. Nút **Chia sẻ** mở hộp chọn ngay và đợi quyền phát. Khung video theo tỷ lệ nguồn, có chế độ toàn màn hình và giữ vai, chat, nút rời phòng trong bố cục thường. Màn chuẩn bị xin quyền micrô và camera khi bật thiết bị, rồi dùng lại các track đã chọn sau khi vào phòng.
+- File liên quan: `client/src/features/kaiwa/`, `client/src/demo/RoomPreview.jsx`, `client/src/styles/ui.css`, `tests/client/session-room.test.jsx`, `tests/client/media-room.test.js`. [Hướng dẫn chạy LiveKit local](development/local.md#livekit-khi-chạy-local)
+- Kiểm chứng: `npm test` đạt 746 ca. Lint, typecheck và build đạt. Các ca client kiểm tra thứ tự hộp chọn, claim và publish, thay đổi tỷ lệ nguồn, toàn màn hình và xin quyền thiết bị trước khi kết nối. Cần ghi kết quả nghiệm thu LiveKit trên hai client.
+- Tiếp theo: Chạy AT-05/AV-03 với hai client và LiveKit test project. Xác nhận evidence dependencies và review với Minh Xuân trước Done.
+- Lưu ý: `npm run check` dừng ở lỗi Prettier có sẵn tại `server/modules/sessions/media-token-service.js`. API release nhận actor và idempotency key. Request release cũ đã gửi có thể trùng với grant mới của cùng actor, cần kiểm riêng khi nghiệm thu hai tab.
+
 ### DATA-003 — Biên soạn dữ liệu seed tình huống và quiz N3
 
 - Ngày cập nhật: 2026-11-21
@@ -595,7 +617,53 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Kiểm chứng: `npm run check` đạt format, lint, typecheck, 570 ca server/client, 345 ca integration và build trên Node 24.22.3, npm 11.21.1, MongoDB 8.2.7 local. `npm run openapi:check` và suite flashcard đều đạt 15/15. Các ca bao phủ tiến độ dùng chung topic/saved, revision đã xem, replay sau khi vé hết hạn, stale version, rollback DB-T10, preview không ghi DB-T11, hết hạn khách và thẻ thủ công đang xóa.
 - Tiếp theo: Chạy CI trên PR và nghiệm thu AT-09 qua FE-017. Kiểm thử đầy đủ luồng bộ cá nhân sau khi tích hợp BE-035 trong Sprint 3.
 
+### BE-032 — Hết quyền truy cập dữ liệu khách đúng thời hạn
+
+- Ngày cập nhật: 2026-11-30
+- Trạng thái: In Progress — đã sửa review và kiểm chứng local hoàn tất; chờ CI và Yến Nhi kiểm lại trước Done.
+- PR: [#80](https://github.com/nqocdungg/chiikaiwa/pull/80); nhánh `feature/BE-032-guest-access-expiration`, source trước sửa review tại `311af41`.
+- Đã làm:
+  - Chuẩn hóa tính hạn dùng thử khách qua `resolveGuestTrialDeadline` (`min(endedAt + 15 phút, guest.expiresAt)`) trong `guest-write-guard.js`; từ chối `410 GUEST_EXPIRED` khi ở trạng thái `summary` thiếu deadline hoặc tại/sau deadline, kể cả khi document trong MongoDB còn tồn tại và không gia hạn khi reload `/auth/me`.
+  - Siết guard `guest_sessions` và CAS `version` trên toàn bộ luồng đọc/ghi cá nhân & phiên: `identity-service.js`, `session-service.js`, `session-learning-service.js` (`personal`, `note`, `self-assessment`, `summary`), `content-service.js`, `saved-item-service.js`, `study-scope.js`, `study-review-service.js`, `quiz-service.js`, `safety-service.js`.
+  - Gắn kế thừa `purgeAt` theo deadline cho dữ liệu khách tạo/cập nhật/xóa trong giai đoạn `summary` (`unsaveKnowledge`, `submitQuiz`, `deleteSessionNote`, `saveSessionNote`, `saveSelfAssessment`, `submitStudyReview`), từ chối replay idempotency sau deadline (`410 GUEST_EXPIRED`), bảo toàn dữ liệu riêng và lịch sử phiên của tài khoản đối tác (ưu tiên `ck_session` khi đi kèm `ck_guest` hết hạn), và không chuyển owner dữ liệu khách khi đăng ký tài khoản mới.
+- File liên quan:
+  - `server/modules/learning/guest-write-guard.js`
+  - `server/modules/content/content-service.js`
+  - `server/modules/identity/identity-service.js`
+  - `server/modules/learning/saved-item-repository.js`
+  - `server/modules/learning/saved-item-service.js`
+  - `server/modules/learning/session-personal-repository.js`
+  - `server/modules/learning/study-scope.js`
+  - `server/modules/quiz/quiz-service.js`
+  - `server/modules/safety/safety-service.js`
+  - `server/modules/sessions/session-learning-service.js`
+  - `server/modules/sessions/session-service.js`
+  - `tests/integration/guest-access-expiration.integration.test.js`
+  - `docs/PROGRESS-TRACKER.md`
+- Sửa review: Đã xử lý 4 Should fix và Nit waiting. Guard service cho list/delete/create block, CAS chống revocation và kiểm lại thời gian; endSession giữ hạn ngắn hơn và không hồi sinh khách hết hạn; auth/me trả deadline hiệu lực không ghi DB; guest-trials kiểm deadline của phiên trước replay/ACTOR_BUSY. Chi tiết và phản hồi Question SavedSource cũ tại [BE-032 review validation](qa/BE-032-review-validation.md).
+- Kiểm chứng: Node 24.22.3 / npm 11.21.1 / MongoDB 8.2.7 replica set tạm. 7 ca hồi quy thất bại đúng dự kiến trên code cũ. Các suite liên quan đạt 4 file/81 ca; ghép BE-033 trong worktree riêng đạt 2 file/30 ca. OpenAPI PASS 18/18. `npm run check` trên bản cuối PASS format, lint, typecheck, 46 file/623 ca unit-HTTP-component, 29 file/416 ca integration và production build. Lượt bị gián đoạn qua ngày 30/11 có lỗi khởi động MongoDB tạm; chạy lại 3 suite đạt 45/45 rồi chạy đầy đủ đạt kết quả trên. Build còn cảnh báo chunk JavaScript lớn hơn 500 kB. `git diff --check` PASS.
+- Tiếp theo: Theo dõi CI trên PR #80 và chờ Yến Nhi xác nhận review trước Done. Chưa đăng phản hồi review hoặc tự resolve nhận xét.
+- Lưu ý/blocker: Chưa merge/deploy hoặc cập nhật Project Tracker. Không sửa thiết kế 01–07. BE-033 tại `83714f9` đã cover SavedSource có sẵn thiếu purgeAt bằng reconcile/cleanup theo owner; source BE-033 không nằm trong diff PR này.
+- Cập nhật review 2026-12-06: Đọc lại thời gian sau truy vấn; CAS guest dùng `$$NOW < deadline` trong MongoDB. Từ chối createPairBlock nếu thiếu identity khách hoặc actorKey/guestId không khớp. Thêm ca nộp quiz bị từ chối 410 tại CAS, giữ inProgress, và ca gọi block trực tiếp không tạo block/receipt.
+- Kiểm chứng review 2026-12-06: `npm run check` PASS trên source PR mới nhất + bản sửa local; 723 ca unit/HTTP/component, 424 ca integration, format/lint/typecheck và production build đạt. Build còn cảnh báo chunk >500 kB. Bản sửa cần CI trên PR và reviewer kiểm tra lại trước merge.
+
 ## Sprint 3
+
+### BE-033 — Dọn dữ liệu khách và đối soát tác vụ bảo trì
+
+- Ngày cập nhật: 2026-11-30
+- Owner / reviewer: Hạnh Nhi / Yến Nhi, theo Task Handoff.
+- Trạng thái: Còn dở — code và kiểm chứng local hoàn tất; chờ CI, review và nghiệm thu online.
+- PR: [#83](https://github.com/nqocdungg/chiikaiwa/pull/83). Nhánh `feature/BE-033-maintenance-reconcile`, tách từ `origin/develop@59af56c`.
+- Đã làm: Thêm POST `/api/v1/maintenance/reconcile` và adapter GET `/api/v1/maintenance/cron`, xác thực bằng secret riêng; cookie Admin không cấp quyền. Hai endpoint gọi cùng service, tối đa 100 bước tổng cho các nhóm; từng document học riêng được tính riêng, không cascade không giới hạn. Trả `{processed,remaining}` trong envelope chuẩn, log mã lỗi và tiếp tục an toàn sau lỗi từng tài nguyên. Giải phóng lease/proposal/invitation/request hết hiệu lực và giữ chỗ còn sót; đối soát hiện diện, deadline logic, screen-share và thu hồi media qua service hiện có. Chuẩn hóa hạn khách từ endedAt, gán purgeAt trước hạn và cleanup đầy đủ theo owner sau hạn; xóa gốc sau dữ liệu con/giữ chỗ, giữ phiên/lá bài/report và dữ liệu tài khoản. Dọn bộ/thẻ deleting theo guard transaction, giữ thống kê tích lũy; bổ sung cleanup retention token/rate limit/receipt. Cập nhật OpenAPI, env example, cron và runbook.
+- File liên quan: `server/modules/maintenance/`, `server/app.js`, `docs/api/openapi.yaml`, `.env.example`, `vercel.json`, [runbook](development/maintenance.md), `tests/server/maintenance-http.test.js`, `tests/integration/maintenance.integration.test.js`.
+- Kiểm chứng: Node 24.22.3 / npm 11.21.1; cài đúng lockfile bằng `npm ci --offline --no-audit --no-fund`. Bộ HTTP/OpenAPI đạt 23/23 ca. Worktree kiểm thử riêng ghép patch BE-032 từ `311af41` vào cùng base develop: 16 ca BE-033 và 5 ca BE-032 đạt 21/21 trên MongoDB 8.2.7 replica set tạm. Tắt TTL monitor cho fixture BE-033 để chứng minh cleanup không dựa vào TTL; kiểm lỗi giữa lô/rollback, cron đồng thời/lặp, cookie cũ, lô lớn, dữ liệu chung và deadline logic. `npm run check` PASS: format, lint, typecheck, 47 file/628 ca unit-HTTP-component, 29 file/418 ca integration và production build. Lượt trong sandbox có 1 ca migration sẵn có lỗi import module tạm; chạy lại ngoài sandbox đạt toàn bộ, không sửa migration/test để bỏ qua lỗi. Bổ sung đối chiếu nguyên bộ counters sau xóa thẻ thủ công: ca DB-T12/17 pass khi chạy riêng. Build có cảnh báo chunk JavaScript lớn hơn 500 kB. `git diff --check` pass.
+- Sửa CI Secret scan: [Run 46277039985](https://github.com/nqocdungg/chiikaiwa/actions/runs/46277039985) có `check` và `Dependency audit` pass, Secret scan báo 2 giá trị Bearer giả được vi.stubEnv trong test integration. Xác minh bằng Gitleaks 8.30.1, bản tải từ release chính thức đã đối chiếu SHA-256; chỉ thêm hai fingerprint của commit `83714f9`, file `tests/integration/maintenance.integration.test.js`, rule `generic-api-key`, dòng 156/157 vào `.gitleaksignore` theo quy định repo. Quét cùng range CI `59af56c..83714f9`: trước sửa 2 phát hiện/exit 1, sau sửa 0 phát hiện/exit 0. Đối chứng key giả mới ngoài Git với cùng config và ignore file vẫn bị phát hiện/exit 1. Không đổi rule, workflow, test hoặc allowlist toàn file. Chờ xác nhận CI trên commit sửa.
+- Tiếp theo: Theo dõi CI trên PR #83 và nhờ Yến Nhi review. Nghiệm thu adapter có xác thực trên Preview, LiveKit thật và lịch cron production; ghi build/environment/actual/evidence trên Tracker/Test Cases trước Done. BE-032 chưa merge vào develop; BE-035 cần kiểm chứng luồng thêm entry/review cạnh tranh deleting và receipt trên implementation thực tế trước đóng các ca DB-T12/17 toàn luồng.
+- Lưu ý: Chưa merge/deploy, chưa thay đổi Project Tracker hoặc thiết kế 01–07. Không chạy maintenance trên dịch vụ thật. Kiểm chứng local không thay cho AV-07 online, CI hoặc review độc lập. Cron tự động của Vercel chỉ chạy production; Preview dùng request gọi adapter để kiểm chứng.
+
+- Cập nhật review 2026-12-06: Xếp phiên ended/pending theo lastAttemptAt, ưu tiên chưa thử; lỗi media tiêu ngân sách và tăng errors nhưng không tăng processed. Thêm ca 101 phòng với 100 lỗi kéo dài và ca retry lỗi → thành công.
+- Kiểm chứng review 2026-12-06: `npm run check` PASS trên source PR mới nhất + bản sửa local; 728 ca unit/HTTP/component, 424 ca integration, format/lint/typecheck và production build đạt. Build còn cảnh báo chunk >500 kB. Bản sửa cần CI trên PR và reviewer kiểm tra lại trước merge.
 
 ### BE-034 — Thống kê hoạt động tích lũy
 
@@ -711,3 +779,17 @@ Tái tạo bằng `python scripts/generate-fsrs-fixtures.py`, rồi `npx prettie
 - Nạp đủ N1–N5 trên replica set local. Danh mục hoạt động có 20 bộ, 60 tình huống, 403 mục kiến thức và 501 câu quiz.
 - Chuyển con trỏ xuất bản theo nhánh B, giữ revision và tham chiếu lịch sử. CLI mặc định dry-run. Áp dụng demo local có backup và kiểm tra chạy lặp.
 - Đã nạp v3 lên Atlas development `chiikaiwa_dev` sau dry-run và thử phục hồi backup. Xác nhận đủ năm cấp và giữ nguyên revision cũ, mục đã lưu, nguồn đã lưu và quiz. Xem [báo cáo reseed v3](qa/reseed-v3-report.md).
+
+### FE-022 — Giao diện quản trị vận hành (SC-19, UF-13)
+
+- **Tài khoản** — Chọn trạng thái để lọc, dùng **Xem thêm** để lấy trang kế tiếp. Chọn **Xem chi tiết** để kiểm tra tên, email, mã và trạng thái, rồi chọn **Khóa** hoặc **Mở khóa** và xác nhận. Dòng **Tài khoản của bạn** chỉ cho xem. Hủy để quay về danh sách.
+- **Kho học liệu** — Dùng **Trước/Sau** để chuyển từng trang tối đa 20 mục. Lọc nhanh chỉ áp dụng trong trang hiện tại. Mở **Chỉnh sửa** rồi **Quay lại danh sách** để trở về trang và bộ lọc trước đó.
+- **Hồ sơ của tôi** — Mở menu tài khoản góc phải để xem thông tin của chính Admin hoặc đăng xuất. Nhấn Escape để đóng hộp thoại và trả focus về nút tài khoản.
+- **Báo cáo** — Chọn **Xem báo cáo**, đọc lý do và kết quả hiện có, chọn trạng thái rồi **Lưu kết quả**. Kết quả xử lý là trường tùy chọn, tối đa 2.000 ký tự. Các mã người dùng và phiên chỉ là thông tin của báo cáo.
+- **Thống kê** — Hiển thị bốn bộ đếm toàn thời gian từ API. Khi dữ liệu chưa sẵn sàng, dùng **Thử lại**. Số 0 chỉ xuất hiện khi API trả bộ đếm hợp lệ.
+- Khi xung đột phiên bản, danh sách tải lại. Mở lại bản ghi và xem phiên bản hiện hành trước khi quyết định. Khi mất phản hồi, thử lại thao tác đang mở để dùng lại khóa idempotency. Thông tin quản trị viên và đăng xuất nằm ở góc phải vùng nội dung.
+- Kiểm chứng cục bộ trên Edge headless với Express và MongoDB replica set tạm: khóa/mở khóa tài khoản, xung đột 409 giữ nguyên dữ liệu, cập nhật báo cáo đã có kết quả, thống kê 503 và thử lại thành công, chiều rộng 375 px, truy cập khi chưa đăng nhập. Kiểm tra riêng editor bộ chủ đề đã xuất bản khi thiếu nháp: mở từ danh sách, vào URL trực tiếp và tải lại đều hiện nội dung của revision. Test component kiểm tra thêm nguồn nháp và bảo toàn các tham chiếu khi lưu.
+- Kiểm chứng: `npm run check` đạt với 728 unit/HTTP/component tests, 406 integration tests và build. Vite cảnh báo kích thước chunk trên 500 kB.
+- Kiểm tra bổ sung trên Edge 1440 px và 375 px với API thật, database thử riêng: chi tiết tài khoản, chặn tự khóa, hủy xác nhận, hồ sơ chỉ đọc, focus bàn phím, chuyển trang và giữ trang sau khi quay lại từ editor.
+- Kiểm tra bàn phím sau cập nhật tài khoản và báo cáo: focus về nút xem của bản ghi, hoặc bộ lọc trạng thái khi bản ghi ra khỏi danh sách. Kho học liệu chỉ mời tạo mục đầu tiên khi API trả trang đầu rỗng, hết cursor và không có bộ lọc.
+- Chờ người duyệt cuối đối chiếu Task Handoff và nghiệm thu.

@@ -212,35 +212,43 @@ describe('Quiz features integration tests (FE-018)', () => {
     expect(screen.getByText('Câu 1/3')).toBeVisible();
   });
 
-  it('handles 409 QUIZ_UNAVAILABLE when topic has no quiz questions', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (path) => {
-      if (path === '/auth/me') return apiResponse(learnerUser);
-      throw new Error(`Unexpected GET ${path}`);
-    });
+  it.each(['', '&sourceSessionId=507f1f77bcf86cd799439011'])(
+    'handles 409 QUIZ_UNAVAILABLE when topic has no quiz questions (%s)',
+    async (sourceQuery) => {
+      vi.spyOn(api, 'get').mockImplementation(async (path) => {
+        if (path === '/auth/me') return apiResponse(learnerUser);
+        throw new Error(`Unexpected GET ${path}`);
+      });
 
-    vi.spyOn(api, 'post').mockImplementation(async (path) => {
-      if (path === '/quizzes') {
-        throw new ApiError({
-          status: 409,
-          code: 'QUIZ_UNAVAILABLE',
-          message: 'Chưa có câu hỏi cho chủ đề này',
-        });
+      vi.spyOn(api, 'post').mockImplementation(async (path) => {
+        if (path === '/quizzes') {
+          throw new ApiError({
+            status: 409,
+            code: 'QUIZ_UNAVAILABLE',
+            message: 'Chưa có câu hỏi cho chủ đề này',
+          });
+        }
+        throw new Error(`Unexpected POST ${path}`);
+      });
+
+      renderApp('/quiz?deckVersionId=empty-deck' + sourceQuery);
+
+      expect(
+        await screen.findByRole('heading', { name: 'Chưa có câu hỏi' }),
+      ).toBeVisible();
+      expect(
+        screen.getByText('Chủ đề này hiện chưa có câu hỏi quiz.'),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Quay lại chủ đề' }),
+      ).toHaveAttribute('href', '/topics/empty-deck');
+      if (sourceQuery) {
+        expect(
+          screen.getByRole('link', { name: 'Về tổng kết phiên' }),
+        ).toHaveAttribute('href', '/sessions/507f1f77bcf86cd799439011/summary');
       }
-      throw new Error(`Unexpected POST ${path}`);
-    });
-
-    renderApp('/quiz?deckVersionId=empty-deck');
-
-    expect(
-      await screen.findByRole('heading', { name: 'Chưa có câu hỏi' }),
-    ).toBeVisible();
-    expect(
-      screen.getByText('Chủ đề này hiện chưa có câu hỏi quiz.'),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: 'Quay lại chủ đề' }),
-    ).toHaveAttribute('href', '/topics/empty-deck');
-  });
+    },
+  );
 
   it('supports AC1: horizontal navigation, radio selection, keeping answers on back', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (path) => {
@@ -878,7 +886,11 @@ describe('Quiz features integration tests (FE-018)', () => {
     );
 
     expect(
-      await screen.findByRole('button', { name: 'Về tổng kết phiên' }),
+      await screen.findByRole('link', { name: 'Về tổng kết phiên' }),
+    ).toHaveAttribute('href', '/sessions/507f1f77bcf86cd799439011/summary');
+    expect(screen.getByRole('heading', { name: 'Quiz (3 câu)' })).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Quiz', current: 'page' }),
     ).toBeVisible();
     expect(postSpy).toHaveBeenCalledTimes(1);
   });

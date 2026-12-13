@@ -139,9 +139,9 @@ Trường không cung cấp không được thay bằng giá trị suy đoán. C
 |---|---|
 | BR-09 | Phiên bắt đầu khi cả hai thành viên kết nối vào phòng; bắt đầu ghi lịch sử và bộ đếm chọn chủ đề. Phòng chờ hoặc đề nghị ghép chưa thành phiên không được tính là phiên đã luyện. |
 | BR-10 | Thời lượng ghép đề xuất là mức ngắn hơn trong hai lựa chọn, hiển thị trước khi chấp nhận. Đây là gợi ý; hết thời lượng không tự kết thúc, tắt mic hoặc cắt cuộc gọi. Thời lượng hoạt động chỉ cộng khoảng cả hai cùng kết nối, không suy đoán số phút thực sự nói. |
-| BR-11 | Một người chủ động rời làm kết thúc phiên cho cả hai. Mất kết nối được phục hồi trong tối đa 5 phút từ khi server xác định mất kết nối, nếu phiên chưa kết thúc; người còn lại được rời trước. Trong khoảng chờ, tạm dừng bốc/chuyển/đổi vai và thời gian còn lại của bước chọn bộ. Vào lại không đặt lại 60 giây chọn bộ từ đầu. |
-| BR-12 | Cả hai xem danh sách bộ đã xuất bản và có 60 giây hoạt động để thống nhất. Khi đủ hai kết nối, server random người điều khiển; chỉ người này được chọn bộ, không cần xác nhận điện tử bổ sung. Người còn lại có thể lấy quyền trực tiếp, không cần duyệt; chuyển quyền giữ nguyên thời gian còn lại. Hết hạn chưa chọn thì kết thúc phiên chuẩn bị và ghi lý do trong lịch sử. |
-| BR-13 | Sau khi chọn, dùng một bộ trong suốt phiên. Các lá còn lại được xáo, giữ ánh xạ ở server và hiển thị úp trên hai máy. Chỉ người điều khiển hiện tại được bốc. Lấy quyền và bốc dùng cùng version phiên; server chỉ chấp nhận thao tác còn đúng quyền/trạng thái khi ghi. Không bắt buộc luân phiên. Mất kết nối tạm dừng cả chọn/bốc/lấy quyền; phục hồi giữ người điều khiển đã ghi nhận. |
+| BR-11 | Một người chủ động rời làm kết thúc phiên cho cả hai. Mất kết nối được phục hồi trong tối đa 5 phút từ khi server xác định mất kết nối, nếu phiên chưa kết thúc; người còn lại được rời trước. Trong khoảng chờ, tạm dừng bốc/chuyển/đổi vai và đồng hồ chọn bộ hoặc bốc lá đầu. Vào lại tiếp tục với thời gian còn lại. |
+| BR-12 | Cả hai xem danh sách bộ đã xuất bản và có tổng cộng 15 phút hoạt động ở bước chọn bộ. Sau 5 phút ở bước này, giao diện nhắc mỗi người một lần. Khi đủ hai kết nối, server random người điều khiển; chỉ người này được chọn bộ, không cần xác nhận điện tử bổ sung. Người còn lại có thể lấy quyền trực tiếp, không cần duyệt; chuyển quyền giữ nguyên thời gian còn lại. Hết thời gian chọn mà chưa có bộ được chọn thì kết thúc phiên, thông báo cho cả hai và ghi lý do trong lịch sử. |
+| BR-13 | Khi chọn bộ, tạm dừng đồng hồ chọn và bắt đầu 60 giây hoạt động để bốc lá đầu. Hết hạn chưa bốc thì cả hai quay về danh sách, tiếp tục thời gian chọn còn lại. Sau khi bốc lá đầu, giữ bộ đó đến hết phiên. Các lá còn lại được xáo, giữ ánh xạ ở server và hiển thị úp trên hai máy. Chỉ người điều khiển hiện tại được bốc. Lấy quyền và bốc dùng cùng version phiên; server chỉ chấp nhận thao tác còn đúng quyền/trạng thái khi ghi. Không bắt buộc luân phiên. Mất kết nối tạm dừng cả chọn/bốc/lấy quyền; phục hồi giữ người điều khiển đã ghi nhận. |
 | BR-14 | Một lần bốc chỉ tạo một tình huống hiện tại. Mỗi thẻ trong bộ được bốc tối đa một lần/phiên, kể cả thẻ bỏ qua. Hệ thống random vai A/B; chỉ trả nội dung vai hiện tại cho đúng thành viên. Nội dung lá chưa bốc không được gửi kèm dữ liệu bàn bài. |
 | BR-15 | Đổi thẻ, đổi vai hoặc chuyển sang tình huống tiếp theo cần yêu cầu của một người và đồng ý của người còn lại. Một thời điểm chỉ xử lý một yêu cầu đồng thuận cho lá hiện tại; gửi một yêu cầu khác không tự thay cho đồng ý. Từ chối giữ nguyên thẻ/vai. Chuyển tiếp có đồng thuận ghi nhận hoàn thành; đổi thẻ ghi nhận bỏ qua. Đổi vai giữ nguyên tình huống và không tiêu thụ thêm lá. Khi hết lá, không bốc lại; hai người có thể tiếp tục trao đổi hoặc kết thúc. |
 | BR-16 | Mỗi thay đổi trạng thái chung chỉ được ghi nhận một lần. Yêu cầu lặp hoặc đến muộn không được áp sang thẻ/bước mới. Mất kết nối làm thao tác cần đủ hai người chưa hoàn tất không có hiệu lực; khi vào lại phải tải trạng thái và xác nhận lại nếu cần. |
@@ -190,9 +190,11 @@ Lỗi khởi tạo hoặc không thể kết nối phòng phải có đường h
 
 | Trạng thái | Sự kiện | Kết quả |
 |---|---|---|
-| Chọn bộ | Một lựa chọn hợp lệ được nhận | Khóa bộ, tạo bàn bài úp, sang chờ bốc. |
-| Chọn bộ | Đủ 60 giây hoạt động chưa chọn | Kết thúc với lý do chưa chọn được bộ. |
-| Chờ bốc | Một lần bốc hợp lệ | Ghi lá hiện tại, phân vai, hiển thị tình huống. |
+| Chọn bộ | Một lựa chọn hợp lệ được nhận | Lưu bộ tạm, tạo bàn bài úp, sang chờ bốc lá đầu. |
+| Chọn bộ | Đủ 5 phút hoạt động chưa chọn | Nhắc hai người chọn bộ. |
+| Chọn bộ | Đủ 15 phút hoạt động ở bước chọn | Kết thúc với lý do chưa chọn được bộ. |
+| Chờ bốc lá đầu | Đủ 60 giây hoạt động chưa bốc | Quay về bước chọn với thời gian chọn còn lại. |
+| Chờ bốc | Một lần bốc hợp lệ | Khóa bộ nếu đây là lá đầu; ghi lá hiện tại, phân vai, hiển thị tình huống. |
 | Có tình huống | Đồng thuận đổi vai | Đổi A/B, giữ lá và trạng thái hoàn thành. |
 | Có tình huống | Đồng thuận bỏ qua | Đánh dấu bỏ qua; sang chờ bốc nếu còn lá. |
 | Có tình huống | Đồng thuận hoàn thành/chuyển tiếp | Đánh dấu hoàn thành; sang chờ bốc nếu còn lá. |
@@ -260,8 +262,8 @@ Chức năng Quên mật khẩu chỉ đặt lại mật khẩu qua email đăng
 | Mã | Yêu cầu | Tiêu chí nghiệm thu |
 |---|---|---|
 | FR-CAR-01 | Hệ thống phải cho cả hai xem cùng danh sách bộ đã xuất bản, nhận biết chủ đề, cấp độ và số tình huống. | Danh sách hỗ trợ N5–N1; bộ nháp/ẩn không xuất hiện để chọn mới; dữ liệu chung giống nhau trên hai máy. |
-| FR-CAR-02 | Hệ thống phải cấp, chuyển quyền điều khiển và cho người giữ quyền chọn bộ theo BR-12. | Random quyền một lần khi phiên bắt đầu; người còn lại lấy quyền trực tiếp; người không giữ quyền không chọn được kể cả gọi API; chuyển quyền không reset thời gian; một chọn hợp lệ khóa cùng bộ trên hai máy; hết 60 giây chưa chọn kết thúc với đúng lý do. |
-| FR-CAR-03 | Hệ thống phải hiển thị bàn bài úp và ghi một lần bốc hợp lệ theo BR-13, BR-14. | Chỉ người giữ quyền được bốc; yêu cầu từ người vừa mất quyền bị từ chối; bấm lá nào chọn ánh xạ của lá đó; không nhận sẵn nội dung lá úp; đồng thời bấm hai lá chỉ tạo một kết quả; retry không tiêu thụ lá tiếp theo. |
+| FR-CAR-02 | Hệ thống phải cấp, chuyển quyền điều khiển và cho người giữ quyền chọn bộ theo BR-12. | Random quyền một lần khi phiên bắt đầu; người còn lại lấy quyền trực tiếp; người không giữ quyền không chọn được kể cả gọi API; chuyển quyền không reset thời gian; chọn hợp lệ mở cùng bàn bài trên hai máy; nhắc sau 5 phút và kết thúc đúng lý do khi hết 15 phút ở bước chọn. |
+| FR-CAR-03 | Hệ thống phải hiển thị bàn bài úp và ghi một lần bốc hợp lệ theo BR-13, BR-14. | Chỉ người giữ quyền được bốc; yêu cầu từ người vừa mất quyền bị từ chối; bấm lá nào chọn ánh xạ của lá đó; không nhận sẵn nội dung lá úp; đồng thời bấm hai lá chỉ tạo một kết quả; hết 60 giây chưa bốc lá đầu thì quay về chọn bộ; retry không tiêu thụ lá tiếp theo. |
 | FR-CAR-04 | Hệ thống phải hiển thị tình huống chung và vai riêng đúng người. | Hai bên thấy cùng tình huống/mục tiêu; mỗi thành viên chỉ nhận vai đang được giao, kể cả sau đổi vai; đoán ID vai hoặc sửa request không lấy được vai còn lại. |
 | FR-CAR-05 | Hệ thống phải cho từng người tự mở gợi ý và lưu riêng từng mục kiến thức. | Người này mở gợi ý không ép người kia mở; từ/cấu trúc có dữ liệu đủ để học lại; lưu một mục không lưu toàn bộ thẻ. |
 | FR-CAR-06 | Hệ thống phải thực hiện đổi thẻ, đổi vai và chuyển tiếp theo BR-15, BR-16. | Một đề nghị chưa làm đổi trạng thái; đối tác từ chối giữ nguyên; đồng ý chỉ áp dụng một lần; yêu cầu cũ không áp sang lá mới; đổi vai không tính là bốc thêm. |
@@ -440,7 +442,7 @@ Kiểm tra preview không làm đổi dữ liệu; review ghi đúng một lần
 
 - **Tác nhân:** hai thành viên.
 - **Tiền điều kiện:** đủ hai người kết nối; đang chọn bộ hoặc chờ bốc.
-- **Luồng chính:** cùng xem danh sách → random người điều khiển → trao đổi → người giữ quyền chọn bộ trong 60 giây → cùng thấy bàn bài úp → người giữ quyền bốc một lá → xem tình huống chung và vai riêng.
+- **Luồng chính:** cùng xem danh sách → random người điều khiển → trao đổi → người giữ quyền chọn bộ trong 15 phút hoạt động → cùng thấy bàn bài úp → người giữ quyền bốc lá đầu trong 60 giây → xem tình huống chung và vai riêng.
 - **Luồng thay thế:** người còn lại bấm Lấy quyền điều khiển; server xác nhận quyền mới, giữ nguyên trạng thái phòng và thời gian còn lại.
 - **Ngoại lệ:** bấm chọn/bốc đồng thời chỉ ghi nhận một kết quả; yêu cầu lặp/đến muộn không tạo lá mới; hết giờ chọn kết thúc; mất kết nối tạm dừng bước, phục hồi theo UC-04.
 - **Hậu điều kiện:** hai máy cùng bộ/lá, mỗi người nhận đúng vai; chỉ một lá bị tiêu thụ trong một lần bốc.

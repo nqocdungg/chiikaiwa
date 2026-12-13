@@ -230,6 +230,17 @@
   right: 14px;
   top: 12px;
 }
+.ck-knowledge-card__deck {
+  position: relative;
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+.ck-knowledge-card--picker-open {
+  z-index: 2;
+}
+.ck-knowledge-card__deck .ck-button__content {
+  gap: var(--space-2);
+}
 .ck-knowledge-card__save .ck-button {
   padding: 0;
   min-width: 30px;
@@ -293,6 +304,66 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.ck-flashcard-complete {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+  width: min(100%, 44rem);
+  min-height: 16rem;
+  align-self: center;
+  margin-inline: auto;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-dialog);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+}
+.ck-flashcard-complete > img {
+  width: 100%;
+  height: 11rem;
+  object-fit: contain;
+}
+.ck-flashcard-complete__content {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ck-flashcard-complete h2 {
+  margin: 0;
+  color: var(--color-text);
+  font: 900 var(--font-size-title) / var(--line-height-title)
+    var(--font-heading);
+}
+.ck-flashcard-complete p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.ck-flashcard-complete .ck-button {
+  min-width: 9rem;
+  margin-top: var(--space-2);
+}
+.ck-flashcard-complete .ck-button__content {
+  gap: var(--space-2);
+}
+@media (max-width: 600px) {
+  .ck-flashcard-complete {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    text-align: center;
+  }
+  .ck-flashcard-complete > img {
+    width: 8rem;
+    height: 8rem;
+  }
+  .ck-flashcard-complete__content {
+    justify-items: center;
+  }
 }
 .ck-flashcard-stage {
   width: 100%;
@@ -1844,5 +1915,45 @@
   }
   .ck-save-flight {
     display: none;
+  }
+}
+
+.ck-classroom--personal-study {
+  background: radial-gradient(ellipse at 40% 50%, #fffafa, #fff3f7);
+}
+.ck-classroom--personal-study .ck-classroom__header {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.ck-personal-study__mode {
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid #efcad8;
+  border-radius: var(--radius-pill);
+  background: var(--color-selected);
+  color: #4d1732;
+  font-weight: 800;
+}
+.ck-classroom--personal-study .ck-flashcard-face {
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .ck-classroom--personal-study {
+    padding-inline: var(--space-4);
+  }
+  .ck-classroom--personal-study .ck-classroom__header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ck-personal-study__mode {
+    display: none;
+  }
+  .ck-classroom--personal-study .ck-classroom__body > section {
+    padding-inline: 0;
+  }
+  .ck-classroom--personal-study .ck-flashcard-row {
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    gap: var(--space-2);
+  }
+  .ck-classroom--personal-study .ck-flashcard-face {
+    padding-inline: var(--space-4);
   }
 }

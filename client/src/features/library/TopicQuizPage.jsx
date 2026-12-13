@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { ApiError } from '../../services/errors.js';
@@ -32,6 +38,7 @@ import { useQuizLifecycle } from '../quiz/use-quiz-lifecycle.js';
 export function TopicQuizPage() {
   const { topicVersionId = '' } = useParams();
   const { state } = useLocation();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const memory = useTopicQuizMemory();
   const attemptId = params.get('attempt') ?? memory.attemptId;
@@ -45,8 +52,18 @@ export function TopicQuizPage() {
           attemptId={attemptId}
           deckVersionId={topicVersionId}
           detailPath={detailPath}
-          onRestart={() => {
+          onRestart={(sourceSessionId) => {
             memory.reset();
+            if (sourceSessionId) {
+              navigate(
+                libraryPath('/quiz', {
+                  deckVersionId: topicVersionId,
+                  sourceSessionId,
+                }),
+                { replace: true },
+              );
+              return;
+            }
             setParams({}, { replace: true, state });
           }}
         />
@@ -130,7 +147,7 @@ function QuizStart({ deckVersionId, onStart }) {
   );
 }
 
-/** @param {{attemptId: string, deckVersionId: string, detailPath: string, onRestart: () => void}} props */
+/** @param {{attemptId: string, deckVersionId: string, detailPath: string, onRestart: (sourceSessionId?: string) => void}} props */
 function LoadQuiz({ attemptId, deckVersionId, detailPath, onRestart }) {
   const path = '/quizzes/' + encodeURIComponent(attemptId);
   const load = useCallback(
@@ -155,7 +172,7 @@ function LoadQuiz({ attemptId, deckVersionId, detailPath, onRestart }) {
         <QuizResults
           quiz={quiz}
           detailPath={detailPath}
-          onRestart={onRestart}
+          onRestart={() => onRestart(quiz.sourceSessionId)}
         />
       ) : quiz ? (
         <QuizQuestions
@@ -453,6 +470,11 @@ function QuizResults({ quiz, detailPath, onRestart }) {
 /** @param {{quiz: Quiz, index: number, answers?: Record<string,string>, onSelect: (index: number)=>void}} props */
 function QuizSidebar({ quiz, index, answers = {}, onSelect }) {
   const topic = useTopicStudy();
+  const navigate = useNavigate();
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const summaryPath = quiz.sourceSessionId
+    ? `/sessions/${encodeURIComponent(quiz.sourceSessionId)}/summary`
+    : null;
   const complete = quiz.status === 'submitted';
   const count = quiz.questions.filter((q) =>
     answers[q.questionVersionId]?.trim(),
@@ -464,6 +486,21 @@ function QuizSidebar({ quiz, index, answers = {}, onSelect }) {
         <div>
           <h2>Quiz ({quiz.total} câu)</h2>
           <p>{topic?.title}</p>
+          {summaryPath && (
+            <Link
+              className="ck-button ck-button--secondary"
+              to={summaryPath}
+              onClick={(event) => {
+                if (event.defaultPrevented) return;
+                if (!complete && count > 0) {
+                  event.preventDefault();
+                  setConfirmingLeave(true);
+                }
+              }}
+            >
+              Về tổng kết phiên
+            </Link>
+          )}
         </div>
       </header>
       {complete ? (
@@ -531,6 +568,28 @@ function QuizSidebar({ quiz, index, answers = {}, onSelect }) {
             : 'mascot_chiikawa_quiz_study'
         }
       />
+      <Dialog
+        open={confirmingLeave}
+        title="Rời bài quiz?"
+        onClose={() => setConfirmingLeave(false)}
+        footer={
+          <>
+            <Button onClick={() => setConfirmingLeave(false)}>
+              Ở lại làm tiếp
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (summaryPath) navigate(summaryPath);
+              }}
+            >
+              Về tổng kết phiên
+            </Button>
+          </>
+        }
+      >
+        <p>Câu trả lời chưa nộp sẽ mất. Bạn có chắc chắn muốn rời bài quiz?</p>
+      </Dialog>
     </aside>
   );
 }

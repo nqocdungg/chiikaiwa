@@ -64,15 +64,6 @@
   gap: var(--space-1);
 }
 
-.ck-admin-nav__label {
-  margin: 0 0 var(--space-2) var(--space-3);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-caption);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .ck-admin-nav__link {
   display: flex;
   flex-direction: column;
@@ -110,12 +101,59 @@
   line-height: var(--line-height-caption);
 }
 
-.ck-admin-sidebar__account {
+.ck-admin-account-bar {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.ck-admin-account-row {
+  max-width: 100%;
+}
+.ck-admin-counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+.ck-admin-counters strong {
+  font-size: 2rem;
+}
+.ck-admin-records {
+  padding: 0;
+  list-style: none;
+}
+.ck-admin-records li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.ck-admin-records li > div:first-child {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ck-admin-detail {
+  display: grid;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.ck-admin-profile-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+.ck-admin-detail dt {
+  font-weight: 600;
+}
+.ck-admin-detail dd {
+  white-space: pre-wrap;
 }
 
 .ck-admin-account-row {
@@ -212,7 +250,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: end;
+  align-items: start;
 }
 
 .ck-admin-table-wrap {
@@ -239,6 +277,16 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.ck-admin-table--content th,
+.ck-admin-table--content td:not(:first-child) {
+  white-space: nowrap;
+}
+
+.ck-admin-table--content td:first-child {
+  min-width: 14rem;
+  width: 100%;
 }
 
 .ck-admin-table tr:last-child td {
@@ -312,10 +360,16 @@
 
 .ck-admin-pagination {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: var(--space-3);
   padding-top: var(--space-2);
+}
+
+.ck-admin-pagination [role='alert'] {
+  flex-basis: 100%;
+  text-align: center;
 }
 
 .ck-admin-section {

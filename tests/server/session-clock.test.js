@@ -2,10 +2,31 @@ import { describe, expect, it } from 'vitest';
 import {
   sessionClocks,
   sessionDeadline,
+  firstDrawDeadline,
 } from '../../server/modules/sessions/session-clock.js';
 
 const start = new Date('2026-11-12T12:00:00Z');
 describe('session clocks', () => {
+  it('counts down the first draw while preserving the selection budget', () => {
+    const doc = {
+      deckVersionId: 'deck',
+      activeDurationMs: 0,
+      activeSince: start,
+      selectionRemainingMs: 60_000,
+      firstDrawRemainingMs: 60_000,
+      firstDrawRunningSince: start,
+    };
+    expect(sessionClocks(doc, new Date(start.getTime() + 10_000))).toEqual({
+      activeDurationMs: 10_000,
+      selectionRemainingMs: 60_000,
+      firstDrawRemainingMs: 50_000,
+    });
+    expect(firstDrawDeadline(doc)).toEqual(new Date(start.getTime() + 60_000));
+    expect(
+      firstDrawDeadline({ ...doc, firstDrawRunningSince: undefined }),
+    ).toBeUndefined();
+    expect(sessionDeadline(doc)).toBeUndefined();
+  });
   it('projects a running segment without mutating persisted clocks', () => {
     const doc = {
       activeDurationMs: 2000,

@@ -673,6 +673,66 @@ it('accepts selection one millisecond before the selection cutoff', async () => 
   expect(await sessionDoc()).not.toHaveProperty('selectionRunningSince');
 });
 
+it('returns both members to selection after 60 seconds without a first draw', async () => {
+  await db
+    .collection('practice_sessions')
+    .updateOne(
+      { _id: SESSION_ID },
+      { $set: { selectionRemainingMs: 900_000 } },
+    );
+  const version = (await sessionDoc())?.version;
+  const chosenAt = new Date(startedAt.getTime() + 14 * 60_000);
+  const selected = await selectAt(
+    version,
+    chosenAt,
+    createTestIdempotencyKey(),
+  );
+  expect(selected.data).toMatchObject({
+    selectionRemainingMs: 60_000,
+    firstDrawRemainingMs: 60_000,
+  });
+  const drawCutoff = new Date(chosenAt.getTime() + 60_000);
+  await expect(
+    changeSessionCards(
+      {
+        sessionId: String(SESSION_ID),
+        operationId: createTestIdempotencyKey(),
+        now: () => drawCutoff,
+        getIdentity: () =>
+          resolveIdentityFromCookies({
+            authCookie: account('learnerA'),
+            guestCookie: undefined,
+            now: drawCutoff,
+          }),
+      },
+      { kind: 'draw', expectedVersion: selected.data.version, slot: 0 },
+    ),
+  ).rejects.toMatchObject({
+    code: 'VERSION_CONFLICT',
+  });
+  expect(await sessionDoc()).toMatchObject({
+    status: 'active',
+    version: selected.data.version + 1,
+    selectionRemainingMs: 60_000,
+    selectionRunningSince: drawCutoff,
+  });
+  expect(await sessionDoc()).not.toHaveProperty('deckVersionId');
+  expect(
+    await db
+      .collection('session_cards')
+      .countDocuments({ sessionId: SESSION_ID }),
+  ).toBe(0);
+  const reselected = await selectAt(
+    selected.data.version + 1,
+    new Date(drawCutoff.getTime() + 1000),
+    createTestIdempotencyKey(),
+  );
+  expect(reselected.data).toMatchObject({
+    selectionRemainingMs: 59_000,
+    firstDrawRemainingMs: 60_000,
+  });
+});
+
 it('closes at the selection cutoff without storing a deck, card or receipt', async () => {
   const version = (await sessionDoc())?.version;
   const cutoff = new Date(startedAt.getTime() + 60_000);

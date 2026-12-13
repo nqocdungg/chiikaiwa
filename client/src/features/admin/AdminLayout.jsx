@@ -1,12 +1,16 @@
+import { chiikawa, hachiware, usagi } from '../../assets/mascots/mascots.js';
 import { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
-import { Button } from '../../components/ui/controls.jsx';
+import { AccountMenu } from '../../components/layout/AccountMenu.jsx';
+import { Dialog } from '../../components/ui/Dialog.jsx';
 import { Avatar } from '../../components/ui/surfaces.jsx';
 import { useAuth } from '../auth/use-auth.js';
 import { activeLocationRef } from '../home/navigation-tracker.js';
 import './admin.css';
 
+/** @type {Record<string,{stillSrc:string}>} */
+const accountAvatars = { chiikawa, hachiware, usagi };
 const ADMIN_NAV_ITEMS = [
   {
     to: '/admin/content',
@@ -52,6 +56,8 @@ export function AdminLayout() {
     setLogoutError(false);
   }
 
+  const [profileOpen, setProfileOpen] = useState(false);
+  const accountTrigger = useRef(/** @type {HTMLButtonElement|null} */ (null));
   const adminName = user?.displayName || 'Quản trị viên';
   const adminEmail = user?.email || '';
 
@@ -108,12 +114,11 @@ export function AdminLayout() {
             />
             <div>
               <p className="ck-admin-brand__name">Chiikaiwa</p>
-              <h2 className="ck-admin-sidebar__title">Khu vực quản trị</h2>
+              <h2 className="ck-admin-sidebar__title">Quản lý</h2>
             </div>
           </div>
 
           <nav className="ck-admin-nav" aria-label="Danh mục quản trị">
-            <p className="ck-admin-nav__label">Quản lý</p>
             {ADMIN_NAV_ITEMS.map((item) => {
               const isContentRoot =
                 item.to === '/admin/content' &&
@@ -135,36 +140,50 @@ export function AdminLayout() {
             })}
           </nav>
         </div>
-
-        <div className="ck-admin-sidebar__account">
-          <div className="ck-admin-account-row">
-            <Avatar name={adminName} size={40} />
-            <div className="ck-admin-account-meta">
-              <strong>{adminName}</strong>
-              {adminEmail ? <span>{adminEmail}</span> : null}
-            </div>
-          </div>
-
-          {logoutError ? (
-            <div className="ck-admin-alert ck-admin-alert--error" role="alert">
-              Chưa đăng xuất được. Hãy thử lại.
-            </div>
-          ) : null}
-
-          <Button
-            variant="secondary"
-            size="compact"
-            fullWidth
-            loading={isLoggingOut}
-            onClick={handleLogout}
-          >
-            {isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
-          </Button>
-        </div>
       </aside>
 
       <main className="ck-admin-main">
         <div className="ck-admin-main__inner">
+          <div className="ck-admin-account-bar">
+            <AccountMenu
+              displayName={adminName}
+              busy={isLoggingOut}
+              triggerRef={accountTrigger}
+              onProfile={() => setProfileOpen(true)}
+              onLogout={handleLogout}
+            />
+            <Dialog
+              open={profileOpen}
+              onClose={() => setProfileOpen(false)}
+              title="Hồ sơ của tôi"
+            >
+              <div className="ck-admin-detail">
+                <Avatar
+                  name={adminName}
+                  size={48}
+                  src={accountAvatars[user?.avatarKey ?? '']?.stillSrc}
+                />
+                <dl className="ck-admin-profile-fields">
+                  <dt>Tên hiển thị:</dt>
+                  <dd>{adminName}</dd>
+                  <dt>Email:</dt>
+                  <dd>{adminEmail}</dd>
+                  <dt>Vai trò:</dt>
+                  <dd>
+                    {user?.role === 'admin' ? 'Quản trị viên' : user?.role}
+                  </dd>
+                </dl>
+              </div>
+            </Dialog>
+            {logoutError ? (
+              <div
+                className="ck-admin-alert ck-admin-alert--error"
+                role="alert"
+              >
+                Chưa đăng xuất được. Hãy thử lại.
+              </div>
+            ) : null}
+          </div>
           <Outlet />
         </div>
       </main>

@@ -7,6 +7,10 @@ import {
 } from '../../persistence/database.js';
 import { runIdempotentOperation } from '../coordination/coordination-service.js';
 import { toPartnerDto, toSelfDto } from '../identity/dto.js';
+import {
+  guestExpired,
+  resolveGuestTrialDeadline,
+} from '../learning/guest-write-guard.js';
 import { endSession } from '../sessions/session-lifecycle-service.js';
 import { finishSessionEffects } from '../sessions/media-cleanup-service.js';
 
@@ -50,14 +54,30 @@ function idempotencyConflictError() {
   });
 }
 
+/** @param {any} identity @param {(() => Promise<any>) | undefined} getIdentity */
+async function recheckActorIdentity(identity, getIdentity) {
+  if (!getIdentity) return identity;
+  const current = await getIdentity();
+  if (current.actorKey !== identity?.actorKey) {
+    throw new AppError({
+      status: 401,
+      code: 'SESSION_EXPIRED',
+      message: 'Danh tính đã thay đổi.',
+    });
+  }
+  return current;
+}
+
 /**
  * Verifies a guest identity is still within its trial session scope and not expired.
  *
  * @param {import('mongoose').mongo.Db} db
  * @param {any} identity
- * @param {import('mongoose').Types.ObjectId} sessionObjectId
- * @param {Date} now
+ * @param {import('mongoose').Types.ObjectId | undefined} sessionObjectId
+ * @param {Date | (() => Date)} now
  * @param {import('mongoose').ClientSession} [session]
+ * @param {boolean} [write]
+ * @param {{ enforceServerClock?: boolean }} [options]
  */
 async function assertGuestSessionScope(
   db,
@@ -65,32 +85,98 @@ async function assertGuestSessionScope(
   sessionObjectId,
   now,
   session,
+  write = false,
+  { enforceServerClock = true } = {},
 ) {
   if (!identity || identity.kind !== 'guest') return;
+  const checkedAt = () => (typeof now === 'function' ? now() : now);
   const guest = await db.collection('guest_sessions').findOne(
     {
       _id: identity.guestId,
-      practiceSessionId: sessionObjectId,
-      revokedAt: { $exists: false },
+      ...(sessionObjectId && { practiceSessionId: sessionObjectId }),
     },
-    { session, projection: { status: 1, expiresAt: 1 } },
+    { session },
   );
   if (!guest) {
+    if (!sessionObjectId) throw guestExpired();
     throw new AppError({
       status: 404,
       code: 'RESOURCE_NOT_FOUND',
       message: 'Không tìm thấy phiên hợp lệ trong phạm vi lượt thử.',
     });
   }
-  if (
-    !['active', 'summary'].includes(guest.status) ||
-    (guest.expiresAt instanceof Date && guest.expiresAt <= now)
-  ) {
-    throw new AppError({
-      status: 410,
-      code: 'GUEST_EXPIRED',
-      message: 'Quyền truy cập tạm đã hết hạn.',
-    });
+  /** @type {Date | undefined} */
+  let serverDeadline;
+  if (!sessionObjectId && guest.status === 'waiting' && !guest.revokedAt) {
+    const invitation = await db.collection('invitations').findOne(
+      {
+        _id: guest.invitationId,
+        status: 'open',
+        expiresAt: { $gt: checkedAt() },
+      },
+      { session },
+    );
+    const request = await db.collection('invite_requests').findOne(
+      {
+        invitationId: guest.invitationId,
+        requesterKey: identity.actorKey,
+        status: 'pending',
+        expiresAt: { $gt: checkedAt() },
+      },
+      { session },
+    );
+    if (
+      !invitation ||
+      !request ||
+      invitation.expiresAt <= checkedAt() ||
+      request.expiresAt <= checkedAt() ||
+      (guest.expiresAt && guest.expiresAt <= checkedAt())
+    )
+      throw guestExpired();
+    const waitingDeadlines = [
+      invitation.expiresAt,
+      request.expiresAt,
+      guest.expiresAt,
+    ].filter((date) => date instanceof Date);
+    if (waitingDeadlines.length) {
+      serverDeadline = new Date(
+        Math.min(...waitingDeadlines.map((date) => date.getTime())),
+      );
+    }
+  } else {
+    const practiceDoc = await db.collection('practice_sessions').findOne(
+      {
+        _id: sessionObjectId ?? guest.practiceSessionId,
+        'members.actorKey': identity.actorKey,
+      },
+      { session, projection: { endedAt: 1 } },
+    );
+    const deadline = resolveGuestTrialDeadline(guest, practiceDoc);
+    if (
+      !practiceDoc ||
+      guest.revokedAt ||
+      !['active', 'summary'].includes(guest.status) ||
+      (guest.status === 'summary' && !deadline) ||
+      (deadline && deadline.getTime() <= checkedAt().getTime())
+    ) {
+      throw guestExpired();
+    }
+    serverDeadline = deadline;
+  }
+  if (write) {
+    const result = await db.collection('guest_sessions').updateOne(
+      {
+        _id: guest._id,
+        version: guest.version,
+        status: guest.status,
+        revokedAt: { $exists: false },
+        ...(enforceServerClock &&
+          serverDeadline && { $expr: { $lt: ['$$NOW', serverDeadline] } }),
+      },
+      { $inc: { version: 1 } },
+      { session },
+    );
+    if (!result.matchedCount) throw guestExpired();
   }
 }
 
@@ -370,6 +456,7 @@ export async function assertPairCanEnterSession({
  *   blockedKey: string,
  *   sessionId?: string,
  *   identity?: any,
+ *   getIdentity?: () => Promise<any>,
  *   idempotency?: { method: string, path: string, operationId: string, payload: unknown },
  *   now?: Date,
  *   effects?: typeof finishSessionEffects
@@ -380,12 +467,27 @@ export async function createPairBlock({
   blockedKey,
   sessionId,
   identity,
+  getIdentity,
   idempotency,
-  now = new Date(),
+  now: requestedAt,
   effects = finishSessionEffects,
 }) {
+  const now = requestedAt ?? new Date();
+  const accessNow = () => requestedAt ?? new Date();
   parseActorKey(blockerKey);
   parseActorKey(blockedKey);
+  if (
+    blockerKey.toLowerCase().startsWith('guest:') &&
+    (identity?.kind !== 'guest' ||
+      identity.actorKey !== blockerKey ||
+      `guest:${identity.guestId}` !== blockerKey)
+  ) {
+    throw new AppError({
+      status: 403,
+      code: 'FORBIDDEN',
+      message: 'Danh tính khách không khớp với bên chặn.',
+    });
+  }
   if (blockerKey === blockedKey) {
     throw new AppError({
       status: 409,
@@ -447,15 +549,19 @@ export async function createPairBlock({
       endedSession = null;
       blockDoc = null;
       const db = await connectDatabase();
+      const activeIdentity = await recheckActorIdentity(identity, getIdentity);
+
+      await assertGuestSessionScope(
+        db,
+        activeIdentity,
+        validatedSessionObjectId,
+        accessNow,
+        session,
+        true,
+        { enforceServerClock: requestedAt === undefined },
+      );
 
       if (validatedSessionObjectId) {
-        await assertGuestSessionScope(
-          db,
-          identity,
-          validatedSessionObjectId,
-          now,
-          session,
-        );
         const targetSession = await db.collection('practice_sessions').findOne(
           {
             _id: validatedSessionObjectId,
@@ -663,14 +769,17 @@ export async function createPairBlock({
         .collection('operation_receipts')
         .findOne(receiptKey, { session });
       if (!receipt) throw error;
+      const activeIdentity = await recheckActorIdentity(identity, getIdentity);
+      await assertGuestSessionScope(
+        db,
+        activeIdentity,
+        validatedSessionObjectId,
+        accessNow,
+        session,
+        true,
+        { enforceServerClock: requestedAt === undefined },
+      );
       if (validatedSessionObjectId) {
-        await assertGuestSessionScope(
-          db,
-          identity,
-          validatedSessionObjectId,
-          now,
-          session,
-        );
         const targetSession = await db.collection('practice_sessions').findOne(
           {
             _id: validatedSessionObjectId,
@@ -1063,14 +1172,16 @@ function decodeBlocksCursor(rawCursor, expectedActorKey) {
  * Lists blocks created by the caller (`GET /api/v1/me/blocks`, 07 §10).
  * Sorted by `createdAt DESC, _id DESC` with cursor pagination.
  *
- * @param {{ actorKey: string, limit?: number, cursor?: string }} input
+ * @param {{ identity: any, limit?: number, cursor?: string }} input
  */
-export async function listMyBlocks({ actorKey, limit = 20, cursor }) {
+export async function listMyBlocks({ identity, limit = 20, cursor }) {
+  const actorKey = identity.actorKey;
   parseActorKey(actorKey);
   const decoded =
     cursor !== undefined ? decodeBlocksCursor(cursor, actorKey) : null;
 
   const db = await connectDatabase();
+  await assertGuestSessionScope(db, identity, undefined, () => new Date());
   /** @type {Record<string, any>} */
   const filter = { blockerKey: actorKey };
   if (decoded) {
@@ -1161,14 +1272,17 @@ export async function listMyBlocks({ actorKey, limit = 20, cursor }) {
  * Deletes a block record owned by the caller (`DELETE /api/v1/me/blocks/:id`, 07 §10).
  * Only removes the caller's own directed block; any reverse block remains intact.
  *
- * @param {{ actorKey: string, blockId: string, operationId: string, now?: Date }} input
+ * @param {{ identity: any, getIdentity?: () => Promise<any>, blockId: string, operationId: string, now?: Date }} input
  */
 export async function deleteMyBlock({
-  actorKey,
+  identity,
+  getIdentity,
   blockId,
   operationId,
-  now = new Date(),
+  now: requestedAt,
 }) {
+  const actorKey = identity.actorKey;
+  const now = requestedAt ?? new Date();
   parseActorKey(actorKey);
   if (typeof blockId !== 'string' || !ObjectId.isValid(blockId)) {
     throw new AppError({
@@ -1186,7 +1300,19 @@ export async function deleteMyBlock({
     operationId,
     payload: { id: blockObjectId.toHexString() },
     now,
-    authorize: async () => {},
+    authorize: async ({ session }) => {
+      const db = await connectDatabase();
+      const activeIdentity = await recheckActorIdentity(identity, getIdentity);
+      await assertGuestSessionScope(
+        db,
+        activeIdentity,
+        undefined,
+        () => requestedAt ?? new Date(),
+        session,
+        true,
+        { enforceServerClock: requestedAt === undefined },
+      );
+    },
     execute: async ({ session }) => {
       const db = await connectDatabase();
       const result = await db
@@ -1211,6 +1337,7 @@ export async function deleteMyBlock({
  *
  * @param {{
  *   identity: any,
+ *   getIdentity?: () => Promise<any>,
  *   sessionId: string,
  *   targetActorKey: string,
  *   reason: string,
@@ -1221,13 +1348,16 @@ export async function deleteMyBlock({
  */
 export async function createReport({
   identity,
+  getIdentity,
   sessionId,
   targetActorKey,
   reason,
   description,
   operationId,
-  now = new Date(),
+  now: requestedAt,
 }) {
+  const now = requestedAt ?? new Date();
+  const accessNow = () => requestedAt ?? new Date();
   const reporterKey = identity.actorKey;
   parseActorKey(reporterKey);
   parseActorKey(targetActorKey);
@@ -1266,12 +1396,18 @@ export async function createReport({
       now,
       authorize: async ({ session }) => {
         const db = await connectDatabase();
+        const activeIdentity = await recheckActorIdentity(
+          identity,
+          getIdentity,
+        );
         await assertGuestSessionScope(
           db,
-          identity,
+          activeIdentity,
           sessionObjectId,
-          now,
+          accessNow,
           session,
+          true,
+          { enforceServerClock: requestedAt === undefined },
         );
         const targetSession = await db.collection('practice_sessions').findOne(
           {

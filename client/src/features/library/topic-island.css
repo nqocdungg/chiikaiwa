@@ -77,42 +77,6 @@
   max-width: 100%;
 }
 
-.ck-topic-levels {
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
-  gap: clamp(0.15rem, 0.42vw, 0.4rem);
-}
-
-.ck-topic-levels .ck-topic-filter {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid
-    color-mix(in srgb, var(--color-brand-soft) 72%, var(--color-border));
-  border-radius: 999px;
-  background: var(--color-surface);
-  box-shadow: 0 2px #f9dee7;
-  color: var(--topic-ink);
-  font-size: 0.88rem;
-  font-weight: 800;
-  white-space: nowrap;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease;
-}
-
-.ck-topic-levels .ck-topic-filter:hover {
-  border-color: #e9a5bd;
-  background: #fbedf3;
-}
-
-.ck-topic-levels .ck-topic-filter[aria-pressed='true'] {
-  border-color: #df92b2;
-  background: #f7cbdc;
-  color: #782645;
-}
-
 .ck-topic-search {
   --search-circle: 2.75rem;
   --search-open: min(18.25rem, 100cqi);
@@ -546,7 +510,7 @@
 }
 
 @media (max-width: 80rem) {
-  .ck-topic-levels button {
+  :where(.ck-topic-island__controls) .ck-topic-levels button {
     min-width: 2.12rem;
     padding-inline: 0.42rem;
     font-size: 0.82rem;
@@ -558,7 +522,7 @@
     font-size: clamp(1.46rem, 2.45vw, 2.15rem);
   }
 
-  .ck-topic-levels button {
+  :where(.ck-topic-island__controls) .ck-topic-levels button {
     min-width: 2.02rem;
     padding-inline: 0.34rem;
   }
@@ -581,7 +545,7 @@
     column-gap: 0.35rem;
   }
 
-  .ck-topic-levels button {
+  :where(.ck-topic-island__controls) .ck-topic-levels button {
     min-width: 2.08rem;
     padding-inline: 0.34rem;
     font-size: 0.8rem;

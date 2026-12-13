@@ -382,5 +382,65 @@
     "styleVersion": "chiikaiwa",
     "width": 1254,
     "height": 1254
+  },
+  {
+    "id": "mascot_momonga_flashcard",
+    "type": "mascot",
+    "category": "momonga",
+    "label": "Momonga giơ thẻ ôn",
+    "path": "mascots/momonga-flashcard.png",
+    "tags": ["momonga", "flashcard", "học tập"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1312,
+    "height": 1199
+  },
+  {
+    "id": "mascot_kurimanju_notebook",
+    "type": "mascot",
+    "category": "kurimanju",
+    "label": "Kurimanju viết sổ",
+    "path": "mascots/kurimanju-notebook.png",
+    "tags": ["kurimanju", "sổ tay", "học tập"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "id": "mascot_chiikawa_card_stack",
+    "type": "mascot",
+    "category": "chiikawa",
+    "label": "Chiikawa xếp thẻ",
+    "path": "mascots/chiikawa-card-stack.png",
+    "tags": ["chiikawa", "flashcard", "học tập"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "id": "mascot_hachiware_show_card",
+    "type": "mascot",
+    "category": "hachiware",
+    "label": "Hachiware khoe thẻ",
+    "path": "mascots/hachiware-show-card.png",
+    "tags": ["hachiware", "flashcard", "học tập"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "id": "mascot_usagi_notebook_jump",
+    "type": "mascot",
+    "category": "usagi",
+    "label": "Usagi nhảy cùng sổ tay",
+    "path": "mascots/usagi-notebook-jump.png",
+    "tags": ["usagi", "sổ tay", "học tập"],
+    "status": "active",
+    "styleVersion": "chiikaiwa",
+    "width": 1087,
+    "height": 1447
   }
 ]

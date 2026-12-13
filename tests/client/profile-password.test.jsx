@@ -996,7 +996,7 @@ describe('FE-003 Profile, Change Password, Forgot Password & Reset Password UI',
       fireEvent.click(adminLink);
 
       const adminHeading = await screen.findByRole('heading', {
-        name: 'Khu vực quản trị',
+        name: 'Quản lý',
       });
       expect(adminHeading).toBeVisible();
       expect(adminHeading.closest('[data-screen-id="SC-19"]')).not.toBeNull();

@@ -147,6 +147,58 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     vi.restoreAllMocks();
   });
 
+  it('shows the practice frame while coordination is pending without offering search actions early', async () => {
+    /** @type {(value: ReturnType<typeof envelope>) => void} */
+    let resolveCoordination;
+    const coordination = new Promise((resolve) => {
+      resolveCoordination = resolve;
+    });
+    vi.spyOn(api, 'get').mockImplementation((path) => {
+      if (path === '/catalogs')
+        return Promise.resolve(envelope(FALLBACK_CATALOGS));
+      if (path === '/me/coordination') return coordination;
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderMatch();
+    expect(
+      screen.getByRole('heading', { name: 'Luyện nói cùng bạn' }),
+    ).toBeVisible();
+    expect(screen.getByText('Đang đồng bộ lượt luyện của bạn…')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Tìm Tomodachi' })).toBeNull();
+
+    await act(async () =>
+      resolveCoordination(envelope({ mode: 'idle', version: 1 })),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Thiết lập lượt tìm bạn' }),
+    ).toBeVisible();
+  });
+
+  it('opens criteria as a page, focuses its heading, and offers the invitation page', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/catalogs') return envelope(FALLBACK_CATALOGS);
+      if (path === '/me/coordination')
+        return envelope({ mode: 'idle', version: 1 });
+      throw new Error(`Unexpected GET ${path}`);
+    });
+
+    renderMatch();
+    const criteriaHeading = await screen.findByRole('heading', {
+      name: 'Thiết lập lượt tìm bạn',
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Luyện nói cùng bạn' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(criteriaHeading).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'Tìm Tomodachi' })).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: 'Dùng mã mời' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Phòng mã mời' }),
+    ).toBeVisible();
+  });
+
   it('submits required criteria and optional hard filters to POST /matching/searches and transitions to searching', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (path) => {
       if (path === '/catalogs') return envelope(FALLBACK_CATALOGS);
@@ -161,11 +213,11 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     renderMatch({ profile: { goal: 'dailyCommunication' } });
 
     expect(
-      await screen.findByRole('heading', { name: 'Tìm bạn luyện nói' }),
+      await screen.findByRole('heading', { name: 'Thiết lập lượt tìm bạn' }),
     ).toBeVisible();
     // Level not in profile -> start button disabled until user selects a level
     const submitBtn = await screen.findByRole('button', {
-      name: 'Bắt đầu tìm bạn',
+      name: 'Tìm Tomodachi',
     });
     expect(submitBtn).toBeDisabled();
 
@@ -174,7 +226,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: /Cho phép chênh 1 cấp/i }),
     );
-    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc bổ sung/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tùy chọn tìm bạn/i }));
     fireEvent.change(screen.getByLabelText('Quốc gia đang sinh sống'), {
       target: { value: 'VN' },
     });
@@ -184,9 +236,15 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: /Đang tìm bạn luyện/i,
+        name: /Đang tìm bạn phù hợp/i,
       }),
     ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: /Đang tìm bạn phù hợp/i }),
+      ).toHaveFocus(),
+    );
     expect(postSpy).toHaveBeenCalledWith(
       '/matching/searches',
       {
@@ -224,7 +282,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: /Đang tìm bạn luyện/i,
+        name: /Đang tìm bạn phù hợp/i,
       }),
     ).toBeVisible();
     expect(coordCalls).toBe(2);
@@ -267,7 +325,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     });
     expect(
       screen.getByRole('heading', {
-        name: /Đang tìm bạn luyện/i,
+        name: /Đang tìm bạn phù hợp/i,
       }),
     ).toBeVisible();
 
@@ -338,9 +396,15 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Đã chờ hơn 2 phút chưa có đề nghị ghép/i),
+        screen.getByRole('heading', { name: /Đã tìm hơn 2 phút/i }),
       ).toBeVisible();
     });
+
+    expect(screen.getByRole('button', { name: 'Sửa tiêu chí' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tiếp tục chờ' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Hủy tìm' })).toBeVisible();
+    expect(screen.queryByRole('timer')).toBeNull();
+    fireEvent.click(screen.getByText('Cách khác'));
 
     // First attempt to switch to invitation fails -> must NOT navigate!
     fireEvent.click(screen.getByRole('button', { name: 'Mời bằng mã' }));
@@ -359,6 +423,59 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
       '/matching/searches/req-match-01?expectedVersion=3',
     );
     expect(deleteSpy.mock.calls[1][1]?.idempotencyKey).toBe(firstKey);
+  });
+
+  it('keeps the waiting screen until the polled proposal arrives and restores criteria after expiry', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(BASE_TIME));
+    let reads = 0;
+    let releaseProposal = () => {};
+    const pending = new Promise((resolve) => {
+      releaseProposal = () => resolve(undefined);
+    });
+    vi.spyOn(api, 'get').mockImplementation(async (path, options) => {
+      const expired = Date.now() >= Date.parse(PROPOSAL_EXPIRES_AT);
+      if (path === '/catalogs') return envelope(FALLBACK_CATALOGS);
+      if (path === '/me/coordination') {
+        if (reads++ === 0) return envelope(makeSearchingCoord());
+        return envelope(
+          expired
+            ? { mode: 'idle', version: 5 }
+            : { mode: 'proposed', version: 4, resourceId: PROPOSAL_ID },
+        );
+      }
+      if (path === `/matching/proposals/${PROPOSAL_ID}`) {
+        await pending;
+        options?.signal?.throwIfAborted();
+        return envelope(
+          makeProposal({ status: expired ? 'expired' : 'pending' }),
+          new Date().toISOString(),
+        );
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+    const post = vi.spyOn(api, 'post');
+    renderMatch();
+    await act(async () => {});
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MATCH_POLL_INTERVAL_MS);
+    });
+    expect(
+      screen.getByRole('heading', { name: /Đang tìm bạn phù hợp/i }),
+    ).toBeVisible();
+    await act(async () => {
+      releaseProposal();
+    });
+    expect(screen.getByRole('button', { name: 'Đồng ý' })).toBeEnabled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Yêu cầu ghép đã hết hạn' }),
+    ).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'N3' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Tìm Tomodachi' })).toBeEnabled();
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('displays proposal without partner email, waits for partner after single accept, and enters room only after server confirms sessionId', async () => {
@@ -392,21 +509,21 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     await waitFor(() => {
       expect(screen.getByText('Minh Xuân')).toBeVisible();
     });
+    expect(
+      screen.getByRole('heading', { name: 'Đã tìm được bạn!' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     // AC 3: partner email must NEVER be rendered
     expect(screen.queryByText(/secret-partner@example\.com/i)).toBeNull();
     expect(screen.getByText(/20 phút/i)).toBeVisible();
-    // Production does not assume unapproved commonCriteria sub-schema
-    expect(
-      screen.getByText('Thỏa mãn điều kiện trình độ và bộ lọc của hai bên.'),
-    ).toBeVisible();
     expect(screen.getByRole('timer')).toBeVisible();
 
     // Accept -> only one side accepted, must NOT enter room yet
-    fireEvent.click(screen.getByRole('button', { name: 'Luyện cùng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đồng ý' }));
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Đang chờ Minh Xuân xác nhận',
+        name: 'Đang chờ đối phương xác nhận…',
       }),
     ).toBeVisible();
     expect(screen.getByText('Bạn đã đồng ý với đề nghị này.')).toBeVisible();
@@ -450,7 +567,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     await waitFor(() => {
       expect(screen.getByText('Minh Xuân')).toBeVisible();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Luyện cùng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đồng ý' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Phòng Kaiwa' }),
@@ -492,15 +609,15 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     await waitFor(() => {
       expect(screen.getByText('Minh Xuân')).toBeVisible();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Luyện cùng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đồng ý' }));
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Đề nghị ghép đã hết hạn',
+        name: 'Yêu cầu ghép đã hết hạn',
       }),
     ).toBeVisible();
     expect(
-      screen.getByText('Chưa đủ hai người xác nhận trong thời gian chờ.'),
+      screen.getByRole('heading', { name: 'Thiết lập lượt tìm bạn' }),
     ).toBeVisible();
     expect(postSpy).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
@@ -532,7 +649,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     await waitFor(() => {
       expect(screen.getByText('Minh Xuân')).toBeVisible();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
 
     expect(
       await screen.findByRole('heading', {
@@ -543,6 +660,12 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
       screen.getByText('Một bên đã bỏ qua đề nghị. Hãy thử tìm bạn khác nhé.'),
     ).toBeVisible();
     await waitFor(() => expect(postSpy).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Thiết lập lượt mới' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Thiết lập lượt tìm bạn' }),
+      ).toHaveFocus(),
+    );
   });
 
   it('switches from long-wait search to real /invitation?mode=create route and mounts InvitationDialog after cancel', async () => {
@@ -606,10 +729,11 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Đã chờ hơn 2 phút chưa có đề nghị ghép/i),
+        screen.getByRole('heading', { name: /Đã tìm hơn 2 phút/i }),
       ).toBeVisible();
     });
 
+    fireEvent.click(screen.getByText('Cách khác'));
     fireEvent.click(screen.getByRole('button', { name: 'Mời bằng mã' }));
 
     // Verifies real InvitationDialog mounted at /invitation?mode=create and created host code

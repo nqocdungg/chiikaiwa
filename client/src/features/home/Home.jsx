@@ -1,5 +1,5 @@
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
-import { Link, useNavigate, useOutletContext } from 'react-router';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { StudyScene } from '../../components/ui/StudyScene.jsx';
@@ -12,12 +12,12 @@ const activeFlows = {
     action: 'Vào lại phòng',
   },
   searching: {
-    description: 'Bạn đang trong hàng đợi tìm bạn luyện Tomodachi.',
+    description: 'Đang tìm người luyện cùng bạn.',
     action: 'Xem trạng thái',
     to: '/match',
   },
   proposed: {
-    description: 'Đã tìm thấy bạn luyện phù hợp. Đang chờ xác nhận phiên.',
+    description: 'Đã tìm được người luyện cùng. Đang chờ xác nhận.',
     action: 'Xem trạng thái',
     to: '/match',
   },
@@ -34,6 +34,7 @@ const activeFlows = {
 };
 
 export function Home() {
+  const location = useLocation();
   const navigate = useNavigate();
   const {
     coordination,
@@ -116,7 +117,7 @@ export function Home() {
             <br /> nói gì nhỉ?
           </h2>
           <p>
-            Gặp bạn luyện 1–1 và thử nói tiếng Nhật qua những tình huống đời
+            Cùng Tomodachi luyện nói tiếng Nhật 1–1 qua những tình huống đời
             thường.
           </p>
           <div className="ck-home-start">
@@ -129,7 +130,7 @@ export function Home() {
               onClick={() => navigate('/match')}
               disabled={isStartDisabled}
             >
-              Tìm bạn luyện nói
+              Tìm Tomodachi
             </Button>
             <AssetImage
               className="ck-home-start-mascot"
@@ -166,7 +167,11 @@ export function Home() {
                 size="compact"
                 className="ck-home-action"
                 leadingIcon={<StudyIcon name="join" />}
-                onClick={() => navigate('/invitation?mode=join')}
+                onClick={() =>
+                  navigate('/invitation?mode=join', {
+                    state: { invitationBackground: location },
+                  })
+                }
                 disabled={isStartDisabled}
               >
                 Nhập mã

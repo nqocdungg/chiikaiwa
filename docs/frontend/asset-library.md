@@ -80,3 +80,7 @@ Bộ scene dùng nét nâu mềm, màu pastel và nhân vật Chiikawa theo ản
 Hai mascot học tập được đăng ký trong danh mục chung: `mascot_chiikawa_quiz_study` cho bài đang làm và `mascot_hachiware_quiz_result` cho kết quả đã nộp. Tệp WebP lossless nền trong suốt nằm tại `client/src/assets/mascots/`. Sidebar gọi bằng Asset ID; số câu và tiến độ lấy từ lượt Quiz do API trả về.
 
 Flashcard dùng `mascot_flashcard_greeting` ở góc thẻ và `mascot_flashcard_rating` (chỉ khuôn mặt) trên ba nút đánh giá. Hai hình mới có nền trong suốt, tệp WebP lossless tại `client/src/assets/mascots/`. Header dùng `landmark-visible-bounds.json` để căn giữa phần pixel hữu hình của landmark, không sửa PNG đã duyệt. Khi thêm landmark, bổ sung bounds chuẩn hóa theo alpha của ảnh nếu khung trong suốt không cân đối; asset chưa có bounds giữ chế độ contain mặc định.
+
+## Mascot cho bộ thẻ cá nhân
+
+Năm hình PNG nền trong suốt tại `client/src/assets/mascots/` được đăng ký trong catalog chung để dùng qua `AssetImage`: `mascot_momonga_flashcard`, `mascot_kurimanju_notebook`, `mascot_chiikawa_card_stack`, `mascot_hachiware_show_card` và `mascot_usagi_notebook_jump`. Đây là các tư thế minh họa cho màn hình bộ riêng và thẻ thủ công; chúng không biểu thị trạng thái dữ liệu hay quyền thao tác.

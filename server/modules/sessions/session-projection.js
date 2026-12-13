@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 import { connectDatabase } from '../../persistence/database.js';
-import { sessionClocks } from './session-clock.js';
+import {
+  SELECTION_REMINDER_MS,
+  SELECTION_TIMEOUT_MS,
+  sessionClocks,
+} from './session-clock.js';
 
 const { ObjectId } = mongoose.Types;
 
@@ -51,13 +55,14 @@ export async function projectSession(doc, actorKey, at, session) {
     .find({ sessionId: doc._id }, { session })
     .sort({ slot: 1 })
     .toArray();
+  const { firstDrawRemainingMs, ...clocks } = sessionClocks(doc, at);
   /** @type {Record<string, any>} */
   const result = {
     id: String(doc._id),
     status: doc.status,
     version: doc.version,
     members,
-    ...sessionClocks(doc, at),
+    ...clocks,
     slots: cards.map((card) => ({ slot: card.slot, status: card.status })),
     screenShare: {
       state: doc.screenShare.state,
@@ -71,6 +76,16 @@ export async function projectSession(doc, actorKey, at, session) {
   for (const key of ['startedAt', 'endedAt'])
     if (doc[key]) result[key] = doc[key].toISOString();
   if (doc.deckVersionId) result.deckVersionId = String(doc.deckVersionId);
+  if (doc.status !== 'ended' && typeof firstDrawRemainingMs === 'number') {
+    if (doc.deckVersionId) result.firstDrawRemainingMs = firstDrawRemainingMs;
+    else result.firstDrawExpired = true;
+  }
+  if (
+    doc.status === 'active' &&
+    !doc.deckVersionId &&
+    clocks.selectionRemainingMs <= SELECTION_TIMEOUT_MS - SELECTION_REMINDER_MS
+  )
+    result.selectionReminderDue = true;
   const deadlines = (doc.presence ?? [])
     .filter(
       (/** @type {any} */ p) =>
@@ -105,12 +120,13 @@ export async function projectSession(doc, actorKey, at, session) {
     if (!revision) throw new Error('Missing scenario revision');
     const payload = revision.payload;
     const role = current.roleAKey === actorKey ? 'roleA' : 'roleB';
-    const translation = await db
-      .collection('scenario_translations')
-      .findOne(
-        { _id: current.scenarioVersionId },
-        { session, projection: { [role]: 1 } },
-      );
+    const translation = await db.collection('scenario_translations').findOne(
+      { _id: current.scenarioVersionId },
+      {
+        session,
+        projection: { title: 1, context: 1, objective: 1, [role]: 1 },
+      },
+    );
     result.currentCard = {
       id: String(current._id),
       scenarioVersionId: String(current.scenarioVersionId),
@@ -118,6 +134,13 @@ export async function projectSession(doc, actorKey, at, session) {
       context: payload.context,
       objective: payload.objective,
       myRole: payload[role],
+      ...(translation?.title ? { titleVietnamese: translation.title } : {}),
+      ...(translation?.context
+        ? { contextVietnamese: translation.context }
+        : {}),
+      ...(translation?.objective
+        ? { objectiveVietnamese: translation.objective }
+        : {}),
       ...(translation?.[role] ? { myRoleVietnamese: translation[role] } : {}),
       status: current.status,
     };

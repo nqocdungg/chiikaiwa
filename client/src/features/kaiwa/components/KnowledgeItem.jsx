@@ -20,7 +20,7 @@ export function KnowledgeItem({
         disabled={pending}
         onClick={() => onToggle()}
       />
-      <h3 lang="ja">{expression}</h3>
+      <h4 lang="ja">{expression}</h4>
       <span>{item.reading}</span>
       <p>{item.meaning}</p>
       {example && (

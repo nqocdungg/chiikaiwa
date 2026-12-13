@@ -2,13 +2,23 @@ html:has(.ck-dialog[open]) {
   overflow: hidden;
 }
 
-:is(.ck-auth-layout__scroll, .ck-dialog__body, .ck-dialog__layout) {
+:is(
+  .ck-scroll-region,
+  .ck-auth-layout__scroll,
+  .ck-dialog__body,
+  .ck-dialog__layout
+) {
   scrollbar-width: thin;
   scrollbar-color: rgb(223 136 171 / 24%) transparent;
 }
 
 @supports selector(::-webkit-scrollbar) {
-  :is(.ck-auth-layout__scroll, .ck-dialog__body, .ck-dialog__layout) {
+  :is(
+    .ck-scroll-region,
+    .ck-auth-layout__scroll,
+    .ck-dialog__body,
+    .ck-dialog__layout
+  ) {
     scrollbar-width: auto;
     scrollbar-color: auto;
 

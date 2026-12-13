@@ -498,8 +498,8 @@ describe('FE-002: SC-03 Home Logout Flow with Real Auth Stack', () => {
     fireEvent.click(accountBtn);
     fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
 
-    // Khi logout đang in-flight, xuất hiện màn hình loading
-    expect(screen.getByText(/Đang kiểm tra quyền truy cập/i)).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Trang chính' })).toBeVisible();
+    expect(screen.queryByText(/Đang kiểm tra quyền truy cập/i)).toBeNull();
 
     // Người dùng bấm Back quay về /profile
     await act(async () => {

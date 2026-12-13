@@ -83,9 +83,9 @@ Các object dưới đây là projection API, không phải document MongoDB. M�
 | Proposal | id, status, version, partner, commonCriteria, suggestedMinutes, expiresAt, acceptedByMe, acceptedByPartner, sessionId? |
 | Invitation | id, status, version, expiresAt, sessionId?; code chỉ trả cho host |
 | InviteRequest | id, invitationId, requester: Partner, status, version, expiresAt, sessionId? |
-| Session | id, status, version, controllerKey?, members: Partner[2], startedAt?, endedAt?, endReason?, suggestedMinutes?, activeDurationMs, selectionRemainingMs, reconnectUntil?, deckVersionId?, slots, currentCard?, pendingAction?, screenShare |
+| Session | id, status, version, controllerKey?, members: Partner[2], startedAt?, endedAt?, endReason?, suggestedMinutes?, activeDurationMs, selectionRemainingMs, selectionReminderDue?, firstDrawRemainingMs?, firstDrawExpired?, reconnectUntil?, deckVersionId?, slots, currentCard?, pendingAction?, screenShare |
 | Slot | slot: integer, status; không scenarioVersionId hoặc nội dung lá chưa bốc |
-| CurrentCard | id, scenarioVersionId, title, context, objective, myRole, status; không vai đối tác |
+| CurrentCard | id, scenarioVersionId, title, context, objective, myRole, status; titleVietnamese?, contextVietnamese?, objectiveVietnamese?, myRoleVietnamese?; không trả vai và bản dịch vai của đối tác |
 | PendingAction | id, kind, cardId, proposedBy, proposedAt; kind swapRoles/skip/completeAndNext |
 | PersonalSession | sessionId, note?, noteVersion, selfAssessment?, version |
 | Knowledge | id là định danh ổn định, versionId, type, expression, reading?, meaning, examples, isSaved |
@@ -169,13 +169,13 @@ summary chỉ dành cho phiên ended; drawnCards gồm id, scenarioVersionId, ti
 
 `deck-options` trả các bộ đang xuất bản, với `scenarioCount` là số ID tình huống phân biệt trong revision đang xuất bản. Danh sách chỉ trả dữ liệu tóm tắt của bộ. Thành viên của phiên đã kết thúc nhận `409 SESSION_ENDED`. Nếu phiên đã đến hạn kết thúc, API ghi nhận kết thúc tại mốc hết hạn trước khi trả lỗi.
 
-Chọn bộ chỉ khi cả hai kết nối, đang chọn và còn trong 60 giây hoạt động. Hết hạn kết thúc phiên. Sau chọn, server lưu ánh xạ lá úp; draw chỉ nhận slot chưa bốc, không nhận scenario ID tùy ý. Chọn/bốc yêu cầu actorKey khớp controllerKey trong điều kiện ghi cùng expectedVersion. Lấy quyền và chọn/bốc cạnh tranh trên cùng version; request cũ nhận xung đột, không tự retry trên quyền mới.
+Chọn bộ chỉ khi cả hai kết nối, đang ở bước chọn và còn trong 15 phút hoạt động của bước này. Sau 5 phút, Session có `selectionReminderDue`. Hết giờ chọn kết thúc phiên với `selection_timeout`. Khi chọn thành công, server giữ thời gian chọn còn lại, lưu ánh xạ lá úp và trả `firstDrawRemainingMs` với hạn 60 giây. Hết giờ bốc lá đầu thì xóa các lá úp và quay về bước chọn với thời gian còn lại, Session có `firstDrawExpired`. Sau lần bốc đầu, bộ được giữ đến hết phiên; draw chỉ nhận slot chưa bốc, không nhận scenario ID tùy ý. Chọn/bốc yêu cầu actorKey khớp controllerKey trong điều kiện ghi cùng expectedVersion. Lấy quyền và chọn/bốc cạnh tranh trên cùng version; request cũ nhận xung đột, không tự retry trên quyền mới.
 
 `deck-selection` trả `404 RESOURCE_NOT_FOUND` nếu ID hợp lệ về cú pháp nhưng không trỏ tới revision hiện đang xuất bản của một bộ có thể chọn mới. Quy tắc này áp dụng cả khi bộ đã ẩn, revision đã cũ hoặc ID thuộc loại học liệu khác.
 
 `control/claim` yêu cầu cả hai kết nối, phiên active và chưa hết hạn; không cần đối tác duyệt. Server lấy actor từ phiên xác thực, không nhận controllerKey trong body. Người đang giữ quyền gọi lại không chuyển cho đối tác; replay cùng Idempotency-Key không giành lại quyền đã chuyển về sau. Thiếu quyền chọn/bốc trả 403 CONTROL_REQUIRED; version cũ trả 409 VERSION_CONFLICT. Disconnect giữ controllerKey, khóa claim; reconnect không random lại.
 
-swapRoles đổi vai; skip đánh dấu bỏ qua; completeAndNext đánh dấu hoàn thành. Sau skip/complete, currentCard rỗng và người điều khiển bốc lá tiếp bằng endpoint draws. Không tự bốc hộ, không lặp lá. Chỉ một pending action; người đề nghị không tự accept. Reject giữ lá/vai. Disconnect hủy pending action, tạm dừng thao tác chung/bộ đếm chọn; nối lại không đặt lại 60 giây.
+swapRoles đổi vai; skip đánh dấu bỏ qua; completeAndNext đánh dấu hoàn thành. Sau skip/complete, currentCard rỗng và người điều khiển bốc lá tiếp bằng endpoint draws. Không tự bốc hộ, không lặp lá. Chỉ một pending action; người đề nghị không tự accept. Reject giữ lá/vai. Disconnect hủy pending action, tạm dừng thao tác chung và đồng hồ chọn bộ hoặc bốc lá đầu; nối lại giữ thời gian còn lại.
 
 Media token có hạn 10 phút, không vượt deadline quyền hiện hành. Hạn token chỉ giới hạn kết nối, không đặt giới hạn cuộc gọi. Quyền kết thúc/khóa/chặn được thực thi bằng thu hồi LiveKit, không chờ token hết hạn. Backend không công nhận client tự khai connected; hiện diện lấy từ webhook/đối chiếu LiveKit. Mất liên lạc lúc preparing hoặc đang gọi có thời gian phục hồi tối đa 5 phút; quá hạn không hồi sinh phiên.
 

@@ -277,10 +277,16 @@ it('backs up and switches the live catalog while preserving revisions and user d
   const a = await projectSession(session, SESSION_ACTORS[0], at);
   const b = await projectSession(session, SESSION_ACTORS[1], at);
   expect(a.currentCard).toMatchObject({
+    titleVietnamese: translation?.title,
+    contextVietnamese: translation?.context,
+    objectiveVietnamese: translation?.objective,
     myRole: scenario.payload.roleA,
     myRoleVietnamese: translation?.roleA,
   });
   expect(b.currentCard).toMatchObject({
+    titleVietnamese: translation?.title,
+    contextVietnamese: translation?.context,
+    objectiveVietnamese: translation?.objective,
     myRole: scenario.payload.roleB,
     myRoleVietnamese: translation?.roleB,
   });

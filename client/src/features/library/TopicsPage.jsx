@@ -179,7 +179,6 @@ function TopicCatalog({ isTrial, sessionId }) {
         {!isTrial && (
           <TopicCatalogControls
             level={level}
-            levels={levels}
             query={query}
             onChange={changeFilters}
           />

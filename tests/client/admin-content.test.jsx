@@ -153,9 +153,12 @@ describe('FE-011 / FE-012 Admin SC-19 Content Management', () => {
     expect(screen.queryByText(/Về trang người học/i)).toBeNull();
 
     // Load next cursor page
-    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
     expect(await screen.findByText('Gọi đồ uống nóng')).toBeVisible();
 
+    expect(screen.queryByText('Ở quán cà phê')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Trước' }));
+    expect(await screen.findByText('Ở quán cà phê')).toBeVisible();
     // Switch kind to scenario -> disables level filter and queries without cursor/level
     fireEvent.change(screen.getByLabelText('Loại học liệu'), {
       target: { value: 'scenario' },
@@ -169,6 +172,28 @@ describe('FE-011 / FE-012 Admin SC-19 Content Management', () => {
     });
     expect(screen.getByLabelText('Trình độ (Bộ chủ đề)')).toBeDisabled();
     expect(screen.queryByText('Ở quán cà phê')).toBeNull();
+  });
+
+  it('keeps the current page on a failed transition and retries its cursor', async () => {
+    const list = {
+      items: [{ id: 'one', kind: 'deck', title: 'Trang đầu' }],
+      nextCursor: 'second',
+    };
+    const get = vi
+      .spyOn(api, 'get')
+      .mockResolvedValueOnce(ok(ADMIN_ME))
+      .mockResolvedValueOnce(ok(list))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(ok({ items: [], nextCursor: null }));
+    openApp('/admin/content');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sau' }));
+    await screen.findByRole('alert');
+    expect(screen.getByText('Trang đầu')).toBeVisible();
+    expect(screen.getByText('Trang 1')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    await screen.findByText('Trang 2');
+    expect(get.mock.calls[2][0]).toBe(get.mock.calls[3][0]);
+    expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled();
   });
 
   it('ignores a late cursor response after switching filters', async () => {
@@ -201,7 +226,7 @@ describe('FE-011 / FE-012 Admin SC-19 Content Management', () => {
       });
     });
     openApp('/admin/content');
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem thêm' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sau' }));
     fireEvent.change(screen.getByLabelText('Loại học liệu'), {
       target: { value: 'scenario' },
     });
@@ -210,7 +235,7 @@ describe('FE-011 / FE-012 Admin SC-19 Content Management', () => {
       releasePage.dispatchEvent(new Event('ready'));
     });
     expect(screen.queryByText('Bộ trả về muộn')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled();
   });
 
   it.each(['draftPayload', 'publishedPayload'])(
@@ -937,6 +962,7 @@ describe('FE-011 / FE-012 Admin SC-19 Content Management', () => {
       await screen.findByText('Chưa có học liệu nào trong hệ thống.'),
     ).toBeVisible();
 
+    fireEvent.click(screen.getByRole('button', { name: /Menu tài khoản/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
     await waitFor(() => {
       expect(postSpy).toHaveBeenCalledWith('/auth/logout', {});
@@ -1124,14 +1150,17 @@ describe('FE-011 / FE-012 Admin SC-19 Content Management', () => {
     openApp('/admin/content');
     expect(await screen.findByText('Ở quán cà phê')).toBeVisible();
 
-    fireEvent.change(screen.getByLabelText('Lọc nhanh danh sách'), {
+    fireEvent.change(screen.getByLabelText('Lọc trong trang này'), {
       target: { value: 'Phở' },
     });
 
     expect(
-      screen.getByText(/Chưa có học liệu khớp từ khóa trong các trang đã tải/),
+      screen.getByText(/Chưa có học liệu khớp từ khóa trong trang này/),
     ).toBeVisible();
-    const loadMoreBtn = screen.getByRole('button', { name: 'Xem thêm' });
+    expect(
+      screen.queryByRole('button', { name: 'Tạo học liệu đầu tiên' }),
+    ).toBeNull();
+    const loadMoreBtn = screen.getByRole('button', { name: 'Sau' });
     expect(loadMoreBtn).toBeVisible();
     fireEvent.click(loadMoreBtn);
 

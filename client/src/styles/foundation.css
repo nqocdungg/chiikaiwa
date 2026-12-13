@@ -350,6 +350,30 @@
   line-height: 1;
 }
 
+.ck-avatar.ck-avatar--tone-0 {
+  border: 2px solid var(--button-primary-border);
+  background: var(--color-selected);
+  color: var(--color-accent);
+}
+
+.ck-avatar.ck-avatar--tone-1 {
+  border: 2px solid var(--color-info-text);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.ck-avatar.ck-avatar--tone-2 {
+  border: 2px solid var(--color-warning);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.ck-avatar.ck-avatar--tone-3 {
+  border: 2px solid var(--color-success);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
 .ck-avatar--32 {
   --avatar-size: 2rem;
 }

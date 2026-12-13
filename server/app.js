@@ -1,6 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
+import { waitUntil as vercelWaitUntil } from '@vercel/functions';
 
 import { readAuthEnv } from './config/env.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
@@ -12,11 +13,16 @@ import {
   createAdminUsersRouter,
 } from './modules/safety/admin-router.js';
 import { createLearnerContentRouter } from './modules/content/content-learner-router.js';
+import { createMatchingRouter } from './modules/matching/matching-router.js';
 import { createCoordinationRouter } from './modules/coordination/coordination-router.js';
 import { createAuthRouter } from './modules/identity/auth-router.js';
 import { createProfileRouter } from './modules/identity/profile-router.js';
 import { createInvitationRouter } from './modules/invitations/invitation-router.js';
 import { createSavedItemRouter } from './modules/learning/saved-item-router.js';
+import {
+  createManualCardRouter,
+  createPersonalDeckRouter,
+} from './modules/learning/personal-card-router.js';
 import { createStudyCardRouter } from './modules/learning/study-card-router.js';
 import { createQuizRouter } from './modules/quiz/quiz-router.js';
 import { createAdminStatisticsRouter } from './modules/statistics/admin-statistics-router.js';
@@ -30,6 +36,7 @@ import {
 import { createSessionPresenceConsumer } from './modules/sessions/session-lifecycle-service.js';
 import { assertPairCanEnterSession as defaultAssertPairCanEnterSession } from './modules/safety/safety-service.js';
 import { createOpenApiRouter } from './openapi.js';
+import { createMaintenanceRouter } from './modules/maintenance/maintenance-router.js';
 import { checkDatabase } from './persistence/database.js';
 
 /**
@@ -51,7 +58,7 @@ export function createApp({
   }),
   assertPairCanEnterSession = defaultAssertPairCanEnterSession,
   sendPasswordResetEmail,
-  waitUntil,
+  waitUntil = vercelWaitUntil,
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -154,6 +161,7 @@ export function createApp({
     createAuthRouter({ sendPasswordResetEmail, waitUntil }),
   );
   app.use('/api/v1', createProfileRouter());
+  app.use('/api/v1/matching', createMatchingRouter());
   app.use('/api/v1', createCoordinationRouter());
   app.use('/api/v1', createInvitationRouter({ assertPairCanEnterSession }));
 
@@ -165,9 +173,18 @@ export function createApp({
   app.use('/api/v1/admin/reports', createAdminReportsRouter());
   app.use('/api/v1', createLearnerContentRouter());
   app.use('/api/v1/me/saved-items', createSavedItemRouter());
+  app.use(
+    '/api/v1/me/decks',
+    createPersonalDeckRouter({ scheduleCleanup: waitUntil }),
+  );
+  app.use(
+    '/api/v1/me/manual-cards',
+    createManualCardRouter({ scheduleCleanup: waitUntil }),
+  );
   app.use('/api/v1', createStudyCardRouter());
   app.use('/api/v1', createQuizRouter());
   app.use('/api/v1', createSafetyRouter());
+  app.use('/api/v1/maintenance', createMaintenanceRouter());
 
   app.use((_request, response) => {
     response.status(404).json({

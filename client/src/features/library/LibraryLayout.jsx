@@ -11,7 +11,10 @@ export function LibraryLayout() {
   )?.[1];
 
   return (
-    <div className="ck-library" key={user?.id ?? guest?.sessionId ?? kind}>
+    <div
+      className={`ck-library${pathname === '/saved' ? ' ck-library--saved' : ''}`}
+      key={user?.id ?? guest?.sessionId ?? kind}
+    >
       <div className="ck-library-content">
         {versionId ? (
           <TopicStudyShell

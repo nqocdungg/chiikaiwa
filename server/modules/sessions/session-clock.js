@@ -1,5 +1,7 @@
 export const CONNECTION_TIMEOUT_MS = 300_000;
-export const SELECTION_TIMEOUT_MS = 60_000;
+export const SELECTION_TIMEOUT_MS = 15 * 60_000;
+export const SELECTION_REMINDER_MS = 5 * 60_000;
+export const FIRST_DRAW_TIMEOUT_MS = 60_000;
 
 /** @param {any} doc @param {Date} at */
 export function sessionClocks(doc, at) {
@@ -12,7 +14,30 @@ export function sessionClocks(doc, at) {
       doc.selectionRemainingMs -
         (doc.deckVersionId ? 0 : elapsed(doc.selectionRunningSince)),
     ),
+    ...(typeof doc.firstDrawRemainingMs === 'number' && {
+      firstDrawRemainingMs: Math.max(
+        0,
+        doc.firstDrawRemainingMs - elapsed(doc.firstDrawRunningSince),
+      ),
+    }),
   };
+}
+
+/** @param {any} doc */
+export function firstDrawDeadline(doc) {
+  if (doc.deckVersionId && doc.firstDrawRunningSince instanceof Date) {
+    return new Date(
+      doc.firstDrawRunningSince.getTime() + doc.firstDrawRemainingMs,
+    );
+  }
+}
+
+/** @param {any} doc @param {Date} at */
+export function resumeCardClock(doc, at) {
+  if (!doc.deckVersionId) return { selectionRunningSince: at };
+  if (typeof doc.firstDrawRemainingMs === 'number')
+    return { firstDrawRunningSince: at };
+  return {};
 }
 
 /** @param {any} doc @returns {{at: Date, reason: string} | undefined} */

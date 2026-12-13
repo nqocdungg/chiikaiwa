@@ -1,20 +1,23 @@
 /// <reference types="vite/client" />
 
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { SessionRoom } from './features/kaiwa/SessionRoom.jsx';
 import { Link, Outlet, Route, Routes, useLocation } from 'react-router';
 import { LearningLayout } from './components/layout/LearningLayout.jsx';
 import { LibraryLayout } from './features/library/LibraryLayout.jsx';
 import { SavedPage } from './features/library/SavedPage.jsx';
 import { TopicDetailPage } from './features/library/TopicDetailPage.jsx';
-import { TopicFlashcardPage } from './features/library/TopicFlashcardPage.jsx';
+import {
+  StudyPage,
+  TopicFlashcardPage,
+} from './features/library/TopicFlashcardPage.jsx';
 import { TopicQuizPage } from './features/library/TopicQuizPage.jsx';
 import { TopicsPage } from './features/library/TopicsPage.jsx';
 import {
   InvitationRoute,
   ProtectedRoute,
   PublicOnlyRoute,
-  SessionMemberRoute,
+  SessionRoute,
 } from './components/RouteGuards.jsx';
 import {
   AdminTopicCreate,
@@ -30,6 +33,7 @@ import { ResetPasswordPage } from './features/auth/ResetPasswordPage.jsx';
 import { useAuth } from './features/auth/use-auth.js';
 import { ExpiredPage } from './features/guest/ExpiredPage.jsx';
 import { Home } from './features/home/Home.jsx';
+import { HistoryPage } from './features/history/HistoryPage.jsx';
 import { InvitationDialog } from './features/invitation/InvitationDialog.jsx';
 import { activeLocationRef } from './features/home/navigation-tracker.js';
 import { Landing } from './features/landing/Landing.jsx';
@@ -39,9 +43,14 @@ import { BlockListPage } from './features/safety/BlockListPage.jsx';
 import { SessionSummaryPage } from './features/session-summary/SessionSummaryPage.jsx';
 import { AdminContentEditorPage } from './features/admin/AdminContentEditorPage.jsx';
 import { AdminContentListPage } from './features/admin/AdminContentListPage.jsx';
+import {
+  AdminOperations,
+  AdminStatistics,
+} from './features/admin/AdminOperations.jsx';
 import { AdminLayout } from './features/admin/AdminLayout.jsx';
 import { QuizEntryPage } from './features/quiz/QuizEntryPage.jsx';
 import { QuizPage } from './features/quiz/QuizPage.jsx';
+import { PersonalDecksPage } from './features/personal-decks/PersonalDecksPage.jsx';
 
 const ComponentPreview = import.meta.env.DEV
   ? lazy(() =>
@@ -99,12 +108,25 @@ function RouteShell({
  */
 export function App({ skipInitialAuthCheck = false } = {}) {
   const location = useLocation();
+  const [enteredRoomKey, setEnteredRoomKey] = useState('');
+  const onRoomReady = useCallback(
+    () => setEnteredRoomKey(location.key),
+    [location.key],
+  );
   useEffect(() => {
     activeLocationRef.current = location;
   }, [location]);
   const { pathname } = location;
 
+  const invitationBackground =
+    pathname === '/invitation'
+      ? location.state?.invitationBackground
+      : undefined;
   const isRoom = /^\/room\//u.test(pathname);
+  const roomBackground =
+    isRoom && location.key !== enteredRoomKey
+      ? location.state?.roomBackground
+      : undefined;
   if (RoomPreview && pathname === '/__dev/room') {
     return (
       <Suspense fallback={null}>
@@ -135,8 +157,8 @@ export function App({ skipInitialAuthCheck = false } = {}) {
 
   return (
     <AuthProvider skipInitialCheck={skipInitialAuthCheck}>
-      <div className={`ck-app ${isRoom ? 'ck-app--room ck-room-view' : ''}`}>
-        <Routes>
+      <div className={!isRoom || roomBackground ? 'ck-app' : undefined}>
+        <Routes location={invitationBackground ?? roomBackground}>
           {/* SC-01: Public Landing */}
           <Route path="/" element={<Landing />} />
 
@@ -164,16 +186,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             </Route>
           </Route>
 
-          <Route element={<SessionMemberRoute />}>
-            <Route
-              path="/room/:sessionId"
-              element={
-                <div className="ck-room-route">
-                  <SessionRoom />
-                </div>
-              }
-            />
-          </Route>
+          <Route path="/room/*" element={<></>} />
 
           {/* SC-15: Quiz flow (U, G) — standalone focused layout */}
           <Route element={<ProtectedRoute allowedRoles={['U', 'G']} />}>
@@ -196,14 +209,13 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             <Route element={<ProtectedRoute allowedRoles={['U']} />}>
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/match" element={<MatchPage />} />
-              <Route
-                path="/decks"
-                element={<RouteShell screenId="SC-13" title="Bộ thẻ cá nhân" />}
-              />
+              <Route path="/decks" element={<PersonalDecksPage />} />
               <Route
                 path="/history"
                 element={
-                  <RouteShell screenId="SC-16" title="Lịch sử luyện tập" />
+                  <ProtectedRoute learnerOnly>
+                    <HistoryPage />
+                  </ProtectedRoute>
                 }
               />
               <Route path="/blocks" element={<BlockListPage />} />
@@ -232,16 +244,11 @@ export function App({ skipInitialAuthCheck = false } = {}) {
                 />
                 <Route path="/saved" element={<SavedPage />} />
               </Route>
-              <Route
-                path="/study"
-                element={
-                  <RouteShell screenId="SC-14" title="Ôn tập Flashcard" />
-                }
-              />
+              <Route path="/study" element={<StudyPage />} />
             </Route>
 
-            {/* SC-07, SC-08, SC-10: Session Member routes (M) — verified with backend */}
-            <Route element={<SessionMemberRoute />}>
+            {/* SC-10: Session summary */}
+            <Route element={<SessionRoute />}>
               <Route
                 path="/sessions/:sessionId/summary"
                 element={<SessionSummaryPage />}
@@ -271,73 +278,13 @@ export function App({ skipInitialAuthCheck = false } = {}) {
               <Route path="content/:id" element={<AdminContentEditorPage />} />
               <Route
                 path="users"
-                element={
-                  <section
-                    aria-labelledby="admin-users-heading"
-                    className="ck-admin-section"
-                  >
-                    <header className="ck-admin-page-head">
-                      <div>
-                        <p className="ck-admin-eyebrow">Quản lý tài khoản</p>
-                        <h1 id="admin-users-heading" className="ck-admin-title">
-                          Danh sách tài khoản
-                        </h1>
-                        <p className="ck-admin-subtitle">
-                          Khu vực xem danh sách tài khoản và khóa/mở khóa (thuộc
-                          phạm vi task khác).
-                        </p>
-                      </div>
-                    </header>
-                  </section>
-                }
+                element={<AdminOperations key="users" users />}
               />
               <Route
                 path="reports"
-                element={
-                  <section
-                    aria-labelledby="admin-reports-heading"
-                    className="ck-admin-section"
-                  >
-                    <header className="ck-admin-page-head">
-                      <div>
-                        <p className="ck-admin-eyebrow">Quản lý an toàn</p>
-                        <h1
-                          id="admin-reports-heading"
-                          className="ck-admin-title"
-                        >
-                          Báo cáo vi phạm
-                        </h1>
-                        <p className="ck-admin-subtitle">
-                          Khu vực tiếp nhận và xử lý báo cáo (thuộc phạm vi task
-                          khác).
-                        </p>
-                      </div>
-                    </header>
-                  </section>
-                }
+                element={<AdminOperations key="reports" users={false} />}
               />
-              <Route
-                path="statistics"
-                element={
-                  <section
-                    aria-labelledby="admin-stats-heading"
-                    className="ck-admin-section"
-                  >
-                    <header className="ck-admin-page-head">
-                      <div>
-                        <p className="ck-admin-eyebrow">Vận hành hệ thống</p>
-                        <h1 id="admin-stats-heading" className="ck-admin-title">
-                          Thống kê tổng hợp
-                        </h1>
-                        <p className="ck-admin-subtitle">
-                          Số liệu tài khoản, phiên, review và quiz đã nộp (thuộc
-                          phạm vi task khác).
-                        </p>
-                      </div>
-                    </header>
-                  </section>
-                }
-              />
+              <Route path="statistics" element={<AdminStatistics />} />
             </Route>
           </Route>
 
@@ -369,6 +316,31 @@ export function App({ skipInitialAuthCheck = false } = {}) {
           </Route>
         </Routes>
       </div>
+      {invitationBackground && (
+        <Routes>
+          <Route element={<InvitationRoute />}>
+            <Route path="/invitation" element={<InvitationDialog overlay />} />
+          </Route>
+        </Routes>
+      )}
+      {isRoom && (
+        <div
+          className={`ck-app ck-app--room ck-room-view${roomBackground ? ' ck-room-overlay' : ''}`}
+        >
+          <Routes>
+            <Route element={<SessionRoute />}>
+              <Route
+                path="/room/:sessionId"
+                element={
+                  <div className="ck-room-route">
+                    <SessionRoom onRoomReady={onRoomReady} />
+                  </div>
+                }
+              />
+            </Route>
+          </Routes>
+        </div>
+      )}
     </AuthProvider>
   );
 }
