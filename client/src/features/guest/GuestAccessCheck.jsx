@@ -14,12 +14,15 @@ export function GuestAccessCheck() {
         <p>Đang xác minh quyền truy cập tạm. Nội dung đã được ẩn.</p>
         {error && (
           <>
-            <p>Không thể kiểm tra kết nối. Vui lòng thử lại.</p>
+            <p>Chưa xác minh được thời hạn. Vui lòng thử lại.</p>
             <button
               className="ck-button ck-button--primary"
               type="button"
               onClick={() => {
-                void refreshSession({ silent: true });
+                void refreshSession({
+                  silent: true,
+                  requireGuestDeadline: true,
+                });
               }}
             >
               Thử lại

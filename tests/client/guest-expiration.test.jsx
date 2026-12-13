@@ -146,6 +146,109 @@ describe('FE-025 Guest expiration UI and data isolation', () => {
     globalThis.sessionStorage.clear();
   });
 
+  it.each(['/login', '/register'])(
+    'honors a successful submission across the guest deadline on %s',
+    async (path) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(Date.parse('2026-11-30T10:14:58.000Z'));
+      vi.spyOn(api, 'get')
+        .mockResolvedValueOnce(
+          envelope(makeGuestMe(), '2026-11-30T10:14:58.000Z'),
+        )
+        .mockRejectedValue(
+          new ApiError({
+            status: 410,
+            code: 'GUEST_EXPIRED',
+            message: 'expired',
+          }),
+        );
+      /** @type {() => void} */
+      let finish = () => {};
+      const reply = new Promise((resolve) => {
+        finish = () => resolve(envelope({ user: mockLearnerMe.user }));
+      });
+      const submit = vi.spyOn(api, 'post').mockReturnValue(reply);
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+        </MemoryRouter>,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      fireEvent.change(screen.getByLabelText('Email', { exact: true }), {
+        target: { value: 'test@example.test' },
+      });
+      fireEvent.change(screen.getByLabelText('Mật khẩu', { exact: true }), {
+        target: { value: 'ValidPassword123!' },
+      });
+      if (path === '/register') {
+        fireEvent.change(screen.getByLabelText('Tên hiển thị'), {
+          target: { value: 'Học viên mới' },
+        });
+        fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), {
+          target: { value: 'ValidPassword123!' },
+        });
+      }
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: path === '/login' ? 'Đăng nhập' : 'Tạo tài khoản',
+        }),
+      );
+      expect(submit).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+      await act(async () => {
+        finish();
+      });
+      expect(
+        path === '/login'
+          ? screen.getByRole('heading', { name: 'Trang chính' })
+          : screen.getByTestId('register-success-state'),
+      ).toBeVisible();
+    },
+  );
+
+  it('keeps summary data hidden until the first deadline sync succeeds on reconnect', async () => {
+    let checks = 0;
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/auth/me') {
+        checks++;
+        if (checks === 1)
+          return envelope({
+            kind: 'guest',
+            guest: { sessionId: SESSION_ID, status: 'active' },
+          });
+        if (checks === 2)
+          throw new ApiError({
+            status: 0,
+            code: 'NETWORK_ERROR',
+            message: 'offline',
+          });
+        return envelope(makeGuestMe());
+      }
+      if (path.endsWith('/summary')) return envelope(mockSummary);
+      throw new Error('Unexpected GET ' + path);
+    });
+    render(
+      <MemoryRouter initialEntries={['/sessions/' + SESSION_ID + '/summary']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Thử lại' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByDisplayValue('Ghi chú ban đầu'),
+    ).not.toBeInTheDocument();
+    await act(async () => {
+      globalThis.dispatchEvent(new Event('online'));
+    });
+    expect(await screen.findByDisplayValue('Ghi chú ban đầu')).toBeVisible();
+    expect(checks).toBe(3);
+  });
+
   it('displays server-authoritative temporary access deadline on summary, saved, study, and quiz without extending on reload', async () => {
     vi.useFakeTimers();
     const initialNow = Date.parse('2026-11-30T10:00:00.000Z');

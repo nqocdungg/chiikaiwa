@@ -48,6 +48,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
     /** @type {string | null} */ (null),
   );
   const authRequestSeqRef = useRef(0);
+  const accountRequestSeqRef = useRef(0);
   const loginPendingRef = useRef(false);
   const kindRef = useRef(
     /** @type {'user' | 'guest' | 'unauthenticated'} */ ('unauthenticated'),
@@ -108,6 +109,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
   const invalidateSession = useCallback(
     (/** @type {string | null} */ notice = null) => {
       authRequestSeqRef.current += 1;
+      accountRequestSeqRef.current += 1;
       resetState();
       setError(null);
       setIsLoading(false);
@@ -207,10 +209,12 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
   );
 
   const checkAuth = useCallback(
-    async ({ silent = false } = {}) => {
+    async ({ silent = false, requireGuestDeadline = false } = {}) => {
+      if (requireGuestDeadline) setGuestAccessPending(true);
       const requestSeq = ++authRequestSeqRef.current;
       const startEpoch = getIdentityEpoch();
       if (!silent) {
+        accountRequestSeqRef.current += 1;
         setIsLoading(true);
         setIsCheckingAuth(true);
       }
@@ -224,6 +228,18 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
           /** @type {{kind?: string, user?: SelfUser, guest?: GuestSession}} */ (
             res.data
           );
+        if (
+          requireGuestDeadline &&
+          data?.kind === 'guest' &&
+          data.guest?.status !== 'expired' &&
+          !Number.isFinite(Date.parse(data.guest?.expiresAt ?? ''))
+        ) {
+          throw new ApiError({
+            status: 200,
+            code: 'INVALID_RESPONSE',
+            message: 'Máy chủ chưa xác nhận thời hạn học tạm.',
+          });
+        }
         applyMeResponse(data, res.epoch ?? startEpoch, res.meta?.serverTime);
       } catch (err) {
         if (requestSeq !== authRequestSeqRef.current) {
@@ -247,7 +263,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
       () => {
         setGuestAccessPending(true);
         clearPrivateCache();
-        void checkAuth({ silent: true });
+        void checkAuth({ silent: true, requireGuestDeadline: true });
       },
       Math.max(0, delay),
     );
@@ -257,7 +273,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
   useEffect(() => {
     if (!guestAccessPending) return;
     const retry = () => {
-      void checkAuth({ silent: true });
+      void checkAuth({ silent: true, requireGuestDeadline: true });
     };
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
@@ -323,13 +339,14 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
 
       loginPendingRef.current = true;
       setIsLoginPending(true);
-      const requestSeq = ++authRequestSeqRef.current;
+      authRequestSeqRef.current += 1;
+      const requestSeq = ++accountRequestSeqRef.current;
       setIsLoading(true);
       setError(null);
       setAuthNotice(null);
       try {
         const res = await api.post('/auth/login', credentials);
-        if (requestSeq !== authRequestSeqRef.current) {
+        if (requestSeq !== accountRequestSeqRef.current) {
           throw new ApiError({
             status: 409,
             code: 'AUTH_SUPERSEDED',
@@ -340,6 +357,7 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
           res.data
         );
         setGuestAccessPending(false);
+        authRequestSeqRef.current += 1;
         const loggedInUser = data.user;
         const nextStatus = loggedInUser.status ?? 'active';
         api.setCsrfToken(null);
@@ -365,14 +383,14 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
                 code: 'INTERNAL_ERROR',
                 message: 'Đăng nhập không thành công.',
               });
-        if (requestSeq === authRequestSeqRef.current) {
+        if (requestSeq === accountRequestSeqRef.current) {
           setError(apiErr);
         }
         throw apiErr;
       } finally {
         loginPendingRef.current = false;
         setIsLoginPending(false);
-        if (requestSeq === authRequestSeqRef.current) {
+        if (requestSeq === accountRequestSeqRef.current) {
           setIsLoading(false);
         }
       }
@@ -381,12 +399,13 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
   );
 
   const logout = useCallback(async () => {
-    const requestSeq = ++authRequestSeqRef.current;
+    authRequestSeqRef.current += 1;
+    const requestSeq = ++accountRequestSeqRef.current;
     setIsLoading(true);
     setError(null);
     try {
       await api.post('/auth/logout', {});
-      if (requestSeq !== authRequestSeqRef.current) {
+      if (requestSeq !== accountRequestSeqRef.current) {
         throw new ApiError({
           status: 409,
           code: 'AUTH_SUPERSEDED',
@@ -403,13 +422,13 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
               code: 'INTERNAL_ERROR',
               message: 'Đăng xuất không thành công.',
             });
-      if (requestSeq === authRequestSeqRef.current) {
+      if (requestSeq === accountRequestSeqRef.current) {
         clearPrivateCache();
         setError(apiErr);
       }
       throw apiErr;
     } finally {
-      if (requestSeq === authRequestSeqRef.current) {
+      if (requestSeq === accountRequestSeqRef.current) {
         setIsLoading(false);
       }
     }
@@ -418,13 +437,14 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
   const register = useCallback(
     /** @param {{email: string, password: string, displayName: string}} payload */
     async (payload) => {
-      const requestSeq = ++authRequestSeqRef.current;
+      authRequestSeqRef.current += 1;
+      const requestSeq = ++accountRequestSeqRef.current;
       setIsLoading(true);
       setError(null);
       setAuthNotice(null);
       try {
         const res = await api.post('/auth/register', payload);
-        if (requestSeq !== authRequestSeqRef.current) {
+        if (requestSeq !== accountRequestSeqRef.current) {
           throw new ApiError({
             status: 409,
             code: 'AUTH_SUPERSEDED',
@@ -442,12 +462,12 @@ export function AuthProvider({ children, skipInitialCheck = false }) {
                 code: 'INTERNAL_ERROR',
                 message: 'Đăng ký không thành công.',
               });
-        if (requestSeq === authRequestSeqRef.current) {
+        if (requestSeq === accountRequestSeqRef.current) {
           setError(apiErr);
         }
         throw apiErr;
       } finally {
-        if (requestSeq === authRequestSeqRef.current) {
+        if (requestSeq === accountRequestSeqRef.current) {
           setIsLoading(false);
         }
       }

@@ -112,7 +112,9 @@ export function SessionSummaryPage() {
   const loadControllerRef = useRef(/** @type {AbortController|null} */ (null));
   const writeControllerRef = useRef(/** @type {AbortController|null} */ (null));
   const [personalWritePending, setPersonalWritePending] = useState(false);
-  const syncedGuestDeadlineRef = useRef('');
+  const needsGuestDeadline = Boolean(
+    summary && kind === 'guest' && !guest?.expiresAt,
+  );
 
   const clearPrivateState = useCallback(() => {
     writeControllerRef.current = null;
@@ -160,15 +162,10 @@ export function SessionSummaryPage() {
   }
 
   useEffect(() => {
-    if (
-      kind === 'guest' &&
-      !guest?.expiresAt &&
-      syncedGuestDeadlineRef.current !== sessionId
-    ) {
-      syncedGuestDeadlineRef.current = sessionId;
-      void refreshSession({ silent: true });
+    if (needsGuestDeadline) {
+      void refreshSession({ silent: true, requireGuestDeadline: true });
     }
-  }, [guest?.expiresAt, kind, refreshSession, sessionId]);
+  }, [needsGuestDeadline, refreshSession]);
 
   const handleActionAuthError = useCallback(
     (/** @type {unknown} */ failure, /** @type {number} */ startEpoch) => {
@@ -475,7 +472,7 @@ export function SessionSummaryPage() {
     }
   }
 
-  if (pending)
+  if (pending || needsGuestDeadline)
     return (
       <p className="ck-summary-status" role="status">
         Đang tải tổng kết phiên…
