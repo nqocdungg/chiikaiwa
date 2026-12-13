@@ -36,24 +36,30 @@ function SessionRoomContent({ sessionId, onRoomReady }) {
   });
   const navigate = useNavigate();
   const location = useLocation();
-  const { invalidateSession, kind, user } = useAuth();
+  const auth = useAuth();
+  const { invalidateSession, kind, user } = auth;
   const partner = resolveSessionPartner(live.session?.members, {
     identityKey: live.media?.room.localParticipant.identity,
     kind,
     userId: user?.id,
   });
   const { savePendingNote, getPendingNote } = tools;
+  const isExpired = auth?.status === 'expired';
   useEffect(() => {
-    if (live.accessStatus !== 401) return;
+    if (live.accessStatus !== 401 || kind === 'guest') return;
     invalidateSession?.('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     navigate('/login', { replace: true, state: { from: location } });
-  }, [live.accessStatus, invalidateSession, location, navigate]);
+  }, [live.accessStatus, invalidateSession, kind, location, navigate]);
   useEffect(() => {
+    if (isExpired) {
+      navigate('/expired', { replace: true });
+      return undefined;
+    }
     if (live.session?.status !== 'ended' || (selectionTimedOut && !showSummary))
       return undefined;
     let active = true;
     void savePendingNote().then(() => {
-      if (!active) return;
+      if (!active || auth?.status === 'expired') return;
       navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`, {
         replace: true,
         state: { sessionId, ...getPendingNote() },
@@ -63,6 +69,8 @@ function SessionRoomContent({ sessionId, onRoomReady }) {
       active = false;
     };
   }, [
+    auth?.status,
+    isExpired,
     live.session?.status,
     selectionTimedOut,
     showSummary,

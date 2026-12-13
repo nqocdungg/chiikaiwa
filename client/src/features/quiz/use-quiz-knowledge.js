@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import {
   collectLibraryItems,
   readLibrary,
@@ -23,6 +24,16 @@ export function useQuizKnowledge(deckVersionId, enabled = true) {
   const [errorMessage, setErrorMessage] = useState('');
   const controllerRef = useRef(/** @type {AbortController | null} */ (null));
 
+  useEffect(() => {
+    return onClearPrivateCache(() => {
+      controllerRef.current?.abort();
+      setKnowledgeMap(new Map());
+      setSavedIds(new Set());
+      setErrorMessage('');
+      setLoading(false);
+    });
+  }, []);
+
   const load = useCallback(async () => {
     if (!deckVersionId || !enabled) {
       setLoading(false);
@@ -31,6 +42,7 @@ export function useQuizKnowledge(deckVersionId, enabled = true) {
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
+    const startEpoch = getIdentityEpoch();
 
     setLoading(true);
     setErrorMessage('');
@@ -49,7 +61,9 @@ export function useQuizKnowledge(deckVersionId, enabled = true) {
         collectLibraryItems(readSavedPage, controller.signal),
       ]);
 
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
 
       const kMap = new Map();
       for (const item of knowledgeList) {
@@ -62,7 +76,9 @@ export function useQuizKnowledge(deckVersionId, enabled = true) {
       );
       setSavedIds(sIds);
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
       if (handleLifecycle(err)) {
         return;
       }
@@ -70,7 +86,7 @@ export function useQuizKnowledge(deckVersionId, enabled = true) {
         formatQuizError(err, 'Không thể tải học liệu liên quan.'),
       );
     } finally {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
         setLoading(false);
       }
     }

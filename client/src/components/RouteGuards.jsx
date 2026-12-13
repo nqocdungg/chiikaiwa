@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation, useParams } from 'react-router';
 import { resolvePostLoginRedirect } from '../features/auth/auth-validation.js';
 import { useAuth } from '../features/auth/use-auth.js';
+import { GuestAccessCheck } from '../features/guest/GuestAccessCheck.jsx';
 import { getIdentityEpoch } from '../services/cache.js';
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/u;
@@ -37,8 +38,17 @@ export function ProtectedRoute({
   learnerOnly = false,
   children,
 }) {
-  const { kind, role, status, isLoading, isCheckingAuth } = useAuth();
+  const {
+    kind,
+    role,
+    status,
+    isLoading,
+    isCheckingAuth,
+    isGuestAccessPending,
+  } = useAuth();
   const location = useLocation();
+
+  if (isGuestAccessPending) return <GuestAccessCheck />;
 
   if (kind === 'unauthenticated' && (isCheckingAuth || isLoading)) {
     return (
@@ -105,9 +115,19 @@ export function ProtectedRoute({
 
 /** Session routes admit a known identity; each page loads its data through a membership-protected API. */
 export function SessionRoute() {
-  const { kind, role, status, guest, isLoading, isCheckingAuth } = useAuth();
+  const {
+    kind,
+    role,
+    status,
+    guest,
+    isLoading,
+    isCheckingAuth,
+    isGuestAccessPending,
+  } = useAuth();
   const { sessionId } = useParams();
   const location = useLocation();
+
+  if (isGuestAccessPending) return <GuestAccessCheck />;
 
   if (kind === 'unauthenticated' && (isCheckingAuth || isLoading)) return null;
   if (status === 'locked') return <AccountLockedNotice />;
@@ -179,7 +199,9 @@ export function PublicOnlyRoute({ children }) {
  * @param {import('react').ReactNode} [props.children]
  */
 export function InvitationRoute({ children }) {
-  const { status, isLoading, isCheckingAuth } = useAuth();
+  const { status, isLoading, isCheckingAuth, isGuestAccessPending } = useAuth();
+
+  if (isGuestAccessPending) return <GuestAccessCheck />;
 
   if (isCheckingAuth || isLoading) {
     return (

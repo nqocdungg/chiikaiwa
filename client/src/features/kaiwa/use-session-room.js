@@ -1,12 +1,20 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import { createIdempotencyKey } from '../../services/api-client.js';
+import { ApiError } from '../../services/errors.js';
+import { AuthContext } from '../auth/auth-context.js';
+import { isGuestExpiryError } from '../guest/guest-expiry.js';
 import { createMediaRoom } from './media-room.js';
 import { createScreenShare } from './screen-share.js';
 import { getMediaToken, getSession, leaveSession } from './session-api.js';
 
 /** @param {string} sessionId */
 export function useSessionRoom(sessionId) {
+  const auth = useContext(AuthContext);
+  const authRef = useRef(auth);
+  useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
   const [session, setSession] = useState(
     /** @type {import('./session-api.js').Session|null} */ (null),
   );
@@ -149,6 +157,11 @@ export function useSessionRoom(sessionId) {
           setAccessDenied(true);
           setAccessStatus(status);
           await endMedia();
+          if (isGuestExpiryError(failure, authRef.current?.kind)) {
+            authRef.current?.expireGuest?.(
+              failure instanceof ApiError ? failure : null,
+            );
+          }
         } else {
           synchronized = false;
           sharing.sync();
@@ -327,6 +340,12 @@ export function useSessionRoom(sessionId) {
         refreshRef.current();
       }
     } catch (failure) {
+      if (isGuestExpiryError(failure, authRef.current?.kind)) {
+        authRef.current?.expireGuest?.(
+          failure instanceof ApiError ? failure : null,
+        );
+        return;
+      }
       if (valid()) {
         setLeaveError(
           failure instanceof Error

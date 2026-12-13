@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Button } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
+import { ApiError } from '../../services/errors.js';
+import { AuthContext } from '../auth/auth-context.js';
+import { GuestTrialBanner } from '../guest/GuestTrialBanner.jsx';
+import { isGuestExpiryError } from '../guest/guest-expiry.js';
 import { readLibrary } from '../library/library-api.js';
 import {
   clearQuizLeaveMarker,
@@ -34,7 +38,13 @@ export function QuizLayout({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const auth = useContext(AuthContext);
+  const authRef = useRef(auth);
   const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
   const exitingRef = useRef(false);
   const [topicState, setTopicState] = useState(
     /** @type {{ id: string, title: string } | null} */ (null),
@@ -68,8 +78,13 @@ export function QuizLayout({
           setTopicState({ id: deckVersionId, title: data.title });
         }
       })
-      .catch(() => {
-        // Lỗi tải tiêu đề không được chặn làm quiz
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        const currentAuth = authRef.current;
+        if (isGuestExpiryError(err, currentAuth?.kind)) {
+          currentAuth?.expireGuest?.(err instanceof ApiError ? err : null);
+        }
+        // Lỗi tải tiêu đề khác không được chặn làm quiz
       });
 
     return () => {
@@ -146,16 +161,20 @@ export function QuizLayout({
           <span className="ck-quiz-badge">QUIZ</span>
         </div>
 
-        {typeof currentIndex === 'number' && typeof total === 'number' && (
+        {(auth?.kind === 'guest' && auth?.status === 'active') ||
+        (typeof currentIndex === 'number' && typeof total === 'number') ? (
           <div className="ck-quiz-header-right">
-            <span
-              className="ck-quiz-counter-pill"
-              aria-label={`Câu ${currentIndex + 1} trên ${total}`}
-            >
-              Câu {currentIndex + 1}/{total}
-            </span>
+            <GuestTrialBanner compact />
+            {typeof currentIndex === 'number' && typeof total === 'number' && (
+              <span
+                className="ck-quiz-counter-pill"
+                aria-label={`Câu ${currentIndex + 1} trên ${total}`}
+              >
+                Câu {currentIndex + 1}/{total}
+              </span>
+            )}
           </div>
-        )}
+        ) : null}
       </header>
 
       {typeof total === 'number' && total > 0 && (
