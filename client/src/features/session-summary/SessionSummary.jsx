@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { Avatar, Badge, Card } from '../../components/ui/surfaces.jsx';
 import { Friends } from '../../components/Friends.jsx';
+import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { libraryPath } from '../library/library-api.js';
 
 const confidenceLabels = [
@@ -36,7 +37,7 @@ function duration(milliseconds) {
   return `${minutes} phút ${String(seconds % 60).padStart(2, '0')} giây`;
 }
 
-/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, showHistoryLink?: boolean, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
+/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, personalWritePending?: boolean, showHistoryLink?: boolean, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
 export function SessionSummary({
   sessionId: propSessionId,
   summary,
@@ -45,6 +46,7 @@ export function SessionSummary({
   assessmentStatus = 'idle',
   assessmentError = '',
   noteError = '',
+  personalWritePending = false,
   onNoteChange,
   onNoteSave,
   onNoteDelete,
@@ -92,9 +94,18 @@ export function SessionSummary({
           <span aria-hidden="true">←</span> Quay lại lịch sử
         </Link>
       ) : null}
-      <header className="ck-summary-hero">
+      <header
+        className={`ck-summary-hero${hasPractice ? ' ck-summary-hero--celebration' : ''}`}
+      >
         <div className="ck-summary-art" aria-hidden="true">
-          <Friends />
+          {hasPractice ? (
+            <AssetImage
+              className="ck-summary-mascot"
+              assetId="mascot_flashcard_greeting"
+            />
+          ) : (
+            <Friends />
+          )}
         </div>
         <div className="ck-summary-hero__copy">
           <p className="ck-summary-kicker" lang="ja">
@@ -242,7 +253,11 @@ export function SessionSummary({
               <Button
                 size="compact"
                 loading={noteStatus === 'saving'}
-                disabled={noteStatus === 'saved' || noteStatus === 'conflict'}
+                disabled={
+                  personalWritePending ||
+                  noteStatus === 'saved' ||
+                  noteStatus === 'conflict'
+                }
                 onClick={onNoteSave}
               >
                 Lưu ghi chú
@@ -251,7 +266,7 @@ export function SessionSummary({
                 <Button
                   size="compact"
                   variant="ghost"
-                  disabled={noteStatus !== 'saved'}
+                  disabled={personalWritePending || noteStatus !== 'saved'}
                   onClick={onNoteDelete}
                 >
                   Xóa ghi chú
@@ -261,6 +276,7 @@ export function SessionSummary({
                 <Button
                   size="compact"
                   variant="secondary"
+                  disabled={personalWritePending}
                   onClick={onRefreshPersonal}
                 >
                   Tải version mới
@@ -303,6 +319,7 @@ export function SessionSummary({
                   <input
                     type="radio"
                     name="confidence"
+                    aria-label={`${value} sao, ${label}`}
                     value={value}
                     checked={assessment.confidence === value}
                     onChange={() =>
@@ -311,7 +328,19 @@ export function SessionSummary({
                     onFocus={() => setHoveredConfidence(value)}
                   />
                   <span className="ck-confidence-star">
-                    <Icon name="star" size={36} />
+                    <svg
+                      width="40"
+                      height="40"
+                      viewBox="0 0 32 32"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M14.7 5.1Q16 2.5 17.3 5.1L20.2 10.8 26.5 11.7Q29.4 12.1 27.3 14.2L22.8 18.6 23.9 24.9Q24.4 27.8 21.8 26.4L16 23.4 10.2 26.4Q7.6 27.8 8.1 24.9L9.2 18.6 4.7 14.2Q2.6 12.1 5.5 11.7L11.8 10.8Z" />
+                    </svg>
                   </span>
                   <strong className="ck-sr-only">{value} sao</strong>
                   <span className="ck-confidence-caption">{label}</span>
@@ -351,14 +380,20 @@ export function SessionSummary({
             variant="primary"
             loading={assessmentStatus === 'saving'}
             disabled={
-              assessment.confidence === null || assessmentStatus === 'saved'
+              personalWritePending ||
+              assessment.confidence === null ||
+              assessmentStatus === 'saved'
             }
             onClick={onAssessmentSave}
           >
             Lưu tự đánh giá
           </Button>
           {assessmentStatus === 'conflict' && (
-            <Button variant="secondary" onClick={onRefreshPersonal}>
+            <Button
+              variant="secondary"
+              disabled={personalWritePending}
+              onClick={onRefreshPersonal}
+            >
               Tải version mới
             </Button>
           )}
@@ -366,47 +401,61 @@ export function SessionSummary({
       </Card>
 
       <nav className="ck-summary-actions" aria-label="Học tiếp sau phiên">
-        {deckVersionId && (
+        <section className="ck-summary-next">
+          <h2>Tiếp tục học</h2>
           <div className="ck-summary-actions__study">
-            <Link
-              className="ck-button ck-button--secondary"
-              to={`/topics/${encodeURIComponent(deckVersionId)}`}
-            >
-              Xem chủ đề
-            </Link>
-            <Link
-              className="ck-button ck-button--primary"
-              to={`/study?scope=topic&topicVersionId=${encodeURIComponent(deckVersionId)}&mode=all`}
-            >
-              Ôn flashcard
-            </Link>
-            <Link
-              className="ck-button ck-button--secondary"
-              to={libraryPath('/quiz', {
-                deckVersionId,
-                sourceSessionId: sessionId,
-              })}
-            >
-              Luyện quiz
+            {deckVersionId && (
+              <>
+                <Link
+                  className="ck-button ck-button--secondary"
+                  to={`/topics/${encodeURIComponent(deckVersionId)}`}
+                >
+                  <Icon name="book" />
+                  Xem chủ đề
+                </Link>
+                <Link
+                  className="ck-button ck-button--primary"
+                  to={`/topics/${encodeURIComponent(deckVersionId)}/flashcard`}
+                >
+                  <Icon name="cards" />
+                  Ôn flashcard
+                </Link>
+                <Link
+                  className="ck-button ck-button--secondary"
+                  to={libraryPath('/quiz', {
+                    deckVersionId,
+                    sourceSessionId: sessionId,
+                  })}
+                >
+                  <Icon name="note" />
+                  Luyện quiz
+                </Link>
+              </>
+            )}
+            <Link className="ck-button ck-button--secondary" to="/saved">
+              <Icon name="star" />
+              Kiến thức đã lưu
             </Link>
           </div>
-        )}
+        </section>
         <div className="ck-summary-actions__other">
-          <Link className="ck-button ck-button--secondary" to="/saved">
-            Kiến thức đã lưu
-          </Link>
           {onOpenSafety ? (
-            <Button
-              variant="secondary"
-              leadingIcon={<Icon name="shield" size={18} />}
+            <button
+              type="button"
+              className="ck-summary-utility-action"
               onClick={onOpenSafety}
             >
+              <Icon name="shield" size={16} />
               Báo cáo / Chặn đối tác
-            </Button>
+            </button>
           ) : null}
-          <Button variant="ghost" onClick={onHome}>
+          <button
+            type="button"
+            className="ck-summary-utility-action"
+            onClick={onHome}
+          >
             Về trang chính
-          </Button>
+          </button>
         </div>
       </nav>
     </main>

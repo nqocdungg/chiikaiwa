@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Dialog } from '../../components/ui/Dialog.jsx';
 import { Link } from 'react-router';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { Countdown } from '../../components/ui/Countdown.jsx';
@@ -9,7 +10,7 @@ import {
   PracticePending,
 } from '../../components/ui/PracticeIntro.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
-import { Avatar, Badge } from '../../components/ui/surfaces.jsx';
+import { Avatar } from '../../components/ui/surfaces.jsx';
 import {
   isValidInvitationCode,
   normalizeInvitationCode,
@@ -153,47 +154,50 @@ function HostWaitingView({ flow }) {
 
 /** @param {{flow: ReturnType<typeof useInvitationFlow>}} props */
 function HostRequestView({ flow }) {
-  const request = flow.requests[0];
-  if (!request) return <HostWaitingView flow={flow} />;
-  const level =
-    typeof request.requester.profile?.level === 'string'
-      ? request.requester.profile.level
-      : '';
-  const isRejecting = flow.pendingAction.startsWith('reject-request');
-  const isAccepting = flow.pendingAction.startsWith('accept-request');
+  if (!flow.requests.length) return <HostWaitingView flow={flow} />;
   return (
-    <>
-      <div className="ck-invitation-request-card">
-        <Avatar name={request.requester.displayName} size={48} />
-        <div className="ck-invitation-request-card__identity">
-          <strong>{request.requester.displayName}</strong>
-          <small>
-            {[level, 'Vừa nhập mã mời'].filter(Boolean).join(' · ')}
-          </small>
-        </div>
-        <Badge tone="accent">{flow.requests.length} yêu cầu</Badge>
-      </div>
+    <div className="ck-invitation-request-list">
       <InvitationNotice notice={flow.notice} />
-      <div className="ck-invitation-actions ck-invitation-actions--split">
-        <Button
-          variant="secondary"
-          loading={isRejecting}
-          disabled={isAccepting}
-          onClick={() => void flow.respond('reject')}
-        >
-          Từ chối
-        </Button>
-        <Button
-          variant="primary"
-          loading={isAccepting}
-          disabled={isRejecting}
-          leadingIcon={<Icon name="check" />}
-          onClick={() => void flow.respond('accept')}
-        >
-          Chấp nhận
-        </Button>
-      </div>
-    </>
+      {flow.requests.map((request) => {
+        const { displayName, profile } = request.requester;
+        return (
+          <section
+            className="ck-invitation-request-card"
+            key={request.id}
+            aria-label={displayName}
+          >
+            <div className="ck-invitation-request-card__person">
+              <Avatar name={displayName} size={48} />
+              <div className="ck-invitation-request-card__identity">
+                <strong>{displayName}</strong>
+                {typeof profile?.level === 'string' && (
+                  <small>{profile.level}</small>
+                )}
+              </div>
+            </div>
+            <div className="ck-invitation-actions ck-invitation-actions--split">
+              <Button
+                variant="secondary"
+                disabled={Boolean(flow.pendingAction)}
+                loading={flow.pendingAction === 'reject-request-' + request.id}
+                onClick={() => void flow.respond(request, 'reject')}
+              >
+                Từ chối
+              </Button>
+              <Button
+                variant="primary"
+                disabled={Boolean(flow.pendingAction)}
+                loading={flow.pendingAction === 'accept-request-' + request.id}
+                leadingIcon={<Icon name="check" />}
+                onClick={() => void flow.respond(request, 'accept')}
+              >
+                Chấp nhận
+              </Button>
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -284,7 +288,8 @@ function EndedView({ flow }) {
   );
 }
 
-export function InvitationDialog() {
+/** @param {{overlay?:boolean}} props */
+export function InvitationDialog({ overlay = false } = {}) {
   const flow = useInvitationFlow();
   const inputRef = useRef(/** @type {HTMLInputElement|null} */ (null));
   const headingRef = useRef(/** @type {HTMLHeadingElement|null} */ (null));
@@ -332,7 +337,7 @@ export function InvitationDialog() {
     content = <HostWaitingView flow={flow} />;
   } else if (flow.phase === 'hostRequest') {
     eyebrow = 'Có người xin vào';
-    title = 'Một yêu cầu mới';
+    title = `${flow.requests.length} yêu cầu tham gia`;
     description = 'Chỉ một người có thể vào phòng bằng mã này.';
     content = <HostRequestView flow={flow} />;
   } else if (flow.phase === 'requestWaiting') {
@@ -360,6 +365,19 @@ export function InvitationDialog() {
     content = <EndedView flow={flow} />;
   }
 
+  if (overlay)
+    return (
+      <Dialog
+        open
+        title={title}
+        description={description}
+        onClose={flow.handleClose}
+        closeDisabled={isPending}
+        initialFocusRef={inputRef}
+      >
+        {content}
+      </Dialog>
+    );
   if (flow.kind === 'user' && flow.phase === 'loading') {
     return (
       <div className="ck-invitation-page" data-screen-id="SC-06">

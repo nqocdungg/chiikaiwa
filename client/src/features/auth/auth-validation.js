@@ -9,6 +9,7 @@ const AUTH_ROUTE_PATHS = new Set([
   '/register',
   '/forgot-password',
   '/reset-password',
+  '/expired',
 ]);
 
 /**

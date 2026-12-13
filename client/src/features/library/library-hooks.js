@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createIdempotencyKey } from '../../services/api-client.js';
+import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
+import { AuthContext } from '../auth/auth-context.js';
+import {
+  isCredentialInvalidError,
+  isGuestExpiryError,
+} from '../guest/guest-expiry.js';
 
 /**
  * @template T
@@ -8,6 +14,8 @@ import { ApiError } from '../../services/errors.js';
  * @param {boolean} [resetOnLoadChange]
  */
 export function useLibraryPage(load, resetOnLoadChange = false) {
+  const auth = useContext(AuthContext);
+  const authRef = useRef(auth);
   const [data, setData] = useState(/** @type {T[]|null} */ (null));
   const [cursor, setCursor] = useState(/** @type {string|null} */ (null));
   const [error, setError] = useState(/** @type {unknown} */ (null));
@@ -16,24 +24,61 @@ export function useLibraryPage(load, resetOnLoadChange = false) {
   const [loadedBy, setLoadedBy] = useState(() => load);
   const current = !resetOnLoadChange || loadedBy === load;
 
+  useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
+
+  useEffect(() => {
+    return onClearPrivateCache(() => {
+      request.current?.abort();
+      request.current = null;
+      setData(null);
+      setCursor(null);
+      setError(null);
+      setPending(false);
+    });
+  }, []);
+
   const fetchPage = useCallback(
     /** @param {string|null} next */
     async (next) => {
       if (request.current) return;
       const controller = new AbortController();
+      const startEpoch = getIdentityEpoch();
       request.current = controller;
       setError(null);
       setPending(true);
       try {
         const page = await load(next, controller.signal);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+          return;
+        }
         if (resetOnLoadChange) setLoadedBy(() => load);
         setData((items) =>
           next ? [...(items ?? []), ...page.items] : page.items,
         );
         setCursor(page.nextCursor ?? null);
       } catch (err) {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+          if (isGuestExpiryError(err, authRef.current?.kind)) {
+            setData(null);
+            setCursor(null);
+            authRef.current?.expireGuest?.(
+              err instanceof ApiError ? err : null,
+            );
+            return;
+          }
+          if (
+            authRef.current?.kind === 'user' &&
+            isCredentialInvalidError(err)
+          ) {
+            setData(null);
+            setCursor(null);
+            authRef.current?.invalidateSession?.(
+              'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+            );
+            return;
+          }
           if (resetOnLoadChange) setLoadedBy(() => load);
           if (!next) {
             setData(null);
@@ -44,7 +89,9 @@ export function useLibraryPage(load, resetOnLoadChange = false) {
       } finally {
         if (request.current === controller) {
           request.current = null;
-          setPending(false);
+          if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+            setPending(false);
+          }
         }
       }
     },
@@ -81,12 +128,28 @@ export function libraryError(error, fallback) {
 
 /** @param {(error: unknown) => boolean} [keepIntent] */
 export function useLibraryWrite(keepIntent) {
+  const auth = useContext(AuthContext);
+  const authRef = useRef(auth);
   const request = useRef(/** @type {AbortController|null} */ (null));
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const retry = useRef(
     /** @type {{intent: string, key: string}|null} */ (null),
   );
+
+  useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
+
+  useEffect(() => {
+    return onClearPrivateCache(() => {
+      request.current?.abort();
+      request.current = null;
+      retry.current = null;
+      setError('');
+      setPending(false);
+    });
+  }, []);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -98,6 +161,7 @@ export function useLibraryWrite(keepIntent) {
   async function write(intent, perform, refresh) {
     if (request.current) return;
     const controller = new AbortController();
+    const startEpoch = getIdentityEpoch();
     const key =
       retry.current?.intent === intent
         ? retry.current.key
@@ -109,7 +173,21 @@ export function useLibraryWrite(keepIntent) {
     try {
       await perform({ idempotencyKey: key, signal: controller.signal });
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
+      if (isGuestExpiryError(err, authRef.current?.kind)) {
+        retry.current = null;
+        authRef.current?.expireGuest?.(err instanceof ApiError ? err : null);
+        return;
+      }
+      if (authRef.current?.kind === 'user' && isCredentialInvalidError(err)) {
+        retry.current = null;
+        authRef.current?.invalidateSession?.(
+          'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+        );
+        return;
+      }
       if ((err instanceof ApiError && err.isRetryable()) || keepIntent?.(err)) {
         retry.current = { intent, key };
         setError('Chưa xác nhận được kết quả. Hãy bấm lại để thử tiếp.');
@@ -123,8 +201,12 @@ export function useLibraryWrite(keepIntent) {
         setError(libraryError(err, 'Không cập nhật được mục này.'));
       }
     } finally {
-      request.current = null;
-      if (!controller.signal.aborted) setPending(false);
+      if (request.current === controller) {
+        request.current = null;
+        if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+          setPending(false);
+        }
+      }
     }
   }
 

@@ -26,6 +26,219 @@ tags:
   - name: Admin Operations
 
 paths:
+  /me/coordination:
+    get:
+      operationId: getActorCoordination
+      security:
+        - sessionCookie: []
+        - guestCookie: []
+      responses:
+        '200':
+          description: getActorCoordination
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/MatchingCoordination' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /matching/searches:
+    post:
+      operationId: createMatchSearch
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MatchingCriteria' }
+      responses:
+        '201':
+          description: createMatchSearch
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/MatchingCoordination' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /matching/searches/{requestId}/heartbeat:
+    post:
+      operationId: renewMatchSearch
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {
+            in: path,
+            name: requestId,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: renewMatchSearch
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    {
+                      type: object,
+                      required: [leaseUntil],
+                      properties:
+                        { leaseUntil: { type: string, format: date-time } },
+                    }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /matching/searches/{requestId}:
+    delete:
+      operationId: cancelMatchSearch
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {
+            in: path,
+            name: requestId,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+        - { $ref: '#/components/parameters/ExpectedVersion' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: cancelMatchSearch
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /matching/proposals/{id}:
+    get:
+      operationId: getMatchProposal
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+      responses:
+        '200':
+          description: getMatchProposal
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/MatchingProposal' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      operationId: cancelMatchProposal
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+        - { $ref: '#/components/parameters/ExpectedVersion' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204':
+          description: cancelMatchProposal
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /matching/proposals/{id}/responses:
+    post:
+      operationId: respondToMatchProposal
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { $ref: '#/components/schemas/ObjectId' },
+          }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {
+                type: object,
+                additionalProperties: false,
+                required: [expectedVersion, decision],
+                properties:
+                  {
+                    expectedVersion: { type: integer, minimum: 0 },
+                    decision: { enum: [accept, reject] },
+                  },
+              }
+      responses:
+        '200':
+          description: respondToMatchProposal
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/MatchingProposal' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /maintenance/reconcile:
     post:
       tags: [System]
@@ -3366,6 +3579,62 @@ components:
         pattern: '^(user:)?[0-9a-fA-F]{24}$'
 
   schemas:
+    MatchingCriteria:
+      type: object
+      additionalProperties: false
+      required: [level, desiredMinutes, allowAdjacent]
+      properties:
+        level: { enum: [N5, N4, N3, N2, N1] }
+        desiredMinutes: { enum: [10, 20, 30] }
+        allowAdjacent: { type: boolean }
+        filters:
+          type: object
+          additionalProperties: false
+          properties:
+            countryCode: { type: string }
+            ageGroup: { type: string }
+            gender: { type: string }
+      example: { level: N3, desiredMinutes: 20, allowAdjacent: false }
+    MatchingCoordination:
+      type: object
+      required: [mode, version]
+      properties:
+        mode: { type: string }
+        version: { type: integer }
+        resourceId: { type: string }
+        search:
+          type: object
+          required: [criteria, requestId, queuedAt, leaseUntil]
+          properties:
+            criteria: { $ref: '#/components/schemas/MatchingCriteria' }
+            requestId: { type: string }
+            queuedAt: { type: string, format: date-time }
+            leaseUntil: { type: string, format: date-time }
+    MatchingProposal:
+      type: object
+      required:
+        [
+          id,
+          status,
+          version,
+          partner,
+          commonCriteria,
+          suggestedMinutes,
+          expiresAt,
+          acceptedByMe,
+          acceptedByPartner,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/ObjectId' }
+        status: { enum: [pending, accepted, rejected, cancelled, expired] }
+        version: { type: integer }
+        partner: { $ref: '#/components/schemas/Partner' }
+        commonCriteria: { type: object }
+        suggestedMinutes: { enum: [10, 20, 30] }
+        expiresAt: { type: string, format: date-time }
+        acceptedByMe: { type: boolean }
+        acceptedByPartner: { type: boolean }
+        sessionId: { $ref: '#/components/schemas/ObjectId' }
     SessionSelfAssessment:
       type: object
       additionalProperties: false

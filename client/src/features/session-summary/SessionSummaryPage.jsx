@@ -4,6 +4,10 @@ import { Button } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { useAuth } from '../auth/use-auth.js';
 import {
+  isCredentialInvalidError,
+  isGuestExpiryError,
+} from '../guest/guest-expiry.js';
+import {
   deleteSessionNote,
   getSessionPersonal,
   getSessionSummary,
@@ -11,6 +15,7 @@ import {
   putSessionSelfAssessment,
 } from '../kaiwa/session-learning-api.js';
 import { createIdempotencyKey } from '../../services/api-client.js';
+import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
 import { libraryPath, readLibrary } from '../library/library-api.js';
 import { SafetyActionDialog } from '../safety/SafetyActionDialog.jsx';
@@ -69,7 +74,8 @@ export function SessionSummaryPage() {
       ? carriedNote
       : null,
   );
-  const { kind, user, invalidateSession } = useAuth();
+  const { kind, guest, user, expireGuest, invalidateSession, refreshSession } =
+    useAuth();
   const [summary, setSummary] = useState(
     /** @type {import('../kaiwa/session-learning-api.js').SessionSummaryData|null} */ (
       null
@@ -103,18 +109,111 @@ export function SessionSummaryPage() {
   const assessmentRetry = useRef(
     /** @type {{intent: string, key: string}|null} */ (null),
   );
+  const loadControllerRef = useRef(/** @type {AbortController|null} */ (null));
+  const writeControllerRef = useRef(/** @type {AbortController|null} */ (null));
+  const [personalWritePending, setPersonalWritePending] = useState(false);
+  const needsGuestDeadline = Boolean(
+    summary && kind === 'guest' && !guest?.expiresAt,
+  );
+
+  const clearPrivateState = useCallback(() => {
+    writeControllerRef.current = null;
+    setPersonalWritePending(false);
+    pendingNoteRef.current = null;
+    noteRef.current = '';
+    assessmentRef.current = { confidence: null, comment: '' };
+    noteRetry.current = null;
+    assessmentRetry.current = null;
+    setSummary(null);
+    setSavedKnowledge([]);
+    setNote('');
+    setNoteStatus('saved');
+    setNoteError('');
+    setAssessment({ confidence: null, comment: '' });
+    setAssessmentStatus('idle');
+    setAssessmentError('');
+    setConfirmDelete(false);
+    setDeleting(false);
+    setSafetyOpen(false);
+    setSafetyNotice('');
+  }, []);
+
+  useEffect(() => {
+    return onClearPrivateCache(() => {
+      loadControllerRef.current?.abort();
+      writeControllerRef.current?.abort();
+      clearPrivateState();
+    });
+  }, [clearPrivateState]);
+
+  useEffect(
+    () => () => {
+      writeControllerRef.current?.abort();
+      writeControllerRef.current = null;
+    },
+    [],
+  );
+
+  function finishPersonalWrite(/** @type {AbortController} */ controller) {
+    if (writeControllerRef.current === controller) {
+      writeControllerRef.current = null;
+      setPersonalWritePending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (needsGuestDeadline) {
+      void refreshSession({ silent: true, requireGuestDeadline: true });
+    }
+  }, [needsGuestDeadline, refreshSession]);
+
+  const handleActionAuthError = useCallback(
+    (/** @type {unknown} */ failure, /** @type {number} */ startEpoch) => {
+      if (startEpoch !== getIdentityEpoch()) {
+        return true;
+      }
+      if (isGuestExpiryError(failure, kind)) {
+        loadControllerRef.current?.abort();
+        writeControllerRef.current?.abort();
+        clearPrivateState();
+        expireGuest?.(failure instanceof ApiError ? failure : null);
+        navigate('/expired', { replace: true });
+        return true;
+      }
+      if (isCredentialInvalidError(failure)) {
+        loadControllerRef.current?.abort();
+        writeControllerRef.current?.abort();
+        clearPrivateState();
+        invalidateSession?.(
+          'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+        );
+        navigate('/login', { replace: true });
+        return true;
+      }
+      return false;
+    },
+    [clearPrivateState, expireGuest, invalidateSession, kind, navigate],
+  );
 
   const load = useCallback(async () => {
+    loadControllerRef.current?.abort();
     const controller = new AbortController();
+    loadControllerRef.current = controller;
+    const startEpoch = getIdentityEpoch();
     setPending(true);
     setError('');
     try {
       const data = await getSessionSummary(sessionId, controller.signal);
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
       const knowledge = await readSavedKnowledge(
         data.savedSources,
         controller.signal,
       );
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
       setSummary(data);
       setSavedKnowledge(knowledge);
       const pendingNote = pendingNoteRef.current;
@@ -139,25 +238,22 @@ export function SessionSummaryPage() {
         return;
       }
       if (!controller.signal.aborted) {
+        if (handleActionAuthError(failure, startEpoch)) {
+          return;
+        }
         const status = /** @type {{status?: number}} */ (failure)?.status;
         if (status === 403 || status === 404 || status === 410) {
           navigate('/expired', { replace: true });
           return;
         }
-        if (status === 401) {
-          invalidateSession?.(
-            'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-          );
-          navigate('/login', { replace: true });
-          return;
-        }
         setError(message(failure, 'Không tải được tổng kết phiên.'));
       }
     } finally {
-      if (!controller.signal.aborted) setPending(false);
+      if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+        setPending(false);
+      }
     }
-    return () => controller.abort();
-  }, [invalidateSession, navigate, sessionId]);
+  }, [handleActionAuthError, navigate, sessionId]);
 
   useEffect(() => {
     let stopped = false;
@@ -166,11 +262,17 @@ export function SessionSummaryPage() {
     });
     return () => {
       stopped = true;
+      loadControllerRef.current?.abort();
     };
   }, [load]);
 
   async function saveNote() {
     if (!summary || noteStatus === 'saving') return;
+    if (writeControllerRef.current) return;
+    const controller = new AbortController();
+    writeControllerRef.current = controller;
+    setPersonalWritePending(true);
+    const startEpoch = getIdentityEpoch();
     const value = noteRef.current;
     const intent = `${summary.personal.noteVersion}:${value}`;
     const key =
@@ -185,8 +287,11 @@ export function SessionSummaryPage() {
         sessionId,
         summary.personal.noteVersion,
         value,
-        { idempotencyKey: key },
+        { idempotencyKey: key, signal: controller.signal },
       );
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
       setSummary((current) => current && { ...current, personal });
       setNoteStatus(noteRef.current === value ? 'saved' : 'draft');
       if (noteRef.current === value && pendingNoteRef.current) {
@@ -194,6 +299,12 @@ export function SessionSummaryPage() {
         navigate(location.pathname, { replace: true, state: null });
       }
     } catch (failure) {
+      if (failure instanceof DOMException && failure.name === 'AbortError') {
+        return;
+      }
+      if (handleActionAuthError(failure, startEpoch)) {
+        return;
+      }
       if (failure instanceof ApiError && failure.isRetryable())
         noteRetry.current = { intent, key };
       setNoteStatus(
@@ -206,24 +317,44 @@ export function SessionSummaryPage() {
           ? 'Ghi chú đã thay đổi ở nơi khác. Bản đang nhập vẫn được giữ.'
           : message(failure, 'Chưa lưu được ghi chú.'),
       );
+    } finally {
+      finishPersonalWrite(controller);
     }
   }
 
   async function removeNote() {
     if (!summary || deleting) return;
+    if (writeControllerRef.current) return;
+    const controller = new AbortController();
+    writeControllerRef.current = controller;
+    setPersonalWritePending(true);
+    const startEpoch = getIdentityEpoch();
     setDeleting(true);
     setNoteError('');
     try {
       await deleteSessionNote(sessionId, summary.personal.noteVersion, {
         idempotencyKey: createIdempotencyKey(),
+        signal: controller.signal,
       });
-      const personal = await getSessionPersonal(sessionId);
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
+      const personal = await getSessionPersonal(sessionId, controller.signal);
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
       setSummary((current) => current && { ...current, personal });
       noteRef.current = '';
       setNote('');
       setNoteStatus('saved');
       setConfirmDelete(false);
     } catch (failure) {
+      if (failure instanceof DOMException && failure.name === 'AbortError') {
+        return;
+      }
+      if (handleActionAuthError(failure, startEpoch)) {
+        return;
+      }
       setNoteStatus(
         failure instanceof ApiError && failure.isVersionConflict()
           ? 'conflict'
@@ -236,7 +367,10 @@ export function SessionSummaryPage() {
       );
       setConfirmDelete(false);
     } finally {
-      setDeleting(false);
+      finishPersonalWrite(controller);
+      if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
+        setDeleting(false);
+      }
     }
   }
 
@@ -247,6 +381,11 @@ export function SessionSummaryPage() {
       assessmentStatus === 'saving'
     )
       return;
+    if (writeControllerRef.current) return;
+    const controller = new AbortController();
+    writeControllerRef.current = controller;
+    setPersonalWritePending(true);
+    const startEpoch = getIdentityEpoch();
     const value = assessmentRef.current;
     const intent = `${summary.personal.version}:${value.confidence}:${value.comment}`;
     const key =
@@ -264,8 +403,11 @@ export function SessionSummaryPage() {
           confidence: /** @type {number} */ (value.confidence),
           ...(value.comment ? { comment: value.comment } : {}),
         },
-        { idempotencyKey: key },
+        { idempotencyKey: key, signal: controller.signal },
       );
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
       setSummary((current) => current && { ...current, personal });
       setAssessmentStatus(
         assessmentRef.current.confidence === value.confidence &&
@@ -274,6 +416,12 @@ export function SessionSummaryPage() {
           : 'draft',
       );
     } catch (failure) {
+      if (failure instanceof DOMException && failure.name === 'AbortError') {
+        return;
+      }
+      if (handleActionAuthError(failure, startEpoch)) {
+        return;
+      }
       if (failure instanceof ApiError && failure.isRetryable())
         assessmentRetry.current = { intent, key };
       setAssessmentStatus(
@@ -286,12 +434,22 @@ export function SessionSummaryPage() {
           ? 'Tự đánh giá đã thay đổi ở nơi khác. Nội dung đang nhập vẫn được giữ.'
           : message(failure, 'Chưa lưu được tự đánh giá.'),
       );
+    } finally {
+      finishPersonalWrite(controller);
     }
   }
 
   async function refreshPersonalVersion() {
+    if (writeControllerRef.current) return;
+    const controller = new AbortController();
+    writeControllerRef.current = controller;
+    setPersonalWritePending(true);
+    const startEpoch = getIdentityEpoch();
     try {
-      const personal = await getSessionPersonal(sessionId);
+      const personal = await getSessionPersonal(sessionId, controller.signal);
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
+        return;
+      }
       setSummary((current) => current && { ...current, personal });
       setNoteStatus((current) => (current === 'conflict' ? 'draft' : current));
       setAssessmentStatus((current) =>
@@ -300,13 +458,21 @@ export function SessionSummaryPage() {
       setNoteError('');
       setAssessmentError('');
     } catch (failure) {
+      if (failure instanceof DOMException && failure.name === 'AbortError') {
+        return;
+      }
+      if (handleActionAuthError(failure, startEpoch)) {
+        return;
+      }
       const text = message(failure, 'Chưa tải được dữ liệu mới.');
       setNoteError(text);
       setAssessmentError(text);
+    } finally {
+      finishPersonalWrite(controller);
     }
   }
 
-  if (pending)
+  if (pending || needsGuestDeadline)
     return (
       <p className="ck-summary-status" role="status">
         Đang tải tổng kết phiên…
@@ -342,6 +508,7 @@ export function SessionSummaryPage() {
         summary={summary}
         savedKnowledge={savedKnowledge}
         note={note}
+        personalWritePending={personalWritePending}
         noteStatus={noteStatus}
         noteError={noteError}
         onNoteChange={(value) => {

@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { AuthContext } from '../../client/src/features/auth/auth-context.js';
@@ -47,11 +48,12 @@ function response(data) {
   return { data, meta: { serverTime }, epoch: 0 };
 }
 
-/** @param {{kind?: 'user'|'guest'|'unauthenticated', path?: string, strict?: boolean}} [options] */
+/** @param {{kind?: 'user'|'guest'|'unauthenticated', path?: string, strict?: boolean, overlay?: boolean}} [options] */
 function renderInvitation({
   kind = 'user',
   path = '/invitation?mode=join',
   strict = false,
+  overlay = false,
 } = {}) {
   const refreshSession = vi.fn().mockResolvedValue(undefined);
   const isUser = kind === 'user';
@@ -91,7 +93,10 @@ function renderInvitation({
     <AuthContext.Provider value={value}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/invitation" element={<InvitationDialog />} />
+          <Route
+            path="/invitation"
+            element={<InvitationDialog overlay={overlay} />}
+          />
           <Route path="/room/:sessionId" element={<h1>Phòng hội thoại</h1>} />
           <Route path="/home" element={<h1>Trang chính</h1>} />
           <Route path="/" element={<h1>Landing</h1>} />
@@ -107,6 +112,12 @@ function renderInvitation({
 }
 
 describe('FE-008 invitation and guest page', () => {
+  it('keeps the code input inside the invitation dialog when opened over another page', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce(response({ mode: 'idle' }));
+    renderInvitation({ overlay: true });
+    const dialog = await screen.findByRole('dialog', { name: 'Nhập mã mời' });
+    expect(dialog).toContainElement(screen.getByLabelText('Mã mời'));
+  });
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -268,14 +279,27 @@ describe('FE-008 invitation and guest page', () => {
     expect(screen.queryByRole('heading', { name: 'Nhập mã mời' })).toBeNull();
   });
 
-  it('shows the newest pending requester and only enters the room after server acceptance', async () => {
+  it('shows both requesters and accepts the host selection even when it is second', async () => {
     const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
       if (path === '/me/coordination') {
         return response({ mode: 'inviting', resourceId: invitationId });
       }
       if (path === `/invitations/${invitationId}`) return response(invitation);
       if (String(path).includes('/requests?')) {
-        return response({ items: [inviteRequest] });
+        return response({
+          items: [
+            {
+              ...inviteRequest,
+              id: '507f1f77bcf86cd799439090',
+              version: 1,
+              requester: {
+                ...inviteRequest.requester,
+                displayName: 'Minh Anh',
+              },
+            },
+            inviteRequest,
+          ],
+        });
       }
       throw new Error(`Unexpected GET ${path}`);
     });
@@ -292,7 +316,13 @@ describe('FE-008 invitation and guest page', () => {
 
     expect(await screen.findByText('Khánh Linh')).toBeVisible();
     expect(screen.queryByText('Phòng hội thoại')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Chấp nhận' }));
+    expect(screen.getByRole('region', { name: 'Minh Anh' })).toBeVisible();
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Khánh Linh' })).getByRole(
+        'button',
+        { name: 'Chấp nhận' },
+      ),
+    );
 
     expect(await screen.findByText('Phòng hội thoại')).toBeVisible();
     expect(post).toHaveBeenCalledWith(

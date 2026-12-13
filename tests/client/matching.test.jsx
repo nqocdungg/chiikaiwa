@@ -425,6 +425,59 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     expect(deleteSpy.mock.calls[1][1]?.idempotencyKey).toBe(firstKey);
   });
 
+  it('keeps the waiting screen until the polled proposal arrives and restores criteria after expiry', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(BASE_TIME));
+    let reads = 0;
+    let releaseProposal = () => {};
+    const pending = new Promise((resolve) => {
+      releaseProposal = () => resolve(undefined);
+    });
+    vi.spyOn(api, 'get').mockImplementation(async (path, options) => {
+      const expired = Date.now() >= Date.parse(PROPOSAL_EXPIRES_AT);
+      if (path === '/catalogs') return envelope(FALLBACK_CATALOGS);
+      if (path === '/me/coordination') {
+        if (reads++ === 0) return envelope(makeSearchingCoord());
+        return envelope(
+          expired
+            ? { mode: 'idle', version: 5 }
+            : { mode: 'proposed', version: 4, resourceId: PROPOSAL_ID },
+        );
+      }
+      if (path === `/matching/proposals/${PROPOSAL_ID}`) {
+        await pending;
+        options?.signal?.throwIfAborted();
+        return envelope(
+          makeProposal({ status: expired ? 'expired' : 'pending' }),
+          new Date().toISOString(),
+        );
+      }
+      throw new Error(`Unexpected GET ${path}`);
+    });
+    const post = vi.spyOn(api, 'post');
+    renderMatch();
+    await act(async () => {});
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MATCH_POLL_INTERVAL_MS);
+    });
+    expect(
+      screen.getByRole('heading', { name: /Đang tìm bạn phù hợp/i }),
+    ).toBeVisible();
+    await act(async () => {
+      releaseProposal();
+    });
+    expect(screen.getByRole('button', { name: 'Đồng ý' })).toBeEnabled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Yêu cầu ghép đã hết hạn' }),
+    ).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'N3' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Tìm Tomodachi' })).toBeEnabled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('displays proposal without partner email, waits for partner after single accept, and enters room only after server confirms sessionId', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (path) => {
       if (path === '/catalogs') return envelope(FALLBACK_CATALOGS);
@@ -564,9 +617,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByText(
-        'Đối phương chưa xác nhận trong thời gian quy định (30 giây).',
-      ),
+      screen.getByRole('heading', { name: 'Thiết lập lượt tìm bạn' }),
     ).toBeVisible();
     expect(postSpy).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();

@@ -197,25 +197,7 @@ export function AdminContentEditorPage() {
     const startEpoch = getIdentityEpoch();
     intentRef.current = { signature: '', idempotencyKey: null };
 
-    if (isNewMode) {
-      queueMicrotask(() => {
-        if (!active || startEpoch !== getIdentityEpoch()) return;
-        const empty = createEmptyDraftForm('deck');
-        setItem(null);
-        setSelectedKind('deck');
-        setFormState(empty);
-        setBaselineJson(JSON.stringify(buildDraftPayload('deck', empty)));
-        setLoading(false);
-        setLoadError(null);
-        setFieldErrors({});
-        setBannerError(null);
-        setConflictState(null);
-        intentRef.current = { signature: '', idempotencyKey: null };
-      });
-      return () => {
-        active = false;
-      };
-    }
+    if (isNewMode) return;
 
     const loadDetail = async () => {
       if (!active) return;

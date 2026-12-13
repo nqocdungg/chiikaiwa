@@ -61,7 +61,23 @@ export class ApiError extends Error {
 
   /** @returns {boolean} */
   isGuestExpired() {
-    return this.code === 'GUEST_EXPIRED' || this.status === 410;
+    return this.code === 'GUEST_EXPIRED';
+  }
+
+  /** @returns {boolean} */
+  isResourceDeleting() {
+    return this.code === 'RESOURCE_DELETING';
+  }
+
+  /**
+   * True when credentials are missing/expired (explicitly excluding 401 INVALID_CREDENTIALS).
+   * @returns {boolean}
+   */
+  isCredentialInvalid() {
+    if (this.code === 'INVALID_CREDENTIALS') {
+      return false;
+    }
+    return this.isAuthRequired() || this.status === 401;
   }
 
   /** @returns {boolean} */

@@ -500,6 +500,51 @@ describe('BE-012 lifecycle on a real replica set', () => {
       value: [{ token: 'signed' }, { token: 'signed' }],
     });
   });
+  it('allows one member to leave while the other polls and LiveKit presence lookup fails', async () => {
+    await start();
+    let finishCheck = () => {};
+    vi.mocked(listMediaParticipants).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          finishCheck = () => reject(new Error('room service unavailable'));
+        }),
+    );
+    const polling = readSession({
+      sessionId: String(SESSION_ID),
+      getIdentity: () => identity(1),
+      now,
+    });
+    await vi.waitFor(async () =>
+      expect((await persisted())?.presenceCheck).toBeDefined(),
+    );
+    const leaving = postLeave();
+    try {
+      const stillWaiting = Symbol('leave pending');
+      expect(
+        await Promise.race([
+          leaving,
+          new Promise((resolve) => setTimeout(resolve, 150, stillWaiting)),
+        ]),
+      ).toBe(stillWaiting);
+      expect((await persisted())?.status).toBe('active');
+    } finally {
+      finishCheck();
+    }
+    await polling;
+    expect((await leaving).body.data).toMatchObject({
+      status: 'ended',
+      endReason: 'left',
+    });
+    const partner = await readSession({
+      sessionId: String(SESSION_ID),
+      getIdentity: () => identity(1),
+      now,
+    });
+    expect(partner.data).toMatchObject({ status: 'ended', endReason: 'left' });
+    expect(
+      await db.collection('actor_states').countDocuments({ mode: 'idle' }),
+    ).toBe(2);
+  });
   it('refreshes a presence snapshot invalidated by a concurrent Session write', async () => {
     const version = (await persisted())?.version;
     if (version === undefined) throw new Error('Missing fixture session');
@@ -1333,6 +1378,10 @@ describe('BE-012 lifecycle on a real replica set', () => {
       .get(`/api/v1/sessions/${SESSION_ID}`)
       .set('Cookie', `ck_session=${cookies[1]}`);
     expect(read.status).toBe(200);
+    expect(read.body.data).toMatchObject({
+      status: 'ended',
+      endReason: 'left',
+    });
     expect(read.headers['cache-control']).toBe('no-store');
   });
   it('default signed webhook route uses the real lifecycle consumer', async () => {

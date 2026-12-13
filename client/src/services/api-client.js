@@ -51,14 +51,23 @@ export function createIdempotencyKey() {
 }
 
 /**
+ * Normalizes an API path by stripping the `/api/v1` prefix and trailing slashes.
+ * @param {string} path
+ * @returns {string}
+ */
+export function normalizeApiPath(path) {
+  return new URL(path, 'http://localhost').pathname
+    .replace(/^\/api\/v1(?=\/|$)/u, '')
+    .replace(/\/+$/u, '');
+}
+
+/**
  * Checks whether an endpoint is exempt from Idempotency-Key receipt requirements according to 07 §2.2.
  * @param {string} path
  * @returns {boolean}
  */
 export function isIdempotencyExempt(path) {
-  const normalized = new URL(path, 'http://localhost').pathname
-    .replace(/^\/api\/v1(?=\/|$)/u, '')
-    .replace(/\/+$/u, '');
+  const normalized = normalizeApiPath(path);
   return IDEMPOTENCY_EXEMPT_PATHS.some((regex) => regex.test(normalized));
 }
 
@@ -75,6 +84,33 @@ export class ApiClient {
     this.csrfToken = null;
     /** @type {Promise<string> | null} */
     this.csrfPromise = null;
+    /** @type {Set<(event: { path: string, method: string, error: ApiError, epoch: number }) => void>} */
+    this.errorListeners = new Set();
+  }
+
+  /**
+   * Subscribes to non-2xx API error events before the error is thrown.
+   * @param {(event: { path: string, method: string, error: ApiError, epoch: number }) => void} listener
+   * @returns {() => void}
+   */
+  onError(listener) {
+    this.errorListeners.add(listener);
+    return () => {
+      this.errorListeners.delete(listener);
+    };
+  }
+
+  /**
+   * @param {{ path: string, method: string, error: ApiError, epoch: number }} event
+   */
+  notifyError(event) {
+    for (const listener of this.errorListeners) {
+      try {
+        listener(event);
+      } catch {
+        // Keep API error throwing deterministic even if a listener fails
+      }
+    }
   }
 
   /**
@@ -271,7 +307,7 @@ export class ApiClient {
         this.csrfToken = null;
       }
 
-      throw new ApiError({
+      const apiError = new ApiError({
         status: response.status,
         code: errorObj.code ?? `HTTP_${response.status}`,
         message:
@@ -285,6 +321,9 @@ export class ApiClient {
         retryAfter: Number.isNaN(retryAfter) ? null : retryAfter,
         idempotencyKey,
       });
+
+      this.notifyError({ path, method, error: apiError, epoch });
+      throw apiError;
     }
 
     if (!isJsonContentType || jsonParseError) {

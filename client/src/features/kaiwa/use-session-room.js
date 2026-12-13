@@ -1,12 +1,20 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import { createIdempotencyKey } from '../../services/api-client.js';
+import { ApiError } from '../../services/errors.js';
+import { AuthContext } from '../auth/auth-context.js';
+import { isGuestExpiryError } from '../guest/guest-expiry.js';
 import { createMediaRoom } from './media-room.js';
 import { createScreenShare } from './screen-share.js';
 import { getMediaToken, getSession, leaveSession } from './session-api.js';
 
 /** @param {string} sessionId */
 export function useSessionRoom(sessionId) {
+  const auth = useContext(AuthContext);
+  const authRef = useRef(auth);
+  useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
   const [session, setSession] = useState(
     /** @type {import('./session-api.js').Session|null} */ (null),
   );
@@ -19,6 +27,7 @@ export function useSessionRoom(sessionId) {
     /** @type {'token'|'transport'|'devices'|null} */ (null),
   );
   const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState('');
   const [accessDenied, setAccessDenied] = useState(false);
   const [accessStatus, setAccessStatus] = useState(
     /** @type {number|null} */ (null),
@@ -52,6 +61,7 @@ export function useSessionRoom(sessionId) {
   const leaveKey = useRef(createIdempotencyKey());
   const connectingRef = useRef(false);
   const leavingRef = useRef(false);
+  const leaveRequested = useRef(false);
   const connectionGeneration = useRef(0);
   const stopJoinTracks = useRef(/** @type {(() => void)|null} */ (null));
   useEffect(() => {
@@ -147,6 +157,11 @@ export function useSessionRoom(sessionId) {
           setAccessDenied(true);
           setAccessStatus(status);
           await endMedia();
+          if (isGuestExpiryError(failure, authRef.current?.kind)) {
+            authRef.current?.expireGuest?.(
+              failure instanceof ApiError ? failure : null,
+            );
+          }
         } else {
           synchronized = false;
           sharing.sync();
@@ -210,7 +225,7 @@ export function useSessionRoom(sessionId) {
       !session ||
       session.status === 'ended' ||
       connectingRef.current ||
-      leavingRef.current ||
+      leaveRequested.current ||
       !valid()
     ) {
       stopPending();
@@ -267,7 +282,8 @@ export function useSessionRoom(sessionId) {
       setConnectionStep('transport');
       await media.connect(result.data);
       if (!isCurrent()) {
-        await media.dispose();
+        if (!leaveRequested.current || mediaRef.current !== media)
+          await media.dispose();
         return;
       }
       if (pending.length) setConnectionStep('devices');
@@ -279,6 +295,12 @@ export function useSessionRoom(sessionId) {
       refreshRef.current();
       await publishing;
     } catch (failure) {
+      if (
+        leaveRequested.current &&
+        createdMedia &&
+        mediaRef.current === createdMedia
+      )
+        return;
       await createdMedia?.dispose();
       if (mediaRef.current === createdMedia) {
         mediaRef.current = null;
@@ -301,29 +323,37 @@ export function useSessionRoom(sessionId) {
   async function leave() {
     if (leavingRef.current || !valid()) return;
     leavingRef.current = true;
+    leaveRequested.current = true;
     connectionGeneration.current++;
     stopJoinTracks.current?.();
     setLeaving(true);
+    setLeaveError('');
     setError('');
     shareRef.current?.reset();
     setScreenShare({ action: null });
-    await mediaRef.current?.dispose();
-    mediaRef.current = null;
-    setMedia(null);
-    setMessages([]);
     try {
+      mediaRef.current?.stopLocalCapture();
+      setMessages([]);
       const result = await leaveSession(sessionId, leaveKey.current);
       if (valid() && result.epoch === scope.current.epoch) {
         acceptSessionRef.current(result.data);
         refreshRef.current();
       }
     } catch (failure) {
-      if (valid())
-        setError(
+      if (isGuestExpiryError(failure, authRef.current?.kind)) {
+        authRef.current?.expireGuest?.(
+          failure instanceof ApiError ? failure : null,
+        );
+        return;
+      }
+      if (valid()) {
+        setLeaveError(
           failure instanceof Error
             ? failure.message
             : 'Chưa xác nhận được việc rời phiên. Hãy thử lại.',
         );
+        refreshRef.current();
+      }
     } finally {
       leavingRef.current = false;
       if (valid()) {
@@ -341,6 +371,7 @@ export function useSessionRoom(sessionId) {
     connecting: connectionStep !== null,
     connectionStep,
     leaving,
+    ...(leaveError ? { leaveError } : {}),
     accessDenied,
     screenShare,
     claimScreen: () => shareRef.current?.claim(),

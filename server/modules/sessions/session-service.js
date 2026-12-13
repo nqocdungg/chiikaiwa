@@ -96,7 +96,7 @@ export async function reconcileSession(
     const reconciled = await reconcileMediaPresence(result.pending, now);
     if (reconciled.version !== result.pending.version)
       await finishSessionEffects(reconciled);
-    return reconcileSession(id, identity, now);
+    return reconcileSession(id, identity, now, { waitForPresence });
   }
   const { doc, changed } = result;
   if (changed) await finishSessionEffects(doc);
@@ -168,33 +168,45 @@ export async function leaveSession({
 }) {
   const id = sessionObjectId(sessionId);
   const identity = await getIdentity();
-  // Expiry commits independently; returning an auth error must not undo it.
-  await reconcileSession(id, identity, now);
   /** @type {any} */ let doc;
-  await runIdempotentOperation({
-    actorKey: identity.actorKey,
-    method: 'POST',
-    path: `/api/v1/sessions/${id}/leave`,
-    operationId,
-    payload: {},
-    now: now(),
-    authorize: async ({ session }) => {
-      const current = await getIdentity();
-      if (current.actorKey !== identity.actorKey)
-        throw new AppError({
-          status: 401,
-          code: 'SESSION_EXPIRED',
-          message: 'Danh tính đã thay đổi.',
-        });
-      doc = await authorizedSession(id, current, now(), session);
-    },
-    execute: async ({ session }) => {
-      doc = await reconcileSessionDeadline(doc, now(), session);
-      doc = await endSession(doc, now(), 'left', session);
-      return { resultRef: String(id), value: null };
-    },
-    replay: async () => null,
-  });
+  const presenceChanged = new Error('Presence check started during leave');
+  for (;;) {
+    // Commit deadlines before a later identity check can reject an expired guest.
+    await reconcileSession(id, identity, now, { waitForPresence: true });
+    try {
+      await runIdempotentOperation({
+        actorKey: identity.actorKey,
+        method: 'POST',
+        path: `/api/v1/sessions/${id}/leave`,
+        operationId,
+        payload: {},
+        now: now(),
+        authorize: async ({ session }) => {
+          const current = await getIdentity();
+          if (current.actorKey !== identity.actorKey)
+            throw new AppError({
+              status: 401,
+              code: 'SESSION_EXPIRED',
+              message: 'Danh tính đã thay đổi.',
+            });
+          doc = await authorizedSession(id, current, now(), session);
+        },
+        execute: async ({ session }) => {
+          if (doc.status !== 'ended' && doc.presenceCheck)
+            throw presenceChanged;
+          doc = await reconcileSessionDeadline(doc, now(), session);
+          doc = await endSession(doc, now(), 'left', session);
+          return { resultRef: String(id), value: null };
+        },
+        replay: async () => null,
+      });
+      break;
+    } catch (error) {
+      // A poll acquired the lease after reconciliation. Release the transaction
+      // before waiting, then retry the same intent and recheck membership.
+      if (error !== presenceChanged) throw error;
+    }
+  }
   await effects(doc);
   const currentIdentity = await getIdentity();
   return sessionSnapshot(id, currentIdentity, now);

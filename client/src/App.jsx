@@ -31,6 +31,7 @@ import { LogoutActionBar } from './features/auth/LogoutActionBar.jsx';
 import { RegisterPage } from './features/auth/RegisterPage.jsx';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage.jsx';
 import { useAuth } from './features/auth/use-auth.js';
+import { ExpiredPage } from './features/guest/ExpiredPage.jsx';
 import { Home } from './features/home/Home.jsx';
 import { HistoryPage } from './features/history/HistoryPage.jsx';
 import { InvitationDialog } from './features/invitation/InvitationDialog.jsx';
@@ -117,6 +118,10 @@ export function App({ skipInitialAuthCheck = false } = {}) {
   }, [location]);
   const { pathname } = location;
 
+  const invitationBackground =
+    pathname === '/invitation'
+      ? location.state?.invitationBackground
+      : undefined;
   const isRoom = /^\/room\//u.test(pathname);
   const roomBackground =
     isRoom && location.key !== enteredRoomKey
@@ -153,7 +158,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
   return (
     <AuthProvider skipInitialCheck={skipInitialAuthCheck}>
       <div className={!isRoom || roomBackground ? 'ck-app' : undefined}>
-        <Routes location={roomBackground}>
+        <Routes location={invitationBackground ?? roomBackground}>
           {/* SC-01: Public Landing */}
           <Route path="/" element={<Landing />} />
 
@@ -291,21 +296,7 @@ export function App({ skipInitialAuthCheck = false } = {}) {
             }
           >
             {/* SC-20: Expired / Notice */}
-            <Route
-              path="/expired"
-              element={
-                <RouteShell
-                  screenId="SC-20"
-                  title="Phiên làm việc đã kết thúc"
-                  description="Quyền truy cập của bạn đã hết hạn."
-                  showLogout
-                >
-                  <Link className="mt-4 inline-block underline" to="/">
-                    Về trang chủ
-                  </Link>
-                </RouteShell>
-              }
-            />
+            <Route path="/expired" element={<ExpiredPage />} />
 
             {/* 404: Not Found */}
             <Route
@@ -325,6 +316,13 @@ export function App({ skipInitialAuthCheck = false } = {}) {
           </Route>
         </Routes>
       </div>
+      {invitationBackground && (
+        <Routes>
+          <Route element={<InvitationRoute />}>
+            <Route path="/invitation" element={<InvitationDialog overlay />} />
+          </Route>
+        </Routes>
+      )}
       {isRoom && (
         <div
           className={`ck-app ck-app--room ck-room-view${roomBackground ? ' ck-room-overlay' : ''}`}

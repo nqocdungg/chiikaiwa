@@ -13,6 +13,7 @@ import {
   createAdminUsersRouter,
 } from './modules/safety/admin-router.js';
 import { createLearnerContentRouter } from './modules/content/content-learner-router.js';
+import { createMatchingRouter } from './modules/matching/matching-router.js';
 import { createCoordinationRouter } from './modules/coordination/coordination-router.js';
 import { createAuthRouter } from './modules/identity/auth-router.js';
 import { createProfileRouter } from './modules/identity/profile-router.js';
@@ -160,6 +161,7 @@ export function createApp({
     createAuthRouter({ sendPasswordResetEmail, waitUntil }),
   );
   app.use('/api/v1', createProfileRouter());
+  app.use('/api/v1/matching', createMatchingRouter());
   app.use('/api/v1', createCoordinationRouter());
   app.use('/api/v1', createInvitationRouter({ assertPairCanEnterSession }));
 

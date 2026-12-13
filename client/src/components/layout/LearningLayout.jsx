@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../../features/auth/use-auth.js';
+import { GuestTrialBanner } from '../../features/guest/GuestTrialBanner.jsx';
 import { activeLocationRef } from '../../features/home/navigation-tracker.js';
 import { useHomeCoordination } from '../../features/home/use-home-coordination.js';
 import { Button } from '../ui/controls.jsx';
@@ -16,10 +17,13 @@ export function LearningLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { pathname } = location;
-  const { kind, role, status, logout } = useAuth();
+  const { kind, role, status, logout, isGuestAccessPending } = useAuth();
   const active =
-    status === 'active' && (role === 'learner' || kind === 'guest');
+    !isGuestAccessPending &&
+    status === 'active' &&
+    (role === 'learner' || kind === 'guest');
   const isHome = /^\/home\/?$/iu.test(pathname);
+  const isInvitation = /^\/invitation\/?$/iu.test(pathname);
   const coordination = useHomeCoordination(active && isHome);
   const [previousLocation, setPreviousLocation] = useState(location);
   const [logoutNotice, setLogoutNotice] = useState(false);
@@ -78,6 +82,7 @@ export function LearningLayout() {
         />
       )}
       <main className="ck-learning-content">
+        {active && kind === 'guest' && !isInvitation && <GuestTrialBanner />}
         {active && logoutNotice && (
           <section className="mb-6 max-w-3xl mx-auto w-full" role="alert">
             <Card className="ck-home-preview">

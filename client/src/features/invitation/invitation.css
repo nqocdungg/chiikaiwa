@@ -274,15 +274,30 @@
   }
 }
 
+.ck-invitation-request-list {
+  display: grid;
+  gap: var(--space-5);
+}
+
 .ck-invitation-request-card {
-  display: flex;
-  min-height: 5.75rem;
-  align-items: center;
-  gap: 0.875rem;
-  padding: 1rem 1.125rem;
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+  padding: var(--space-4);
   border: 1px solid color-mix(in srgb, var(--color-info-text) 24%, transparent);
-  border-radius: 1.125rem;
+  border-radius: var(--radius-card);
   background: var(--color-info-bg);
+}
+
+.ck-invitation-request-card__person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ck-invitation-request-card .ck-invitation-actions {
+  margin-top: 0;
 }
 
 .ck-invitation-request-card .ck-avatar {
@@ -426,19 +441,6 @@
 
   .ck-invitation-copy {
     align-self: flex-start;
-  }
-
-  .ck-invitation-request-card {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .ck-invitation-request-card__identity {
-    width: calc(100% - 4rem);
-  }
-
-  .ck-invitation-request-card .ck-badge {
-    margin-left: 3.9rem;
   }
 
   .ck-invitation-actions > * {

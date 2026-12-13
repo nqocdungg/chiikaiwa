@@ -516,4 +516,76 @@ describe('ApiClient and cache isolation', () => {
       return true;
     });
   });
+
+  it('distinguishes 410 GUEST_EXPIRED from 410 RESOURCE_DELETING and 401 INVALID_CREDENTIALS from session expiry', () => {
+    const guestExpired = new ApiError({
+      status: 410,
+      code: 'GUEST_EXPIRED',
+      message: 'Hết quyền khách',
+    });
+    expect(guestExpired.isGuestExpired()).toBe(true);
+    expect(guestExpired.isResourceDeleting()).toBe(false);
+
+    const resourceDeleting = new ApiError({
+      status: 410,
+      code: 'RESOURCE_DELETING',
+      message: 'Tài nguyên đang xóa',
+    });
+    expect(resourceDeleting.isGuestExpired()).toBe(false);
+    expect(resourceDeleting.isResourceDeleting()).toBe(true);
+
+    const invalidCreds = new ApiError({
+      status: 401,
+      code: 'INVALID_CREDENTIALS',
+      message: 'Sai email hoặc mật khẩu',
+    });
+    expect(invalidCreds.isCredentialInvalid()).toBe(false);
+
+    const sessionExpired = new ApiError({
+      status: 401,
+      code: 'SESSION_EXPIRED',
+      message: 'Hết phiên',
+    });
+    expect(sessionExpired.isCredentialInvalid()).toBe(true);
+  });
+
+  it('notifies error listeners with path, method, ApiError, and request epoch before throwing', async () => {
+    setIdentityKey('guest:g-1');
+    const expectedEpoch = getIdentityEpoch();
+    const listener = vi.fn();
+    const unsubscribe = client.onError(listener);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 'GUEST_EXPIRED',
+              message: 'Quyền truy cập tạm của khách đã hết hạn.',
+            },
+            meta: { requestId: 'req-guest-exp' },
+          }),
+          { status: 410, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+
+    await expect(client.get('/me/saved-items')).rejects.toMatchObject({
+      status: 410,
+      code: 'GUEST_EXPIRED',
+    });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: '/me/saved-items',
+        method: 'GET',
+        epoch: expectedEpoch,
+      }),
+    );
+    expect(listener.mock.calls[0][0].error).toBeInstanceOf(ApiError);
+
+    unsubscribe();
+  });
 });

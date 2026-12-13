@@ -61,6 +61,18 @@ function setup() {
 }
 
 describe('LiveKit media adapter', () => {
+  it('stops local tracks without reporting a disconnect before leave is confirmed', async () => {
+    const { media, room } = setup();
+    media.stopLocalCapture();
+    expect(
+      room.localParticipant.trackPublications.get('mic')?.track.stop,
+    ).toHaveBeenCalledOnce();
+    await media.setDevice('microphone', true);
+    expect(room.localParticipant.setMicrophoneEnabled).not.toHaveBeenCalled();
+    expect(room.disconnect).not.toHaveBeenCalled();
+    await media.dispose();
+    expect(room.disconnect).toHaveBeenCalledOnce();
+  });
   it('requires explicit screen permission and reacts to LiveKit permission changes', () => {
     const { media, room, listeners, onChange } = setup();
     expect(media.canPublishScreen()).toBe(false);

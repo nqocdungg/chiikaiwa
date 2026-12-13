@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/controls.jsx';
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { createIdempotencyKey } from '../../services/api-client.js';
+import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
 import { QuizLayout } from './QuizLayout.jsx';
 import { QuizNavigator } from './QuizNavigator.jsx';
 import { QuizQuestionView } from './QuizQuestion.jsx';
@@ -53,6 +54,14 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
 
   useEffect(() => () => conflictReloadRef.current?.abort(), []);
 
+  const resetDraft = useCallback(() => {
+    conflictReloadRef.current?.abort();
+    dispatch(() => createQuizState());
+    setLockedAfterSubmitConflict(false);
+  }, []);
+
+  useEffect(() => onClearPrivateCache(resetDraft), [resetDraft]);
+
   const currentQuestion = quiz.questions[state.index];
   const hasDraftValue =
     !lockedAfterSubmitConflict && hasDraft(quiz, state.draft);
@@ -75,9 +84,10 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
       /** @type {AbortSignal} */ signal,
       /** @type {boolean} */ wasAlreadySubmitted,
     ) => {
+      const startEpoch = getIdentityEpoch();
       try {
         const latest = await readQuiz(quiz.id, signal);
-        if (signal.aborted) return;
+        if (signal.aborted || startEpoch !== getIdentityEpoch()) return;
         if (latest.status === 'submitted') {
           callbacksRef.current.onSubmitted(
             /** @type {QuizResult} */ (latest),
@@ -102,8 +112,8 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
               }),
         );
       } catch (readErr) {
-        if (signal.aborted) return;
-        if (handleLifecycle(readErr)) return;
+        if (signal.aborted || startEpoch !== getIdentityEpoch()) return;
+        if (handleLifecycle(readErr, resetDraft)) return;
         if (wasAlreadySubmitted) {
           setLockedAfterSubmitConflict(true);
         }
@@ -132,7 +142,7 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
         });
       }
     },
-    [handleLifecycle, quiz.id],
+    [handleLifecycle, quiz.id, resetDraft],
   );
 
   // Handle submission effect when phase is 'submitting'
@@ -141,17 +151,24 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
 
     let active = true;
     const controller = new AbortController();
+    const startEpoch = getIdentityEpoch();
     const submittedAnswers = state.intent.body.answers;
 
     submitQuiz(quiz.id, state.intent, controller.signal)
       .then((res) => {
-        if (!active) return;
+        if (!active || startEpoch !== getIdentityEpoch()) return;
         callbacksRef.current.onSubmitted(res);
       })
       .catch(async (err) => {
-        if (!active || controller.signal.aborted) return;
+        if (
+          !active ||
+          controller.signal.aborted ||
+          startEpoch !== getIdentityEpoch()
+        ) {
+          return;
+        }
 
-        if (handleLifecycle(err)) {
+        if (handleLifecycle(err, resetDraft)) {
           return;
         }
 
@@ -197,7 +214,14 @@ export function QuizRunner({ quiz, onSubmitted, onQuizUpdated }) {
       active = false;
       controller.abort();
     };
-  }, [handleLifecycle, quiz.id, state.intent, state.phase, syncAfterConflict]);
+  }, [
+    handleLifecycle,
+    quiz.id,
+    resetDraft,
+    state.intent,
+    state.phase,
+    syncAfterConflict,
+  ]);
 
   const handleAnswer = useCallback(
     (/** @type {import('./quiz-state.js').DraftAnswer} */ ans) => {
