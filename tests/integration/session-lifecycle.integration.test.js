@@ -607,6 +607,9 @@ describe('BE-012 lifecycle on a real replica set', () => {
       endReason: 'left',
       activeDurationMs: 10_000,
     });
+    expect(ended?.members).toContainEqual(
+      expect.objectContaining({ actorKey: ended?.leftByActorKey }),
+    );
     expect(ended).not.toHaveProperty('activeSince');
     expect(
       await db.collection('actor_states').countDocuments({ mode: 'idle' }),
