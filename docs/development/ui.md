@@ -81,7 +81,13 @@ Yêu cầu sản phẩm đầy đủ: [UI/UX](../design/04-ui-ux-design.md), [SR
 - Flashcard bấm trực tiếp để lật 3D theo trục dọc, hai mặt dùng chung kích thước; reduced motion chuyển mặt tức thời. Ba số hiển thị thẻ mới, đang học/học lại và thẻ review đã đến hạn trong tập chủ đề. Mở đáp án và đánh giá tiếp tục dùng vé và lịch do server cấp; chỉ đánh giá mới ghi tiến độ. Again/Hard/Good nằm ngoài thẻ, với mô tả và hạn ôn trong tên truy cập.
 - Quiz dùng sidebar chứa tiến độ và các số câu có thể chọn trực tiếp. Trước, Câu tiếp theo và Nộp bài luôn nằm ở cuối vùng câu hỏi. Nộp toàn bài một lần theo contract; kết quả cho xem từng câu, đáp án đúng, đáp án đã chọn và giải thích. Không chấm ở trình duyệt. Đáp án nháp và vị trí câu được giữ trong bộ nhớ khi chuyển giữa các tab của cùng bộ chủ đề; tải lại trang không cam kết phục hồi đáp án chưa nộp.
 
-Bố cục ưu tiên viewport desktop từ 1366 × 768. Kiến thức có chiều cao theo nội dung; Flashcard và Quiz dùng phần chiều cao còn lại dưới header, giữ điều hướng trong khung. Header giữ vị trí khi chuyển mục học, dùng landmark trên ô pastel theo trình độ; breadcrumb không lặp badge. Từ vựng/Ngữ pháp dùng một pill switch, các nút chuyển nội dung dùng hồng flat.
+Áp dụng [quy tắc responsive chung](../frontend/design-system.md#63-quy-tắc-responsive-cho-web) và [kiểm tra trên desktop, tablet và mobile](testing.md#kiểm-tra-responsive). Kiến thức có chiều cao theo nội dung. Trên desktop, Flashcard và Quiz dùng phần chiều cao còn lại dưới header, giữ điều hướng trong khung. Khi cửa sổ thấp hoặc hẹp, cho cuộn theo nội dung. Header dùng landmark trên ô pastel theo trình độ, breadcrumb không lặp badge. Từ vựng/Ngữ pháp dùng một pill switch, các nút chuyển nội dung dùng hồng flat.
+
+## Thành phần dùng chung khi học và ôn
+
+- [StudyFrame](../../client/src/features/library/StudyFrame.jsx) quản lý đường dẫn quay lại, tiêu đề và chiều cao vùng học theo header thực tế. Kho chủ đề truyền các tab học, Ôn cá nhân truyền nhãn chế độ và đường dẫn về danh sách tương ứng.
+- [LibraryKnowledge](../../client/src/features/library/LibraryParts.jsx) hiển thị từ hoặc mẫu câu, cách đọc, nghĩa và các ví dụ song ngữ nếu có. Kho chủ đề giữ nút lưu và thêm vào bộ. Danh sách đã lưu giữ loại kiến thức, xem nguồn và bỏ lưu.
+- [Flashcard](../../client/src/features/library/TopicFlashcardPage.jsx) dùng chung cho chủ đề, mục đã lưu và bộ riêng. [CSS của thẻ](../../client/src/features/library/topic-classroom.css) giới hạn chiều cao ở 34rem và dùng `cqi`, `cqb` theo khung thẻ để điều chỉnh chữ. Mặt hỏi dài hơn 10 ký tự dùng cỡ nhỏ hơn. Dưới 40rem chiều rộng thẻ, mặt đáp xếp dọc. Dưới 26rem, nhãn đứng trên nội dung. Giữ cuộn trong từng mặt với nội dung dài.
 
 ## Bộ riêng và thẻ thủ công
 

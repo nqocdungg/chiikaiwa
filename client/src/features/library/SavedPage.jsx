@@ -195,7 +195,7 @@ function SavedItems({ filter }) {
 function SavedCard({ item, onSources, remove, refresh }) {
   const { write, pending, error } = useLibraryWrite();
   return (
-    <LibraryKnowledge item={item.knowledge}>
+    <LibraryKnowledge item={item.knowledge} showType>
       <div className="ck-library-card-actions">
         <Button
           variant="ghost"

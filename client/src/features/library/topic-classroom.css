@@ -1,4 +1,4 @@
-.ck-library:has(.ck-classroom) {
+.ck-classroom {
   background: radial-gradient(ellipse at 40% 50%, #fffafa, #fff3f7);
   color: #4d1732;
 }
@@ -8,6 +8,8 @@
 .ck-classroom {
   height: calc(100dvh - var(--header-height));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   grid-template-rows: auto auto minmax(0, 1fr);
   gap: clamp(12px, 2.3vh, 26px);
   padding: 12px clamp(32px, 4.2vw, 80px) 32px;
@@ -78,6 +80,9 @@
 }
 .ck-classroom__tabs {
   display: flex;
+  flex-wrap: wrap;
+  overflow: clip;
+  overflow-clip-margin: 5px;
   gap: 10px;
   align-items: center;
 }
@@ -127,6 +132,8 @@
 }
 .ck-knowledge-tabs {
   display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   gap: 14px;
   align-self: flex-start;
   flex: none;
@@ -152,6 +159,8 @@
   grid-column: 1/-1;
 }
 .ck-knowledge-card {
+  overflow-wrap: anywhere;
+  min-width: 0;
   position: relative;
   display: grid;
   grid-template-columns: 26% minmax(0, 1fr);
@@ -369,10 +378,12 @@
   width: 100%;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) 80px;
-  gap: 20px;
-  max-height: 100%;
-  height: min(100%, 560px);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(14rem, 1fr) auto;
+  gap: 16px;
+  padding: 8px 0;
+  height: 100%;
+  overflow-y: auto;
 }
 .ck-flashcard-progress {
   width: 66%;
@@ -380,7 +391,7 @@
   display: flex;
   gap: 22px;
   align-items: center;
-  font-size: clamp(18px, 1.5vw, 26px);
+  font-size: 20px;
 }
 .ck-flashcard-progress img {
   width: 40px;
@@ -391,6 +402,7 @@
   white-space: nowrap;
 }
 .ck-flashcard-progress progress {
+  min-width: 0;
   flex: 1;
   height: 13px;
   border: 0;
@@ -411,79 +423,48 @@
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: clamp(24px, 4.5vw, 80px);
-  width: 90%;
+  width: 100%;
   margin: auto;
   min-height: 0;
   height: 100%;
 }
 .ck-flashcard-surface {
   position: relative;
+  container-type: size;
+  justify-self: center;
+  width: 100%;
+  max-width: 1000px;
+  height: 100%;
+  max-height: 34rem;
   border: 1px solid #f2accb;
   border-radius: 34px;
   background: #fffaf9;
   box-shadow: 0 4px 8px #cb7c9b25;
-  height: 100%;
-  min-height: 0;
-}
-.ck-flashcard-flip {
-  width: 100%;
-  height: 100%;
-  padding: clamp(20px, 3vw, 50px);
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  position: relative;
-  overflow: auto;
-  border-radius: inherit;
-}
-.ck-flashcard-flip > h2 {
-  margin: 0;
-  font-size: clamp(40px, 5vw, 88px);
-  line-height: 1.2;
-  font-weight: 900;
+  perspective: 1400px;
 }
 .ck-flashcard-hint {
-  font-size: 17px;
   color: #8a7095;
-  position: absolute;
-  bottom: 25px;
+  font-size: clamp(0.875rem, 2cqi, 1.125rem);
 }
 .ck-flashcard-mascot {
   position: absolute;
-  bottom: 0;
-  right: 24px;
-  width: 85px;
-  height: 85px;
+  right: 12px;
+  bottom: 8px;
+  width: min(12cqi, 24cqb);
+  aspect-ratio: 1;
   object-fit: contain;
 }
-.ck-flashcard-surface[data-face='back'] .ck-flashcard-flip {
-  flex-direction: row;
-  gap: 30px;
-  text-align: left;
-}
-.ck-flashcard-surface[data-face='back'] h2 {
-  font-size: clamp(30px, 3.5vw, 56px);
-  background: #fce6ee;
-  border-radius: 24px;
-  padding: 25px;
-  max-width: 38%;
-}
 .ck-flashcard-answer {
+  min-width: 0;
   white-space: pre-line;
-  font-size: clamp(17px, 1.5vw, 25px);
-  line-height: 1.65;
+  font-size: clamp(1.125rem, min(4cqi, 7cqb), 2rem);
+  line-height: 1.45;
 }
 .ck-flashcard-footer {
   display: grid;
   align-items: center;
   justify-items: center;
-  min-height: 80px;
+  min-height: 64px;
 }
 .ck-flashcard-counts {
   display: flex;
@@ -594,6 +575,7 @@
 }
 .ck-topic-quiz-sidebar {
   display: flex;
+  overflow: auto;
   flex-direction: column;
   position: relative;
   min-height: 0;
@@ -746,6 +728,7 @@
 }
 .ck-classroom .ck-quiz-question {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-content: start;
   gap: clamp(14px, 2.5vh, 26px);
@@ -944,10 +927,10 @@
 }
 
 .ck-flashcard-reading {
-  font-size: clamp(22px, 2vw, 34px);
+  font-size: clamp(1.125rem, min(6cqi, 9cqb), 2.5rem);
   border-radius: 999px;
   background: #fce4ed;
-  padding: 4px 30px;
+  padding: 4px 3cqi;
   margin: 0;
 }
 .ck-flashcard-bookmark {
@@ -1004,21 +987,8 @@
 .ck-classroom__title > .ck-level-badge {
   font-size: 24px;
 }
-.ck-classroom .ck-flashcard-stage {
-  height: min(100%, 580px);
-}
-.ck-classroom .ck-flashcard-row {
-  width: 100%;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
-  gap: clamp(24px, 4.5vw, 80px);
-}
-.ck-classroom .ck-flashcard-surface {
-  width: 100%;
-  max-width: 1080px;
-  justify-self: center;
-}
 .ck-classroom .ck-flashcard-ratings .ck-button__content {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   color: #4d1732;
 }
@@ -1078,14 +1048,6 @@
   background: var(--color-danger-bg);
 }
 
-.ck-classroom .ck-flashcard-row {
-  width: 88%;
-}
-.ck-classroom .ck-flashcard-surface {
-  height: auto;
-  aspect-ratio: 2.62;
-  max-height: 100%;
-}
 .ck-classroom .ck-flashcard-bookmark > button {
   color: #ef6ba6;
 }
@@ -1112,10 +1074,11 @@
   max-width: none;
   padding: 0;
   margin: 0;
-  font-size: clamp(30px, 3.5vw, 56px);
+  font-size: clamp(1.75rem, min(9cqi, 15cqb), 4.5rem);
+  line-height: 1.25;
 }
 .ck-flashcard-word p {
-  font-size: clamp(18px, 1.6vw, 26px);
+  font-size: clamp(1rem, min(5cqi, 7cqb), 2rem);
   margin: 3px 0 0;
 }
 .ck-flashcard-answer-line {
@@ -1204,62 +1167,6 @@
   font-size: 21px;
   line-height: 1.5;
 }
-.ck-classroom .ck-flashcard-stage {
-  height: auto;
-  max-height: none;
-  grid-template-rows: auto auto auto;
-  gap: 24px;
-  padding-block: 10px;
-}
-.ck-classroom .ck-flashcard-row {
-  height: auto;
-  width: 100%;
-}
-.ck-classroom .ck-flashcard-surface {
-  height: auto;
-  max-height: none;
-  min-height: 340px;
-  aspect-ratio: auto;
-  width: 100%;
-  max-width: 1000px;
-}
-.ck-flashcard-flip {
-  height: auto;
-  min-height: 340px;
-  overflow: visible;
-  padding: 32px 40px 60px;
-}
-.ck-flashcard-flip > h2 {
-  font-size: clamp(40px, 4vw, 64px);
-}
-.ck-flashcard-reading {
-  font-size: 24px;
-}
-.ck-flashcard-progress {
-  font-size: 20px;
-}
-.ck-flashcard-hint {
-  font-size: 15px;
-}
-.ck-classroom .ck-flashcard-word h2 {
-  font-size: clamp(30px, 3vw, 44px);
-}
-.ck-flashcard-word p {
-  font-size: 20px;
-}
-.ck-flashcard-answer {
-  font-size: 18px;
-  line-height: 1.6;
-}
-.ck-flashcard-answer-line strong {
-  font-size: 22px;
-}
-.ck-classroom .ck-flashcard-ratings .ck-button__content {
-  font-size: 18px;
-}
-.ck-flashcard-footer {
-  min-height: 64px;
-}
 .ck-classroom [data-screen-id='SC-15'] > .ck-topic-quiz-workspace {
   height: auto;
   min-height: 540px;
@@ -1273,10 +1180,6 @@
 }
 .ck-classroom .ck-topic-quiz-main--result {
   grid-template-rows: repeat(5, auto);
-}
-.ck-classroom .ck-quiz-question {
-  overflow: visible;
-  align-content: start;
 }
 .ck-classroom .ck-quiz-question legend,
 .ck-classroom .ck-quiz-prompt {
@@ -1466,43 +1369,14 @@
 .ck-classroom--fixed .ck-topic-flashcards {
   align-items: stretch;
 }
-.ck-classroom--fixed .ck-flashcard-stage {
-  height: 100%;
-  min-height: 0;
-  grid-template-rows: auto minmax(0, 1fr) 64px;
-  gap: 16px;
-  padding: 8px 0;
-}
-.ck-classroom--fixed .ck-flashcard-row {
-  height: 100%;
-  min-height: 0;
-}
-.ck-classroom--fixed .ck-flashcard-surface {
-  height: 100%;
-  min-height: 0;
-  max-height: 100%;
-}
-.ck-classroom--fixed .ck-flashcard-flip {
-  height: 100%;
-  min-height: 0;
-  padding: 24px 34px 48px;
-}
-.ck-classroom--fixed .ck-flashcard-answer {
-  font-size: 17px;
-  line-height: 1.45;
-}
-.ck-classroom--fixed .ck-flashcard-answer-line {
-  margin: 10px 0;
-}
-.ck-classroom--fixed .ck-flashcard-answer-line strong {
-  font-size: 20px;
-}
 .ck-classroom--fixed [data-screen-id='SC-15'] > .ck-topic-quiz-workspace {
   height: 100%;
   min-height: 0;
 }
 .ck-classroom--fixed .ck-topic-quiz-main {
   min-height: 0;
+  min-width: 0;
+  overflow: auto;
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding: 22px;
   gap: 18px;
@@ -1571,6 +1445,7 @@
   .ck-classroom--fixed .ck-classroom__title h1 {
     font-size: 24px;
   }
+  .ck-classroom--fixed .ck-classroom__title > img,
   .ck-classroom--fixed .ck-classroom__landmark {
     width: 46px;
     height: 46px;
@@ -1684,78 +1559,9 @@
   max-width: none;
   object-fit: contain;
 }
-.ck-classroom--fixed .ck-flashcard-flip > h2 {
-  font-size: clamp(48px, 4.5vw, 76px);
-}
-.ck-classroom--fixed .ck-flashcard-reading {
-  font-size: clamp(24px, 2.2vw, 32px);
-}
-.ck-classroom--fixed .ck-flashcard-word {
-  min-width: 24%;
-  padding: 24px;
-}
-.ck-classroom--fixed .ck-flashcard-word h2 {
-  font-size: clamp(38px, 3.4vw, 56px);
-}
-.ck-classroom--fixed .ck-flashcard-word p {
-  font-size: clamp(22px, 1.9vw, 29px);
-}
-.ck-classroom--fixed .ck-flashcard-answer {
-  font-size: clamp(20px, 1.65vw, 26px);
-  line-height: 1.5;
-}
-.ck-classroom--fixed .ck-flashcard-answer-line {
-  gap: 16px;
-  margin: 14px 0;
-}
-.ck-classroom--fixed .ck-flashcard-answer-line strong {
-  font-size: clamp(23px, 1.95vw, 31px);
-  line-height: 1.5;
-}
-.ck-classroom--fixed .ck-answer-label {
-  font-size: 16px;
-  white-space: nowrap;
-  margin: 0;
-  padding: 2px 12px;
-}
-.ck-classroom--fixed .ck-flashcard-answer-line > div {
+.ck-flashcard-answer-line > div {
   min-width: 0;
 }
-.ck-classroom .ck-flashcard-mascot {
-  width: 112px;
-  height: 112px;
-  right: 18px;
-  bottom: 8px;
-}
-.ck-classroom .ck-rating img {
-  width: 40px;
-  height: 40px;
-}
-@media (max-height: 720px) {
-  .ck-classroom--fixed .ck-flashcard-answer {
-    font-size: 19px;
-    line-height: 1.4;
-  }
-  .ck-classroom--fixed .ck-flashcard-answer-line strong {
-    font-size: 22px;
-    line-height: 1.4;
-  }
-  .ck-classroom--fixed .ck-flashcard-answer-line {
-    margin: 8px 0;
-    gap: 10px;
-  }
-  .ck-classroom--fixed .ck-flashcard-word {
-    padding: 18px;
-  }
-  .ck-classroom--fixed .ck-flashcard-word h2 {
-    font-size: 38px;
-  }
-  .ck-classroom .ck-flashcard-mascot {
-    width: 80px;
-    height: 80px;
-  }
-}
-
 .ck-classroom__landmark-image {
   display: block;
   width: 100%;
@@ -1782,10 +1588,12 @@
   object-fit: contain;
   transform-origin: center;
 }
-.ck-flashcard-surface {
-  perspective: 1400px;
-}
 .ck-classroom .ck-flashcard-flip {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
   position: relative;
   display: block;
   padding: 0;
@@ -1800,18 +1608,26 @@
 }
 .ck-flashcard-face {
   position: absolute;
+  overflow: auto;
+  overflow-wrap: anywhere;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   flex-direction: column;
   gap: 16px;
-  padding: 28px 36px 50px;
+  padding: min(54px, 18cqb) 5cqi 24px;
   box-sizing: border-box;
   border-radius: inherit;
   background: #fffaf9;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+.ck-flashcard-face > * {
+  flex-shrink: 0;
+}
+.ck-flashcard-face--front > * {
+  max-width: 100%;
 }
 .ck-flashcard-face--back {
   transform: rotateY(180deg);
@@ -1820,13 +1636,47 @@
   text-align: left;
 }
 .ck-classroom .ck-flashcard-face--front > h2 {
-  font-size: clamp(48px, 4.5vw, 76px);
+  font-size: clamp(2.25rem, min(12cqi, 22cqb), 6.5rem);
+  text-wrap: balance;
   font-weight: 900;
   line-height: 1.2;
   margin: 0;
 }
-.ck-flashcard-face--back .ck-flashcard-word {
-  flex: none;
+.ck-flashcard-surface[data-long] .ck-flashcard-face--front > h2 {
+  font-size: clamp(1.5rem, min(8cqi, 14cqb), 4rem);
+}
+.ck-flashcard-surface[data-long] .ck-flashcard-word h2 {
+  font-size: clamp(1.375rem, min(6cqi, 10cqb), 2.5rem);
+}
+.ck-flashcard-face--back .ck-flashcard-answer {
+  flex-shrink: 1;
+}
+
+@container (width < 40rem) {
+  .ck-flashcard-face--back {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ck-classroom .ck-flashcard-word {
+    max-width: 100%;
+    padding: 10px;
+  }
+  .ck-flashcard-answer-line {
+    margin: 6px 0;
+    gap: 4px;
+  }
+  .ck-flashcard-face--back .ck-flashcard-answer {
+    flex-shrink: 0;
+  }
+  .ck-flashcard-mascot {
+    display: none;
+  }
+}
+@container (width < 26rem) {
+  .ck-flashcard-answer-line {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ck-classroom .ck-flashcard-flip {
@@ -1918,13 +1768,8 @@
   }
 }
 
-.ck-classroom--personal-study {
-  background: radial-gradient(ellipse at 40% 50%, #fffafa, #fff3f7);
-}
-.ck-classroom--personal-study .ck-classroom__header {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
 .ck-personal-study__mode {
+  justify-self: end;
   padding: var(--space-2) var(--space-5);
   border: 1px solid #efcad8;
   border-radius: var(--radius-pill);
@@ -1932,28 +1777,138 @@
   color: #4d1732;
   font-weight: 800;
 }
-.ck-classroom--personal-study .ck-flashcard-face {
-  overflow-y: auto;
-  overflow-wrap: anywhere;
+@media (min-width: 901px) and (max-width: 1150px) {
+  .ck-classroom--fixed .ck-classroom__header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ck-classroom--fixed .ck-classroom__tabs img {
+    display: none;
+  }
+  .ck-classroom--fixed .ck-classroom__tabs a {
+    font-size: 16px;
+  }
 }
-@media (max-width: 720px) {
-  .ck-classroom--personal-study {
-    padding-inline: var(--space-4);
+@media (max-height: 640px), (max-width: 900px) {
+  .ck-classroom--fixed {
+    height: auto;
+    min-height: calc(100dvh - var(--classroom-top, var(--header-height)));
+    grid-template-rows: auto auto auto;
   }
-  .ck-classroom--personal-study .ck-classroom__header {
-    grid-template-columns: minmax(0, 1fr);
+  .ck-classroom--fixed .ck-flashcard-stage {
+    grid-template-rows: auto minmax(22rem, 1fr) auto;
   }
+  .ck-classroom--fixed [data-screen-id='SC-15'] > .ck-topic-quiz-workspace,
+  .ck-classroom--fixed .ck-topic-quiz-main,
+  .ck-classroom--fixed .ck-topic-quiz-main--result {
+    height: auto;
+    grid-template-rows: auto;
+  }
+  .ck-classroom--fixed .ck-quiz-study-mascot {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
   .ck-personal-study__mode {
     display: none;
   }
-  .ck-classroom--personal-study .ck-classroom__body > section {
+  .ck-classroom .ck-knowledge-page,
+  .ck-classroom [data-screen-id='SC-15'] > .ck-topic-quiz-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ck-classroom .ck-topic-quiz-sidebar .ck-quiz-steps {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 8px;
+  }
+  .ck-classroom .ck-quiz-steps button {
+    flex: none;
+  }
+}
+@media (max-width: 720px) {
+  .ck-classroom {
+    padding-inline: var(--space-4);
+  }
+  .ck-classroom .ck-classroom__header,
+  .ck-knowledge-page .ck-knowledge-card,
+  .ck-classroom .ck-quiz-answer-grid,
+  .ck-classroom .ck-quiz-explanation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ck-quiz-question-counter {
+    flex-wrap: wrap;
+  }
+  .ck-classroom .ck-quiz-option,
+  .ck-classroom .ck-quiz-answer {
+    padding-inline: 12px;
+    gap: 10px;
+    font-size: 18px;
+  }
+  .ck-classroom__tabs a,
+  .ck-classroom .ck-knowledge-tabs > button {
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+  .ck-classroom__tabs img,
+  .ck-classroom .ck-rating img {
+    display: none;
+  }
+  .ck-classroom .ck-quiz-option,
+  .ck-classroom .ck-flashcard-ratings {
+    width: 100%;
+  }
+  .ck-classroom .ck-flashcard-ratings,
+  .ck-flashcard-counts {
+    gap: 8px;
+  }
+  .ck-classroom .ck-rating {
+    min-width: 0;
+    padding-inline: 4px;
+  }
+
+  .ck-classroom .ck-classroom__body > section {
     padding-inline: 0;
   }
-  .ck-classroom--personal-study .ck-flashcard-row {
-    grid-template-columns: 36px minmax(0, 1fr) 36px;
+  .ck-classroom .ck-flashcard-row {
+    grid-template-columns: 42px minmax(0, 1fr) 42px;
     gap: var(--space-2);
   }
-  .ck-classroom--personal-study .ck-flashcard-face {
-    padding-inline: var(--space-4);
+  .ck-flashcard-progress {
+    width: 100%;
+    gap: 8px;
+  }
+}
+@media (max-width: 480px) {
+  .ck-classroom__breadcrumb strong,
+  .ck-classroom__breadcrumb > span {
+    display: none;
+  }
+  .ck-classroom .ck-flashcard-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    grid-template-rows: minmax(22rem, 1fr) auto;
+  }
+  .ck-flashcard-surface {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .ck-classroom .ck-topic-study__controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ck-classroom .ck-topic-study__controls .ck-button {
+    min-width: 0;
+    padding-inline: 4px;
+  }
+  .ck-classroom .ck-topic-study__controls .ck-button__content {
+    font-size: 15px;
+    gap: 2px;
+  }
+  .ck-classroom .ck-topic-study__controls .ck-button:first-child {
+    margin-right: 0;
+  }
+  .ck-classroom .ck-topic-study__controls .ck-button:last-child {
+    grid-column: 1 / -1;
   }
 }

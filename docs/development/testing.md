@@ -38,6 +38,25 @@ Integration tests tự khởi động replica set tạm, dùng database thử v�
 
 Chạy kiểm tra mục tiêu khi phát triển, rồi `npm run check` trước PR có thay đổi code/tooling. CI chạy lại cùng bộ check. PR chỉ sửa tài liệu vẫn phải có kết quả kiểm tra tài liệu và chờ CI; không cần thêm test ứng dụng để kiểm tra một sửa đổi văn bản.
 
+## Kiểm tra responsive
+
+- Kiểm tra hai phía của mốc 1080 px trên trang giới thiệu, khu học tập và quản trị. Mở menu, thử Escape, chạm nền, chọn liên kết và đổi chiều màn hình khi menu đang mở.
+- Với Kho chủ đề, kéo qua 62rem và kiểm tra cả vùng bản đồ rộng 23.5rem và 37.5rem. Đối chiếu năm bảng tên, đường đi, thuyền, cầu cảng và phân trang. Thử tìm kiếm, mở lại cùng chủ đề, tên dài, chuyển trang đảo và vào học từ bảng giới thiệu. Đảm bảo không còn khóa cuộn sau khi đóng.
+
+Áp dụng [quy tắc bố cục web](../frontend/design-system.md#63-quy-tắc-responsive-cho-web) cho các màn bị ảnh hưởng. Đo vùng nội dung trình duyệt bằng CSS px.
+
+| Trường hợp            | Viewport gợi ý                       | Kiểm tra                                                              |
+| --------------------- | ------------------------------------ | --------------------------------------------------------------------- |
+| Desktop               | 1366×768, 1440×900, 1920×1080        | Khung học, header, phòng gọi, khoảng trống và độ dài dòng             |
+| Cửa sổ thấp và tablet | 1024×576, 820×460, 768×1024, 683×384 | Đổi kích thước liên tục, giữ trạng thái, đọc và cuộn đến mọi thao tác |
+| Điện thoại dọc        | 320×568, 360×800, 390×844            | Tên dài, tab, bộ lọc, thẻ, form, modal, chạm và bàn phím              |
+| Điện thoại ngang      | 568×320, 844×390                     | Xoay máy giữa thao tác, kiểm tra vùng cuộn và nút thoát               |
+
+1. Thử cả hai phía của điểm chuyển bố cục vừa sửa. Kiểm tra trang không tràn ngang bằng `document.documentElement.scrollWidth <= window.innerWidth`. Quan sát thêm phần tử bên trong để phát hiện nội dung bị che hoặc vùng cuộn cao 0 px.
+2. Thử chữ Việt và Nhật dài, dữ liệu rỗng, đang tải và lỗi. Phóng to trình duyệt 200% và thử riêng tăng cỡ chữ. Dùng Tab để kiểm tra focus và chạm thử khi mô phỏng điện thoại.
+3. Với màn học, đổi tab, lật thẻ, đánh giá, chọn đáp án, chuyển câu và mở hộp xác nhận nộp bài. Với Room, mở rồi đóng chat, cuộn tin dài, nhập tin và kiểm tra nút rời phòng.
+4. Ghi trình duyệt, kích thước, dữ liệu mẫu hay thật, thao tác và kết quả. Tách kết quả mô phỏng khỏi kiểm thử thiết bị thật, nhất là bàn phím ảo, camera và micro.
+
 ## Continuous integration
 
 [Workflow CI](../../.github/workflows/ci.yml) chạy trên pull request, push vào `main`/`develop` và khi được kích hoạt thủ công. Job `check` dùng Node theo `.nvmrc`, cài npm theo `packageManager` trong `package.json`, chạy `npm ci` rồi `npm run check`. Giữ cùng bộ kiểm tra cho PR của thành viên và Dependabot.
