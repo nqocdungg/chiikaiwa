@@ -568,9 +568,7 @@ describe('FE-025 Guest expiration UI and data isolation', () => {
     });
     expect(screen.getByDisplayValue('Ghi chú ban đầu')).toBeVisible();
     expect(
-      screen.queryByText(
-        'Đang xác minh quyền truy cập tạm. Nội dung đã được ẩn.',
-      ),
+      screen.queryByText('Đang kiểm tra thời gian học thử còn lại của bạn…'),
     ).not.toBeInTheDocument();
   });
 
@@ -627,7 +625,7 @@ describe('FE-025 Guest expiration UI and data isolation', () => {
         ).toBeVisible();
         expect(
           screen.queryByText(
-            'Đang xác minh quyền truy cập tạm. Nội dung đã được ẩn.',
+            'Đang kiểm tra thời gian học thử còn lại của bạn…',
           ),
         ).not.toBeInTheDocument();
       }

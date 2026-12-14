@@ -11,7 +11,7 @@ export function GuestAccessCheck() {
         role="status"
         aria-live="polite"
       >
-        <p>Đang xác minh quyền truy cập tạm. Nội dung đã được ẩn.</p>
+        <p>Đang kiểm tra thời gian học thử còn lại của bạn…</p>
         {error && (
           <>
             <p>Chưa xác minh được thời hạn. Vui lòng thử lại.</p>

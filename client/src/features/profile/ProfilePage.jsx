@@ -401,8 +401,7 @@ function ProfileWorkspace({
               : null;
           setConflictState({
             message:
-              err.message ||
-              'Dữ liệu đã thay đổi ở phiên làm việc khác. Vui lòng đồng bộ phiên bản mới nhất trước khi lưu.',
+              'Hãy tải lại hồ sơ trước khi lưu. Bạn có thể giữ hoặc bỏ phần vừa sửa.',
             currentVersion,
           });
           return;
@@ -475,13 +474,11 @@ function ProfileWorkspace({
 
         if (keepCurrentDraft) {
           setProfileSuccess(
-            `Đã đồng bộ phiên bản mới nhất (v${latestUser.version}). Nội dung bạn đang nhập được giữ nguyên, hãy kiểm tra và bấm "Lưu thay đổi".`,
+            'Đã giữ phần bạn vừa sửa. Hãy kiểm tra lại trước khi lưu.',
           );
         } else {
           setProfileFieldErrors({});
-          setProfileSuccess(
-            `Đã tải lại dữ liệu mới nhất từ máy chủ (v${latestUser.version}).`,
-          );
+          setProfileSuccess('Đã tải lại hồ sơ và bỏ phần vừa sửa.');
         }
         return;
       }
@@ -498,7 +495,7 @@ function ProfileWorkspace({
       setProfileError(
         err instanceof ApiError
           ? err.message
-          : 'Không thể đồng bộ dữ liệu hồ sơ mới nhất. Vui lòng thử lại.',
+          : 'Không tải được hồ sơ. Hãy thử lại.',
       );
     } finally {
       if (isMountedRef.current && startEpoch === getIdentityEpoch()) {
@@ -955,14 +952,11 @@ function ProfileWorkspace({
               {conflictState ? (
                 <div className="ck-alert ck-alert--warning" role="alert">
                   <div>
-                    <strong className="block">
-                      Xung đột phiên bản dữ liệu
-                    </strong>
+                    <strong className="block">Chưa lưu được thay đổi</strong>
                     <p className="mt-1">{conflictState.message}</p>
                     {conflictState.currentVersion !== null ? (
                       <p className="mt-1 text-sm">
-                        Dữ liệu trên máy chủ hiện mới hơn bản biểu mẫu bạn đang
-                        mở. Nội dung bạn vừa nhập vẫn được giữ nguyên.
+                        Hồ sơ đã được cập nhật ở nơi khác.
                       </p>
                     ) : null}
                     <div className="ck-actions mt-3">
@@ -973,8 +967,8 @@ function ProfileWorkspace({
                         loading={isSyncingConflict}
                       >
                         {isSyncingConflict
-                          ? 'Đang đồng bộ...'
-                          : 'Đồng bộ phiên bản mới và giữ nội dung đang nhập'}
+                          ? 'Đang tải lại…'
+                          : 'Tải lại và giữ phần vừa sửa'}
                       </Button>
                       <Button
                         variant="secondary"
@@ -982,7 +976,7 @@ function ProfileWorkspace({
                         onClick={() => handleResolveConflict(false)}
                         disabled={isSyncingConflict}
                       >
-                        Hoàn tác theo dữ liệu máy chủ
+                        Bỏ phần vừa sửa và tải lại
                       </Button>
                     </div>
                   </div>

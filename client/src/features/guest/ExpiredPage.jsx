@@ -15,7 +15,7 @@ export function ExpiredPage() {
         <div className="ck-expired-card" role="status" aria-live="polite">
           <div className="ck-expired-card__body">
             <p className="ck-expired-description">
-              Đang kiểm tra trạng thái truy cập…
+              Đang kiểm tra thời gian học thử…
             </p>
           </div>
         </div>

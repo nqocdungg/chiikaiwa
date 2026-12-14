@@ -164,7 +164,7 @@ describe('FE-015 auto-matching UI (SC-05)', () => {
     expect(
       screen.getByRole('heading', { name: 'Luyện nói cùng bạn' }),
     ).toBeVisible();
-    expect(screen.getByText('Đang đồng bộ lượt luyện của bạn…')).toBeVisible();
+    expect(screen.getByText('Đang mở trang tìm bạn…')).toHaveClass('sr-only');
     expect(screen.queryByRole('button', { name: 'Tìm Tomodachi' })).toBeNull();
 
     await act(async () =>
