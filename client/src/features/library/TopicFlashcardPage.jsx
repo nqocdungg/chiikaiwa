@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { TopicStudyContext } from './topic-study-context.js';
 import { useParams, useSearchParams } from 'react-router';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { ApiError } from '../../services/errors.js';
@@ -99,6 +107,10 @@ export function StudyPage() {
 
 /** @param {{scope: StudyScope, mode: 'all'|'due', versionId?: string}} props */
 function StudyFlashcards({ scope, mode, versionId = '' }) {
+  const { flashcards, rememberCards } = useContext(TopicStudyContext);
+  const [previous] = useState(() =>
+    scope.type === 'topic' ? flashcards : undefined,
+  );
   const load = useCallback(
     /** @param {string|null} cursor @param {AbortSignal} signal */
     (cursor, signal) =>
@@ -108,6 +120,7 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
           {
             scope,
             mode,
+            ...(scope.type === 'topic' && cursor ? { limit: 50 } : {}),
             ...(cursor ? { cursor } : {}),
           },
           { signal },
@@ -122,7 +135,16 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
     }),
     [load],
   );
-  const cards = useLibraryPage(loadAll);
+  const cards = useLibraryPage(
+    scope.type === 'topic' && !previous ? load : loadAll,
+  );
+  const { pending, error, more } = cards;
+  const preview = pending && !cards.data ? previous : undefined;
+  const items = cards.data ?? preview?.items;
+  const hasMore = preview?.hasMore ?? cards.hasMore;
+  useEffect(() => {
+    if (hasMore && !pending && !error) void more();
+  }, [hasMore, pending, error, more]);
   const loadSource = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
     async (_cursor, signal) => ({
@@ -158,14 +180,18 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
-  const [index, setIndex] = useState(0);
-  const card = cards.data?.[index];
+  const [index, setIndex] = useState(previous?.index ?? 0);
+  const card = items?.[index];
+  useEffect(() => {
+    if (items?.length && rememberCards)
+      rememberCards({ items, index, hasMore });
+  }, [items, index, hasMore, rememberCards]);
 
   return (
     <LibraryStatus
       {...cards}
-      empty={!cards.data?.length}
-      retry={cards.reload}
+      empty={!card && (hasMore || !items?.length)}
+      retry={hasMore ? more : cards.reload}
       emptyText={
         mode === 'due'
           ? 'Chưa có thẻ đến hạn.'
@@ -186,8 +212,9 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
           versionId={versionId}
           scope={scope}
           position={index + 1}
-          total={cards.data?.length ?? 0}
-          counts={(cards.data ?? []).reduce(
+          total={items?.length ?? 0}
+          hasMore={hasMore}
+          counts={(items ?? []).reduce(
             (counts, item) => {
               const state = item.progress?.state;
               if (state === 'new') counts[0]++;
@@ -206,18 +233,14 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
           onPrevious={index > 0 ? () => setIndex(index - 1) : undefined}
           onReviewed={(progress) =>
             cards.setData(
-              (items) =>
-                items?.map((item) =>
+              (current) =>
+                (current ?? items)?.map((item) =>
                   item.cardKey === card.cardKey ? { ...item, progress } : item,
                 ) ?? [],
             )
           }
           onStale={cards.reload}
-          onNext={() => {
-            setIndex(index + 1);
-            if (index + 1 === cards.data?.length && cards.hasMore)
-              void cards.more();
-          }}
+          onNext={() => setIndex(index + 1)}
         />
       ) : cards.hasMore ? (
         <LibraryMore {...cards} />
@@ -243,7 +266,7 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
   );
 }
 
-/** @param {{card: StudyCard, scope: StudyScope, sourceKnowledge?: import('./library-api.js').Knowledge, sourceError: boolean, reloadSource: ()=>void, versionId: string, position: number, total: number, counts: number[], onPrevious?: () => void, onReviewed: (progress: StudyCard['progress']) => void, onNext: () => void, onStale: () => void}} props */
+/** @param {{card: StudyCard, scope: StudyScope, sourceKnowledge?: import('./library-api.js').Knowledge, sourceError: boolean, reloadSource: ()=>void, versionId: string, position: number, total: number, hasMore: boolean, counts: number[], onPrevious?: () => void, onReviewed: (progress: StudyCard['progress']) => void, onNext: () => void, onStale: () => void}} props */
 function Flashcard({
   card,
   scope,
@@ -253,34 +276,42 @@ function Flashcard({
   versionId,
   position,
   total,
+  hasMore,
   counts,
   onPrevious,
   onReviewed,
   onNext,
   onStale,
 }) {
+  const currentSource =
+    sourceKnowledge?.versionId === card.contentVersionId
+      ? sourceKnowledge
+      : undefined;
   const loadKnowledge = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
     async (_cursor, signal) => ({
-      items: card.cardKey.startsWith('knowledge:')
-        ? [
-            /** @type {import('./library-api.js').Knowledge} */ (
-              await readLibrary(
-                libraryPath(
-                  '/knowledge/' +
-                    encodeURIComponent(card.cardKey.slice('knowledge:'.length)),
-                  { versionId: card.contentVersionId },
-                ),
-                signal,
-              )
-            ),
-          ]
-        : [],
+      items:
+        !currentSource && card.cardKey.startsWith('knowledge:')
+          ? [
+              /** @type {import('./library-api.js').Knowledge} */ (
+                await readLibrary(
+                  libraryPath(
+                    '/knowledge/' +
+                      encodeURIComponent(
+                        card.cardKey.slice('knowledge:'.length),
+                      ),
+                    { versionId: card.contentVersionId },
+                  ),
+                  signal,
+                )
+              ),
+            ]
+          : [],
     }),
-    [card.cardKey, card.contentVersionId],
+    [card.cardKey, card.contentVersionId, currentSource],
   );
   const metadata = useLibraryPage(loadKnowledge);
-  const knowledge = metadata.data?.[0];
+  const knowledge = currentSource ?? metadata.data?.[0];
   const [reveal, setReveal] = useState(/** @type {StudyReveal|null} */ (null));
   const [receipt, setReceipt] = useState(
     /** @type {ReviewReceipt|null} */ (null),
@@ -391,8 +422,13 @@ function Flashcard({
           <AssetImage assetId="sticker_study_flashcard" />
           <strong>
             Thẻ {position} / {total}
+            {hasMore && '+'}
           </strong>
-          <progress value={position} max={total} aria-label="Tiến độ thẻ" />
+          <progress
+            value={hasMore ? undefined : position}
+            max={total}
+            aria-label="Tiến độ thẻ"
+          />
         </div>
       </div>
       <div className="ck-flashcard-row">
@@ -518,10 +554,11 @@ function Flashcard({
                 key={label}
                 tabIndex={0}
                 className={'ck-flashcard-count ck-flashcard-count--' + i}
-                aria-label={label + ': ' + counts[i]}
+                aria-label={label + ': ' + counts[i] + (hasMore ? '+' : '')}
               >
                 <i aria-hidden="true" />
                 {counts[i]}
+                {hasMore && '+'}
                 <span role="tooltip">{label}</span>
               </span>
             ))}

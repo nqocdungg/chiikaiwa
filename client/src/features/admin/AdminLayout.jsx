@@ -1,6 +1,6 @@
 import { ResponsiveMenu } from '../../components/layout/ResponsiveMenu.jsx';
 import { chiikawa, hachiware, usagi } from '../../assets/mascots/mascots.js';
-import { useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
 import { AccountMenu } from '../../components/layout/AccountMenu.jsx';
@@ -187,7 +187,9 @@ export function AdminLayout() {
               </div>
             ) : null}
           </div>
-          <Outlet />
+          <Suspense fallback={<p role="status">Đang tải…</p>}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

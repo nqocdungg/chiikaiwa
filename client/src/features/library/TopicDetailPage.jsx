@@ -331,17 +331,18 @@ function TopicKnowledgeCard({
     <LibraryKnowledge item={item} pickerOpen={addingToDeck}>
       {role === 'learner' && (
         <div className="ck-knowledge-card__deck">
-          <Button
-            buttonRef={deckTrigger}
-            size="compact"
-            variant="ghost"
-            leadingIcon={<Icon name="plus" size={17} />}
+          <button
+            ref={deckTrigger}
+            type="button"
+            className="ck-knowledge-card__add"
+            aria-label={`Thêm vào bộ cá nhân: ${item.expression}`}
             aria-expanded={addingToDeck}
             aria-controls={addingToDeck ? deckPickerId : undefined}
             onClick={() => setAddingToDeck((open) => !open)}
           >
-            Thêm vào bộ
-          </Button>
+            <Icon name="folderPlus" size={28} />
+            <span aria-hidden="true">Thêm vào bộ cá nhân</span>
+          </button>
           {addingToDeck && (
             <AddKnowledgeToDeck
               id={deckPickerId}

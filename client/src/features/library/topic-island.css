@@ -175,7 +175,6 @@
 .ck-topic-search[data-expanded='true'] .ck-topic-search__form {
   opacity: 1;
   transform: translateX(0);
-  transition-delay: 90ms;
 }
 
 .ck-topic-search__form input {
@@ -381,15 +380,6 @@
   min-height: 3.15rem;
   color: var(--button-primary-text);
   font-size: clamp(1rem, 5.1cqi, 1.35rem) !important;
-}
-
-.ck-topic-portal {
-  position: absolute;
-  z-index: 100;
-  inset: 0;
-  background: var(--topic-warm);
-  opacity: 0;
-  pointer-events: none;
 }
 
 @keyframes ck-topic-preview-in {

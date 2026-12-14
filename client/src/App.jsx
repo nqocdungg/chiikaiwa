@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { SessionRoom } from './features/kaiwa/SessionRoom.jsx';
 import { Link, Outlet, Route, Routes, useLocation } from 'react-router';
 import { LearningLayout } from './components/layout/LearningLayout.jsx';
 import { LibraryLayout } from './features/library/LibraryLayout.jsx';
@@ -41,16 +40,40 @@ import { MatchPage } from './features/matching/MatchPage.jsx';
 import { ProfilePage } from './features/profile/ProfilePage.jsx';
 import { BlockListPage } from './features/safety/BlockListPage.jsx';
 import { SessionSummaryPage } from './features/session-summary/SessionSummaryPage.jsx';
-import { AdminContentEditorPage } from './features/admin/AdminContentEditorPage.jsx';
-import { AdminContentListPage } from './features/admin/AdminContentListPage.jsx';
-import {
-  AdminOperations,
-  AdminStatistics,
-} from './features/admin/AdminOperations.jsx';
 import { AdminLayout } from './features/admin/AdminLayout.jsx';
 import { QuizEntryPage } from './features/quiz/QuizEntryPage.jsx';
 import { QuizPage } from './features/quiz/QuizPage.jsx';
 import { PersonalDecksPage } from './features/personal-decks/PersonalDecksPage.jsx';
+
+const SessionRoom = lazy(() =>
+  import('./features/kaiwa/SessionRoom.jsx').then((module) => ({
+    default: module.SessionRoom,
+  })),
+);
+
+const AdminContentEditorPage = lazy(() =>
+  import('./features/admin/AdminContentEditorPage.jsx').then((module) => ({
+    default: module.AdminContentEditorPage,
+  })),
+);
+
+const AdminContentListPage = lazy(() =>
+  import('./features/admin/AdminContentListPage.jsx').then((module) => ({
+    default: module.AdminContentListPage,
+  })),
+);
+
+const AdminOperations = lazy(() =>
+  import('./features/admin/AdminOperations.jsx').then((module) => ({
+    default: module.AdminOperations,
+  })),
+);
+
+const AdminStatistics = lazy(() =>
+  import('./features/admin/AdminOperations.jsx').then((module) => ({
+    default: module.AdminStatistics,
+  })),
+);
 
 const ComponentPreview = import.meta.env.DEV
   ? lazy(() =>
@@ -333,7 +356,11 @@ export function App({ skipInitialAuthCheck = false } = {}) {
                 path="/room/:sessionId"
                 element={
                   <div className="ck-room-route">
-                    <SessionRoom onRoomReady={onRoomReady} />
+                    <Suspense
+                      fallback={<p role="status">Đang tải phòng luyện nói…</p>}
+                    >
+                      <SessionRoom onRoomReady={onRoomReady} />
+                    </Suspense>
                   </div>
                 }
               />

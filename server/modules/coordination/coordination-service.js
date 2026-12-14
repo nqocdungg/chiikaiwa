@@ -126,19 +126,13 @@ export async function claimActorState({
       $inc: { version: 1 },
       $setOnInsert: { createdAt: now },
     };
-    const result = await collection.updateOne(
+    const state = await collection.findOneAndUpdate(
       { _id: actorKey, mode: 'idle' },
       update,
-      { upsert: true, session: transactionSession },
+      { upsert: true, session: transactionSession, returnDocument: 'after' },
     );
-
-    if (result.matchedCount === 0 && result.upsertedCount === 0) {
-      throw actorBusyError();
-    }
-    return collection.findOne(
-      { _id: actorKey },
-      { session: transactionSession },
-    );
+    if (!state) throw actorBusyError();
+    return state;
   };
 
   try {
@@ -226,6 +220,11 @@ export async function getActorCoordination(actorKey) {
   await reconcileActorSessionMedia(actorKey, new Date());
   const db = await connectDatabase();
   const state = await actorStates(db).findOne({ _id: actorKey });
+  return projectCoordination(state);
+}
+
+/** @param {import('mongoose').mongo.Document | null} state */
+export function projectCoordination(state) {
   if (!state) return { mode: 'idle', version: 0 };
 
   /** @type {Record<string, unknown>} */
