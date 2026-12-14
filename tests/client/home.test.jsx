@@ -247,15 +247,16 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
     expect(screen.queryByText(/Bản demo · Dữ liệu mẫu/i)).toBeNull();
   });
 
-  it('announces the pending coordination check and disables new practice flows', () => {
+  it('silently checks availability and disables new practice flows', () => {
     vi.spyOn(api, 'get').mockImplementationOnce(() => new Promise(() => {}));
 
     renderHome();
 
     expect(screen.getByRole('heading', { name: 'Trang chính' })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Đang kiểm tra trạng thái điều phối',
-    );
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(
+      screen.getByRole('region', { name: /Hôm nay mình/i }),
+    ).toHaveAttribute('aria-busy', 'true');
 
     // Nút tìm bạn luyện bị disabled khi đang chờ coordination check
     const startBtn = screen.getByRole('button', {
@@ -287,7 +288,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
     // Banner hiển thị thông báo phiên đang chạy
     expect(
       await screen.findByText(
-        /Bạn đang có một phiên hội thoại đang hoạt động/i,
+        /Bạn có thể quay lại phòng để tiếp tục trò chuyện/i,
       ),
     ).toBeVisible();
 
@@ -334,7 +335,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Không thể kiểm tra trạng thái điều phối',
+        name: 'Chưa thể bắt đầu luyện nói',
       }),
     ).toBeVisible();
 
@@ -355,7 +356,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
     });
     expect(
       screen.queryByRole('heading', {
-        name: 'Không thể kiểm tra trạng thái điều phối',
+        name: 'Chưa thể bắt đầu luyện nói',
       }),
     ).toBeNull();
   });
@@ -372,7 +373,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
     // Response thiếu mode phải fail-closed
     expect(
       await screen.findByRole('heading', {
-        name: 'Không thể kiểm tra trạng thái điều phối',
+        name: 'Chưa thể bắt đầu luyện nói',
       }),
     ).toBeVisible();
 
@@ -393,7 +394,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Không thể kiểm tra trạng thái điều phối',
+        name: 'Chưa thể bắt đầu luyện nói',
       }),
     ).toBeVisible();
 
@@ -414,7 +415,7 @@ describe('FE-002: SC-03 Trang chính (Home) Integration Suite', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Không thể kiểm tra trạng thái điều phối',
+        name: 'Chưa thể bắt đầu luyện nói',
       }),
     ).toBeVisible();
 

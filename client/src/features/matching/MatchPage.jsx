@@ -966,12 +966,12 @@ function BusyOtherView({ flow }) {
   return (
     <section
       className="ck-match-stage ck-match-stage--ended"
-      aria-label="Luồng luyện khác đang hoạt động"
+      aria-label="Phòng mời đang mở"
     >
       <span className="ck-match-ended__icon" aria-hidden="true">
         <Icon name="lock" size={22} />
       </span>
-      <h1 tabIndex={-1}>Bạn đang ở một luồng luyện tập khác</h1>
+      <h1 tabIndex={-1}>Bạn đang có phòng mời</h1>
       <p className="ck-match-ended__subtitle">
         Hãy hoàn tất hoặc hủy phòng mời hiện tại trước khi tìm bạn tự động.
       </p>
@@ -1021,10 +1021,7 @@ export function MatchPage({ matchingApi } = {}) {
       data-screen-id="SC-05"
     >
       {flow.phase === 'loading' ? (
-        <PracticePending
-          active="match"
-          message="Đang đồng bộ lượt luyện của bạn…"
-        >
+        <PracticePending active="match" message="Đang mở trang tìm bạn…">
           {flow.notice ? <MatchNoticeBanner notice={flow.notice} /> : null}
           {flow.notice ? (
             <Button variant="ghost" onClick={flow.goHome}>

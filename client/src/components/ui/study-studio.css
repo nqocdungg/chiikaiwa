@@ -111,12 +111,6 @@
   transform: translateY(1px) scale(1.06, 0.93);
 }
 
-.ck-home-loading {
-  margin-block-start: 0.55rem;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-caption);
-}
-
 .ck-home-invite-group {
   display: grid;
   max-width: 100%;

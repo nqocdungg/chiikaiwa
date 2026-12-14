@@ -480,9 +480,7 @@ describe('FE-003 Profile, Change Password, Forgot Password & Reset Password UI',
       // First save attempt hits 409 VERSION_CONFLICT
       fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
-      expect(
-        await screen.findByText('Xung đột phiên bản dữ liệu'),
-      ).toBeVisible();
+      expect(await screen.findByText('Chưa lưu được thay đổi')).toBeVisible();
       // User's typed values must be preserved!
       expect(screen.getByLabelText('Tên hiển thị *')).toHaveValue(
         'Tên Đang Nhập',
@@ -492,15 +490,17 @@ describe('FE-003 Profile, Change Password, Forgot Password & Reset Password UI',
         screen.queryByText('Đã lưu hồ sơ cá nhân thành công.'),
       ).not.toBeInTheDocument();
 
-      // User clicks "Đồng bộ phiên bản mới và giữ nội dung đang nhập"
+      // User clicks "Tải lại và giữ phần vừa sửa"
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Đồng bộ phiên bản mới và giữ nội dung đang nhập',
+          name: 'Tải lại và giữ phần vừa sửa',
         }),
       );
 
       expect(
-        await screen.findByText(/Đã đồng bộ phiên bản mới nhất \(v3\)/u),
+        await screen.findByText(
+          'Đã giữ phần bạn vừa sửa. Hãy kiểm tra lại trước khi lưu.',
+        ),
       ).toBeVisible();
       expect(screen.queryByText(/Phiên bản hồ sơ/u)).not.toBeInTheDocument();
       // Draft values are still preserved
@@ -784,18 +784,18 @@ describe('FE-003 Profile, Change Password, Forgot Password & Reset Password UI',
       });
 
       fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
-      expect(
-        await screen.findByText('Xung đột phiên bản dữ liệu'),
-      ).toBeVisible();
+      expect(await screen.findByText('Chưa lưu được thay đổi')).toBeVisible();
 
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Đồng bộ phiên bản mới và giữ nội dung đang nhập',
+          name: 'Tải lại và giữ phần vừa sửa',
         }),
       );
 
       expect(
-        await screen.findByText(/Đã đồng bộ phiên bản mới nhất \(v2\)/u),
+        await screen.findByText(
+          'Đã giữ phần bạn vừa sửa. Hãy kiểm tra lại trước khi lưu.',
+        ),
       ).toBeVisible();
       expect(screen.getByLabelText('Tên hiển thị *')).toHaveValue(
         'Tên Mới Tab 1',

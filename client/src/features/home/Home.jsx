@@ -8,7 +8,7 @@ import './home.css';
 
 const activeFlows = {
   inSession: {
-    description: 'Bạn đang có một phiên hội thoại đang hoạt động.',
+    description: 'Bạn có thể quay lại phòng để tiếp tục trò chuyện.',
     action: 'Vào lại phòng',
   },
   searching: {
@@ -22,12 +22,12 @@ const activeFlows = {
     to: '/match',
   },
   inviting: {
-    description: 'Bạn đang có yêu cầu phòng mời đang được xử lý.',
+    description: 'Bạn đã tạo phòng mời. Hãy mở phòng để xem ai muốn tham gia.',
     action: 'Xem phòng mời',
     to: '/invitation',
   },
   requestingInvite: {
-    description: 'Bạn đang có yêu cầu phòng mời đang được xử lý.',
+    description: 'Bạn đã xin vào phòng. Hãy chờ người tạo phòng xác nhận.',
     action: 'Xem phòng mời',
     to: '/invitation',
   },
@@ -83,10 +83,9 @@ export function Home() {
       {coordinationError ? (
         <section className="ck-home-status ck-home-status--error" role="status">
           <div>
-            <h2>Không thể kiểm tra trạng thái điều phối</h2>
+            <h2>Chưa thể bắt đầu luyện nói</h2>
             <p>
-              Đã xảy ra lỗi khi đồng bộ trạng thái phòng luyện. Vui lòng thử lại
-              trước khi bắt đầu.
+              Hãy thử lại để xem bạn còn phòng hoặc lời mời nào đang chờ không.
             </p>
           </div>
           <Button variant="secondary" onClick={handleRetryCoordination}>
@@ -96,7 +95,7 @@ export function Home() {
       ) : activeFlow ? (
         <section className="ck-home-status" role="status">
           <div>
-            <h2>Luồng luyện tập đang diễn ra</h2>
+            <h2>Tiếp tục luyện nói</h2>
             <p>{activeFlow.description}</p>
           </div>
           {resumePath && (
@@ -109,6 +108,7 @@ export function Home() {
 
       <section
         className="ck-home-feature"
+        aria-busy={coordinationLoading}
         aria-labelledby="ck-home-feature-title"
       >
         <div className="ck-home-intro">
@@ -139,11 +139,6 @@ export function Home() {
               width="60"
               height="60"
             />
-            {coordinationLoading && (
-              <p className="ck-home-loading" role="status">
-                Đang kiểm tra trạng thái điều phối…
-              </p>
-            )}
           </div>
           <div
             className="ck-home-invite-group"

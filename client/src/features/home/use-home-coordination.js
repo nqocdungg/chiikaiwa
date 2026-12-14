@@ -35,12 +35,12 @@ export function useHomeCoordination(enabled) {
 
   useEffect(() => {
     if (!enabled) return;
-    let isMounted = true;
+    const controller = new AbortController();
 
     api
-      .get('/me/coordination')
+      .get('/me/coordination', { signal: controller.signal })
       .then((res) => {
-        if (!isMounted) return;
+        if (controller.signal.aborted) return;
         const data = /** @type {{ mode?: string, resourceId?: string }} */ (
           res.data
         );
@@ -62,17 +62,17 @@ export function useHomeCoordination(enabled) {
         }
       })
       .catch(() => {
-        if (!isMounted) return;
+        if (controller.signal.aborted) return;
         setCoordinationError(true);
       })
       .finally(() => {
-        if (isMounted) {
+        if (!controller.signal.aborted) {
           setCoordinationLoading(false);
         }
       });
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [enabled, retryKey]);
 

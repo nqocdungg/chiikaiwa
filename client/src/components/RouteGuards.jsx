@@ -57,7 +57,8 @@ export function ProtectedRoute({
         role="status"
         aria-live="polite"
       >
-        <span className="text-muted">Đang kiểm tra quyền truy cập...</span>
+        <span className="ck-button__spinner" aria-hidden="true" />
+        <span className="sr-only">Đang mở trang...</span>
       </div>
     );
   }
@@ -210,7 +211,8 @@ export function InvitationRoute({ children }) {
         role="status"
         aria-live="polite"
       >
-        <span className="text-muted">Đang kiểm tra quyền truy cập...</span>
+        <span className="ck-button__spinner" aria-hidden="true" />
+        <span className="sr-only">Đang mở trang...</span>
       </div>
     );
   }

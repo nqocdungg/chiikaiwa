@@ -63,7 +63,7 @@ function toErrorMessage(caught) {
   }
   switch (caught.code) {
     case 'ACTOR_BUSY':
-      return 'Bạn đang tham gia một luồng luyện tập khác. Trạng thái hiện tại đã được đồng bộ lại.';
+      return 'Bạn đang có một lượt luyện khác. Hãy về trang chủ để tiếp tục.';
     case 'PROPOSAL_EXPIRED':
       return 'Đề nghị ghép đã hết hạn. Chiikaiwa không tự tìm lại.';
     case 'PAIR_BLOCKED':

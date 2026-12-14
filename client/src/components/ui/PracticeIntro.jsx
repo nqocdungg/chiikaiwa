@@ -59,7 +59,7 @@ export function PracticePending({ active, message, children }) {
             role="status"
             aria-live="polite"
           >
-            <p>{message}</p>
+            <span className="sr-only">{message}</span>
             <div
               className="ck-practice-pending__placeholder"
               aria-hidden="true"
