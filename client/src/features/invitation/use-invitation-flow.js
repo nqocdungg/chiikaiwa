@@ -48,7 +48,7 @@ function errorMessage(caught) {
     case 'IDENTITY_CONFLICT':
       return 'Bạn đang dùng phiên tài khoản. Hãy tham gia bằng tài khoản hiện tại.';
     case 'ACTOR_BUSY':
-      return 'Bạn đang có một luồng luyện tập khác. Hãy kết thúc luồng đó trước.';
+      return 'Hãy kết thúc lượt luyện hiện tại trước khi mở phòng mời.';
     case 'PAIR_BLOCKED':
       return 'Không thể tham gia phòng mời này.';
     case 'ACCOUNT_LOCKED':
@@ -265,7 +265,7 @@ export function useInvitationFlow() {
           setNotice({
             tone: 'error',
             message:
-              'Bạn đang có một luồng luyện tập khác. Hãy quay lại trang chính để tiếp tục.',
+              'Bạn đang có một lượt luyện khác. Hãy về trang chủ để tiếp tục.',
           });
           setPhase('join');
         }

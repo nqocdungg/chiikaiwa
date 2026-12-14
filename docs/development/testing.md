@@ -94,3 +94,5 @@ Ghi kết quả vào `Evidence / PR` của Task Tracker và các ca liên quan t
 Ghi lệnh đã chạy, kết quả và giới hạn. Phân biệt lỗi implementation với việc chưa đủ môi trường kiểm thử; không ghi pass cho phần chưa chạy. Khi lỗi, giữ bằng chứng tái hiện và xử lý nguyên nhân trước khi chạy lại.
 
 Unit/component tests hoặc build local không chứng minh các ca nghiệm thu toàn hệ thống đã đạt. Kiểm tra online, nhiều phòng và dịch vụ thật theo [SRS](../design/02-srs.md) và [kiểm chứng kiến trúc](../design/05-system-architecture.md).
+
+Với PB-33, chạy AT-15 và AT-16 theo [kế hoạch kiểm thử tải API cục bộ](../qa/performance-test-plan.md). Tách kết quả này khỏi nghiệm thu cuộc gọi online và không gửi tải tới dịch vụ thật.

@@ -120,8 +120,8 @@ describe('FE-002: SC-03 Home Logout Flow with Real Auth Stack', () => {
     ).toBeVisible();
     expect(screen.queryByText(/vẫn còn hiệu lực/i)).toBeNull();
 
-    // Sau khi lỗi xong, không còn placeholder "Đang kiểm tra quyền truy cập..."
-    expect(screen.queryByText(/Đang kiểm tra quyền truy cập/i)).toBeNull();
+    // Sau khi lỗi xong, không còn placeholder "Đang mở trang..."
+    expect(screen.queryByText(/Đang mở trang/i)).toBeNull();
 
     // Người dùng vẫn ở trang chính /home
     expect(screen.getByRole('heading', { name: 'Trang chính' })).toBeVisible();
@@ -320,9 +320,9 @@ describe('FE-002: SC-03 Home Logout Flow with Real Auth Stack', () => {
       expect(logoutSpy).toHaveBeenCalledTimes(1);
     });
 
-    // Chờ chữ "Đang kiểm tra quyền truy cập..." biến mất
+    // Chờ chữ "Đang mở trang..." biến mất
     await vi.waitFor(() => {
-      expect(screen.queryByText(/Đang kiểm tra quyền truy cập/i)).toBeNull();
+      expect(screen.queryByText(/Đang mở trang/i)).toBeNull();
     });
 
     // Chạy một nhịp trong act để flush render
@@ -381,7 +381,7 @@ describe('FE-002: SC-03 Home Logout Flow with Real Auth Stack', () => {
     // Banner điều phối lỗi xuất hiện
     expect(
       await screen.findByRole('heading', {
-        name: 'Không thể kiểm tra trạng thái điều phối',
+        name: 'Chưa thể bắt đầu luyện nói',
       }),
     ).toBeVisible();
 
@@ -499,7 +499,7 @@ describe('FE-002: SC-03 Home Logout Flow with Real Auth Stack', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
 
     expect(screen.getByRole('heading', { name: 'Trang chính' })).toBeVisible();
-    expect(screen.queryByText(/Đang kiểm tra quyền truy cập/i)).toBeNull();
+    expect(screen.queryByText(/Đang mở trang/i)).toBeNull();
 
     // Người dùng bấm Back quay về /profile
     await act(async () => {

@@ -538,24 +538,14 @@
   .ck-personal-hero {
     padding: var(--space-3) 0 var(--space-5);
     align-items: flex-start;
-    min-height: 12rem;
+    min-height: auto;
   }
   .ck-personal-hero h1 {
     font-size: var(--font-size-title);
     line-height: var(--line-height-title);
   }
   .ck-personal-hero-art {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    min-width: 0;
-    width: 11rem;
-    height: 6rem;
-    opacity: 0.55;
-  }
-  .ck-personal-hero-art img {
-    width: 6rem;
-    height: 6rem;
+    display: none;
   }
   .ck-personal-panel {
     padding: var(--space-4);

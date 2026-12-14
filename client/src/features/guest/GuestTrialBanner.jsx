@@ -33,9 +33,7 @@ export function GuestTrialBanner({ compact = false, className = '' }) {
             serverTimeOffsetMs={serverTimeOffsetMs}
             prefix="· Còn"
           />
-        ) : (
-          <span>· Đang đồng bộ</span>
-        )}
+        ) : null}
       </div>
     );
   }
@@ -68,9 +66,7 @@ export function GuestTrialBanner({ compact = false, className = '' }) {
             serverTimeOffsetMs={serverTimeOffsetMs}
             prefix="Còn"
           />
-        ) : (
-          <span role="status">Đang đồng bộ thời hạn…</span>
-        )}
+        ) : null}
       </div>
     </aside>
   );

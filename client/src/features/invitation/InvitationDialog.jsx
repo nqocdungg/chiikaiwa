@@ -311,13 +311,8 @@ export function InvitationDialog({ overlay = false } = {}) {
   if (flow.phase === 'loading') {
     eyebrow = 'Phòng riêng';
     title = 'Đang mở phòng mời';
-    description = 'Đang đồng bộ trạng thái hiện tại của bạn.';
-    content = (
-      <>
-        <p className="ck-invitation-loading">Vui lòng chờ…</p>
-        <InvitationNotice notice={flow.notice} />
-      </>
-    );
+
+    content = <InvitationNotice notice={flow.notice} />;
   } else if (flow.phase === 'join') {
     eyebrow =
       flow.kind === 'unauthenticated'
@@ -381,10 +376,7 @@ export function InvitationDialog({ overlay = false } = {}) {
   if (flow.kind === 'user' && flow.phase === 'loading') {
     return (
       <div className="ck-invitation-page" data-screen-id="SC-06">
-        <PracticePending
-          active="invite"
-          message="Đang đồng bộ phòng mời của bạn…"
-        >
+        <PracticePending active="invite" message="Đang mở phòng mời…">
           <InvitationNotice notice={flow.notice} />
         </PracticePending>
       </div>

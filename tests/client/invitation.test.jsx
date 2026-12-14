@@ -141,7 +141,7 @@ describe('FE-008 invitation and guest page', () => {
     expect(
       screen.getByRole('heading', { name: 'Luyện nói cùng bạn' }),
     ).toBeVisible();
-    expect(screen.getByText('Đang đồng bộ phòng mời của bạn…')).toBeVisible();
+    expect(screen.getByText('Đang mở phòng mời…')).toHaveClass('sr-only');
     expect(screen.queryByRole('button', { name: 'Tạo mã mời' })).toBeNull();
 
     await act(async () => resolveCoordination(response({ mode: 'idle' })));
@@ -274,7 +274,7 @@ describe('FE-008 invitation and guest page', () => {
     renderInvitation({ path: '/invitation?mode=create' });
 
     expect(await screen.findByRole('alert')).toBeVisible();
-    expect(screen.getByText('Đang đồng bộ phòng mời của bạn…')).toBeVisible();
+    expect(screen.getByText('Đang mở phòng mời…')).toHaveClass('sr-only');
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Nhập mã mời' })).toBeNull();
   });

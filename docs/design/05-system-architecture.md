@@ -2,10 +2,10 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản | 1.2 |
-| Ngày | 06/11/2026 |
+| Phiên bản | 1.3 |
+| Ngày | 15/12/2026 |
 | Phạm vi | MVP cho nhóm 5 thành viên, triển khai trong 3–4 tuần |
-| Cơ sở yêu cầu | Tổng quan dự án 1.0, SRS 1.1 và Product Backlog 1.0 |
+| Cơ sở yêu cầu | Tổng quan dự án 1.1, SRS 1.2 và Product Backlog 1.1 |
 | Mô hình | Frontend SPA; backend phân module, triển khai trên Vercel Functions |
 | Dịch vụ | Vercel Hobby, MongoDB Atlas Free, LiveKit Cloud, Brevo HTTPS API |
 | Ngân sách | Sử dụng trong hạn mức miễn phí |
@@ -16,7 +16,7 @@ Tài liệu quy định kiến trúc ứng dụng, ranh giới module, giao ti�
 
 SRS quy định hành vi và tiêu chí nghiệm thu. UI/UX Specification quy định tương tác; Database Design quy định schema, index và transaction; API Specification quy định endpoint, DTO và mã lỗi. Tên trường trong tài liệu này biểu diễn ràng buộc kiến trúc.
 
-Quy mô nghiệm thu: hai phòng đồng thời trên laptop/desktop. Các kiểm chứng triển khai được liệt kê tại mục 13.2.
+Quy mô nghiệm thu cuộc gọi online: hai phòng đồng thời trên laptop/desktop. Các kiểm chứng triển khai được liệt kê tại mục 13.2.
 
 ## 2. Quyết định kiến trúc
 
@@ -41,7 +41,7 @@ Express được Vercel hỗ trợ dưới dạng Function với Fluid compute; 
 
 ```mermaid
 flowchart LR
-    U["laptop/desktop: người học, khách, quản trị viên"]
+    U["máy tính, tablet và điện thoại: người học, khách, quản trị viên"]
     subgraph VC["Vercel — cùng origin"]
         FE["File tĩnh React / Vite"]
         API["Express API — Node.js Function"]
@@ -435,6 +435,8 @@ Development dùng dữ liệu thử riêng. Preview không tự trỏ vào datab
 
 ### 11.4. Hạn mức và cold start
 
+Riêng AT-15 và AT-16 chạy trong Docker Compose cục bộ. k6 so sánh một API trực tiếp với đường đi qua Nginx (round robin) tới hai bản sao của cùng API Express. Các bản sao dùng chung MongoDB replica set thử nghiệm và cùng cấu hình xác thực. Không gắn phiên với một tiến trình. Chỉ trong môi trường đo, mỗi API gắn mã tiến trình vào header phản hồi để k6 đếm yêu cầu. Cấu hình này chỉ phục vụ [thực nghiệm](../qa/performance-test-plan.md), không thay đổi triển khai Vercel.
+
 Frontend được phục vụ dưới dạng file tĩnh. API có thể gặp cold start, độ trễ kết nối database và giới hạn tài nguyên. Đo riêng các trường hợp này khi kiểm thử trên Vercel Fluid compute. [REF-16]
 
 Trước demo kiểm tra hạn mức Vercel, Atlas, LiveKit và Brevo. Không tự nâng gói hoặc mua tài nguyên. Tối ưu bằng request ngắn, index phù hợp, pool giới hạn, không polling khi đã rời luồng, không tải lại toàn bộ bộ thẻ khi chỉ đổi version phòng. Ngưỡng nghiệm thu giữ theo NFR-02 đến NFR-04, đo trên bản online với cold start được ghi riêng.
@@ -481,12 +483,13 @@ Khôi phục vào database thử riêng, kiểm tra phiên, ghi chú, tiến đ�
 | FR-QIZ-01 đến FR-QIZ-06 | Mục 5.4, 9.3 | PB-21, PB-22 |
 | FR-SAF-01 đến FR-SAF-03 | Mục 4.2, 5.2, 6, 8.1 | PB-27, PB-28 |
 | FR-ADM-01 đến FR-ADM-06 | Mục 4.2, 5.4, 6 | PB-05, PB-06, PB-28 đến PB-31 |
-| NFR-01, NFR-10 | Mục 4.1; giao diện laptop/desktop, thông báo nhất quán | PB-33 |
+| NFR-01, NFR-10 | Mục 4.1; giao diện máy tính, tablet và điện thoại, thông báo nhất quán | PB-33 |
 | NFR-02 đến NFR-04 | Mục 8, 11.4; đo hai phòng và độ trễ | PB-33 |
 | NFR-05 | Mục 5, 12; nhất quán và phục hồi | PB-19, PB-32 |
 | NFR-06 đến NFR-08 | Mục 6; kiểm tra danh tính, dữ liệu và đầu vào | PB-02, PB-32 |
 | NFR-09, NFR-11 | Mục 10, 12; lỗi và vòng đời dữ liệu | PB-24, PB-32 |
 | NFR-12 | Mục 11; triển khai, logs và phục hồi | PB-01, PB-34 |
+| NFR-13 đến NFR-14 | Mục 11.4, tải và cân bằng tải API cục bộ | PB-33 |
 
 ### 13.2. Kiểm chứng trước tích hợp toàn bộ
 
@@ -510,7 +513,7 @@ Các kiểm chứng trên thuộc công việc triển khai, chưa phải kết 
 | Thiết kế database | Collection, kiểu dữ liệu, index, khóa duy nhất, transaction, bản học liệu, TTL và chiến lược dọn từng nhóm dữ liệu khách. |
 | Đặc tả API | Endpoint, DTO theo quyền, lỗi, idempotency, version, CSRF, hạn token kỹ thuật, lease, rate limit và validation. |
 | Kế hoạch triển khai | Người phụ trách, ước lượng, mốc tích hợp, cấu hình tài khoản và thứ tự thực hiện AV-01 đến AV-08. |
-| Thiết kế UI/UX | Bố cục responsive theo viewport và tương tác trên laptop/desktop, trạng thái chờ/lỗi, cảnh báo chưa lưu và phục hồi; không thay các quy tắc đồng thuận. |
+| Thiết kế UI/UX | Bố cục responsive theo viewport và tương tác trên máy tính, tablet và điện thoại, trạng thái chờ/lỗi, cảnh báo chưa lưu và phục hồi; không thay các quy tắc đồng thuận. |
 
 Khi thay đổi thiết kế, đối chiếu các tài liệu liên quan để giữ thống nhất quyền truy cập, trạng thái và xử lý ngoại lệ.
 

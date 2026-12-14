@@ -2,8 +2,8 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản | 1.1 |
-| Ngày | 06/11/2026 |
+| Phiên bản | 1.2 |
+| Ngày | 15/12/2026 |
 | Phạm vi | MVP cho nhóm 5 người, triển khai trong 3–4 tuần |
 | Tài liệu liên quan | Tổng quan dự án (01-project-overview.md) |
 
@@ -39,7 +39,7 @@ Bảng dưới đây tổng hợp các quyết định phạm vi làm cơ sở t
 
 | Mã | Nội dung quyết định |
 |---|---|
-| DEC-01 | Tên Chiikaiwa; nền tảng web cho laptop/desktop, nhóm 5 người, 3–4 tuần, ngân sách miễn phí. |
+| DEC-01 | Tên Chiikaiwa; nền tảng web cho máy tính, tablet và điện thoại, nhóm 5 người, 3–4 tuần, ngân sách miễn phí. |
 | DEC-02 | Đăng ký mở; email/mật khẩu không xác minh email; đặt lại mật khẩu qua liên kết email; hồ sơ N5–N1 và thông tin tùy chọn. |
 | DEC-03 | Khách chỉ vào bằng mã mời; không giới hạn lượt hoặc thời lượng riêng; ôn thử 15 phút sau phiên, không có lịch sử cá nhân lâu dài. |
 | DEC-04 | Ghép theo trình độ/thời gian và ưu tiên mềm; bộ lọc quốc gia đang sinh sống, nhóm tuổi, giới tính tùy chọn; kiểm tra hai chiều. |
@@ -50,7 +50,7 @@ Bảng dưới đây tổng hợp các quyết định phạm vi làm cơ sở t
 | DEC-09 | Học toàn bộ chủ đề hoặc phần đã lưu; FSRS-6, Again/Hard/Good; dùng chung tiến độ theo mục kiến thức nguồn. |
 | DEC-10 | Quiz theo ngân hàng chủ đề, tối đa 5 câu; không phụ thuộc danh sách đã lưu và không tự cập nhật FSRS. |
 | DEC-11 | Admin, chặn/báo cáo, học liệu có nháp/xuất bản/ẩn; giữ nội dung đã được sử dụng; tối thiểu 25 tình huống N5–N1. |
-| DEC-12 | Nghiệm thu 2 phòng/4 người/20 phút; kiểm soát quyền, lỗi, đồng bộ và hạn mức dịch vụ. |
+| DEC-12 | Nghiệm thu 2 phòng/4 người/20 phút và đánh giá riêng tải API cục bộ theo AT-15, AT-16. Cần kiểm soát quyền, lỗi, đồng bộ và hạn mức dịch vụ. |
 
 ## 2. Tổng quan hệ thống
 
@@ -573,11 +573,11 @@ Kiểm tra preview không làm đổi dữ liệu; review ghi đúng một lần
 
 | Mã | Yêu cầu | Cách nghiệm thu |
 |---|---|---|
-| NFR-01 | Hệ thống phải dùng được trên laptop/desktop chạy Windows, Chrome ổn định được ghi rõ phiên bản khi kiểm thử, viewport từ 1366 × 768 CSS pixel. Giao diện phải responsive theo kích thước cửa sổ; giao diện mobile và ứng dụng di động nằm ngoài MVP. | Kiểm tra form, phòng gọi, bàn bài, gợi ý, ghi chú, flashcard và quiz ở viewport tối thiểu, các kích thước lớn hơn và khi thay đổi cửa sổ; không che/cắt nội dung thiết yếu, không tràn ngang toàn trang hoặc làm mất nút thao tác. Kiểm tra phóng to chữ và nội dung dài; cho cuộn khi cần để đọc đủ. |
+| NFR-01 | Web phải dùng được từ 320 CSS px trên điện thoại, máy tính bảng và máy tính. Kiểm tra Chrome ở 320 × 568, 390 × 844, 768 × 1024, 1024 × 768 và 1366 × 768, gồm cả xoay ngang trên thiết bị cảm ứng. Ứng dụng native nằm ngoài MVP. | Kiểm tra form, phòng gọi, bàn bài, gợi ý, ghi chú, flashcard và quiz ở viewport tối thiểu, các kích thước lớn hơn và khi thay đổi cửa sổ; không che/cắt nội dung thiết yếu, không tràn ngang toàn trang hoặc làm mất nút thao tác. Kiểm tra phóng to chữ và nội dung dài; cho cuộn khi cần để đọc đủ. |
 | NFR-02 | Hệ thống phải vận hành được 2 phòng độc lập với tổng 4 người trong 20 phút trên môi trường online. | Chạy AT-14; không lẫn media, chat, vai, dữ liệu hoặc kết thúc phòng này vì phòng kia kết thúc; ghi nhận lỗi và thời lượng thực tế. |
 | NFR-03 | Trong điều kiện kiểm thử mục 11.1, ít nhất 19/20 thao tác dữ liệu thông thường phải hoàn tất trong 3 giây. | Đo từ lúc người dùng xác nhận thao tác đến khi UI nhận kết quả đã xác nhận; mẫu gồm xem học liệu, lưu/bỏ lưu, lưu ghi chú, nộp quiz và đánh giá flashcard; báo từng thời gian và số đạt. |
 | NFR-04 | Thay đổi chủ đề, lá và vai đã được server chấp nhận phải xuất hiện đúng trên máy còn lại trong 3 giây ở điều kiện kiểm thử mục 11.1. | Đo tối thiểu 20 thay đổi hợp lệ trong hai phòng; mỗi thay đổi phải có kết quả đúng và đến trong ngưỡng; không đưa thời gian chờ con người đồng ý vào phép đo. |
-| NFR-05 | Dữ liệu đã được server xác nhận phải không bị mất hoặc nhân đôi khi tải lại, kết nối lại hoặc gửi lại cùng thao tác. | Chạy lại thao tác chọn/bốc/lưu/đánh giá/nộp quiz, mô phỏng mất phản hồi và tải lại; kiểm tra bất biến dữ liệu thay vì chỉ thông báo giao diện. |
+| NFR-05 | Dữ liệu đã được server xác nhận phải không bị mất hoặc nhân đôi khi tải lại, kết nối lại, gửi lại cùng thao tác hoặc chuyển yêu cầu sang tiến trình API khác. | Chạy lại thao tác chọn/bốc/lưu/đánh giá/nộp quiz, mô phỏng mất phản hồi và tải lại; kiểm tra bất biến dữ liệu thay vì chỉ thông báo giao diện. |
 | NFR-06 | Server phải kiểm tra danh tính, vai trò, quyền sở hữu và thành viên trên mọi thao tác được bảo vệ. | Dùng tài khoản khác, khách, token hết hạn và sửa ID để truy cập phòng, vai, ghi chú, tiến độ, quiz, Admin; tất cả truy cập trái quyền bị từ chối. |
 | NFR-07 | Website online phải dùng HTTPS; mật khẩu phải được băm bằng cơ chế chuyên dụng; bí mật và token nhạy cảm không được công khai hoặc ghi logs. | Kiểm tra URL, lưu trữ mật khẩu, bundle frontend, response và logs; không có plaintext password/API secret hoặc nội dung riêng; tài khoản khóa không vượt kiểm tra quyền. |
 | NFR-08 | Hệ thống phải kiểm tra kiểu/giá trị đầu vào và hiển thị nội dung nhập như dữ liệu an toàn. | Thử chuỗi có markup ở tên/chat/ghi chú, object thay cho chuỗi đăng nhập, rating/cấp độ/đáp án sai kiểu; không thực thi script, thay điều kiện truy vấn hoặc lưu trạng thái sai. |
@@ -585,6 +585,8 @@ Kiểm tra preview không làm đổi dữ liệu; review ghi đúng một lần
 | NFR-10 | Trạng thái chờ/lưu/lỗi, thời hạn và thao tác chung phải được giải thích bằng tiếng Việt nhất quán. | Người dùng nhận biết được đang chờ ai, thẻ nào đã được chọn và dữ liệu đã lưu hay chưa; thông báo cùng tình huống không dùng các thuật ngữ mâu thuẫn; phân biệt thẻ tình huống và flashcard. |
 | NFR-11 | Dữ liệu riêng và dữ liệu khách phải tuân thủ BR-26 đến BR-30. | Kiểm tra API và dữ liệu sau hết hạn khách; người học vẫn có lịch sử của mình; Admin/đối tác không đọc ghi chú riêng; không có lịch sử chat hoặc ghi hình trong dữ liệu ứng dụng. |
 | NFR-12 | Bản triển khai phải có cấu hình tái lập, dependency được ghim, logs lỗi tối thiểu và cách sao lưu/khôi phục dữ liệu lưu bền. | Người khác trong nhóm chạy được theo cấu hình triển khai; xác định được phiên bản FSRS; thực hiện một lần sao lưu/khôi phục dữ liệu thử trên bản sao và kiểm tra một phiên, ghi chú, tiến độ và kết quả quiz. |
+| NFR-13 | API đọc có xác thực chịu tải lần lượt 10, 25 và 50 người dùng ảo trong 1, 2 và 3 phút. | AT-15 đo từng mức trên mỗi cấu hình. P95 ≤ 2 giây, tỷ lệ lỗi ngoài dự kiến < 1%, không trả nhầm tài khoản. |
+| NFR-14 | Bộ cân bằng tải phải phân phối yêu cầu tới cả hai tiến trình API dùng chung MongoDB. | AT-16 ghi số yêu cầu từng tiến trình, so sánh độ trễ trung bình, P95, yêu cầu/giây, lỗi, CPU và RAM với một API trực tiếp ở cùng tải. |
 
 Không áp SLA 24/7, chỉ tiêu băng thông media cố định hoặc đảm bảo mọi mạng đều đạt độ trễ giống nhau. Ngưỡng trên là tiêu chí nghiệm thu trong điều kiện được ghi nhận, không phải kết quả hệ thống hiện tại đã đạt.
 
@@ -594,7 +596,7 @@ Các dải dưới đây bao gồm mọi mã trong dải, không chỉ hai đầ
 
 | Nguồn | Mục tiêu | Yêu cầu | Use case | Nghiệm thu tích hợp |
 |---|---|---|---|---|
-| DEC-01, DEC-12 | OBJ-05 | NFR-01 đến NFR-12 | UC-01 đến UC-13 | AT-01 đến AT-14 |
+| DEC-01, DEC-12 | OBJ-05 | NFR-01 đến NFR-14 | UC-01 đến UC-13 | AT-01 đến AT-16 |
 | DEC-02 | OBJ-01, OBJ-05 | FR-ACC-01 đến FR-ACC-06 | UC-01 | AT-01, AT-12 |
 | DEC-03 | OBJ-01, OBJ-03, OBJ-05 | FR-GST-01 đến FR-GST-04 | UC-03, UC-04, UC-07, UC-08, UC-09, UC-10 | AT-03, AT-11 |
 | DEC-04, DEC-05 | OBJ-01 | FR-MAT-01 đến FR-MAT-05; FR-INV-01 đến FR-INV-03 | UC-02, UC-03 | AT-02, AT-03, AT-04 |
@@ -625,10 +627,11 @@ Các dải dưới đây bao gồm mọi mã trong dải, không chỉ hai đầ
 
 1. Dùng bản triển khai HTTPS, bốn tài khoản thử và một lượt khách; có tài khoản Admin riêng cho kiểm tra quyền.
 2. Chuẩn bị đủ học liệu tối thiểu và dữ liệu ghép phân biệt cấp độ, thời lượng, hồ sơ thiếu, bộ lọc không khớp, tài khoản khóa và chặn.
-3. Dùng laptop/desktop chạy Windows/Chrome và kích thước theo NFR-01. Ghi rõ phiên bản browser, cấu hình môi trường, hạn mức còn lại, thời điểm và tình trạng mạng.
+3. Kiểm tra theo NFR-01, ghi rõ thiết bị thật hoặc giả lập. Ghi rõ phiên bản browser, cấu hình môi trường, hạn mức còn lại, thời điểm và tình trạng mạng.
 4. Kiểm tra cuộc gọi giữa ít nhất hai mạng khác nhau. Đo hiệu năng trên kết nối ổn định, không cố ý gây mất mạng hoặc tải nền cạnh tranh; các ca mất mạng được chạy riêng.
 5. Các phép đo 3 giây thực hiện khi dịch vụ đã khởi động; ghi riêng thời gian cold start, không bỏ qua lỗi nghiệp vụ xảy ra khi cold start. Thời gian người dùng suy nghĩ, đồng ý hoặc cấp quyền thiết bị không tính vào độ trễ xử lý.
 6. Dùng điều khiển thời gian trong kiểm thử để kiểm tra ranh giới 30 giây, 60 giây, 10 phút, 5 phút và 15 phút; kiểm tra ngay trước và tại/sau hạn. Đối chiếu thêm ít nhất một ca với thời gian thực trên bản triển khai.
+7. Riêng AT-15 và AT-16 dùng [môi trường cục bộ](../qa/performance-test-plan.md) với dữ liệu thử và dịch vụ ngoài giả lập. Không gửi tải đến Vercel, Atlas, LiveKit Cloud hoặc Brevo. Kết quả chỉ phản ánh API cục bộ, không đo chất lượng cuộc gọi.
 
 ### 11.2. Kịch bản tích hợp
 
@@ -648,6 +651,8 @@ Các dải dưới đây bao gồm mọi mã trong dải, không chỉ hai đầ
 | AT-12 | Sửa ID, token cũ, khóa tài khoản, chặn/bỏ chặn và báo cáo | Không vượt quyền sở hữu/vai; chặn có hiệu lực cả mã mời và tự động; gỡ một bên không gỡ bên kia; Admin không đọc ghi chú hoặc vào cuộc gọi. |
 | AT-13 | Xuất bản, sửa và ẩn học liệu; thống kê | Đủ 25 tình huống N5–N1, mỗi tình huống ít nhất 3 câu; nội dung dùng trước đó không đổi; học liệu ẩn không chọn mới; thống kê không đếm request trùng. |
 | AT-14 | Hai phòng, bốn người, 20 phút; đo và mô phỏng lỗi dịch vụ | Đáp ứng NFR-02, NFR-03, NFR-04; không lẫn phòng; báo lỗi/retry đúng; không mua dịch vụ hoặc tự nâng gói khi hết hạn mức. |
+| AT-15 | Đo tải đọc API theo NFR-13 | Đạt ngưỡng tại từng mức và ghi số mẫu, cấu hình, kết quả đo. |
+| AT-16 | So sánh một API trực tiếp với hai API sau Nginx | Đạt NFR-14, giải thích kết quả dựa trên số đo. Không yêu cầu tăng tốc cố định. |
 
 ### 11.3. Điều kiện chấp nhận
 

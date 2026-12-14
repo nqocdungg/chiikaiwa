@@ -2,10 +2,10 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản | 1.0 |
-| Ngày | 27/10/2026 |
+| Phiên bản | 1.1 |
+| Ngày | 15/12/2026 |
 | Phạm vi | MVP, nhóm 5 thành viên, thời gian dự kiến 3–4 tuần |
-| Cơ sở yêu cầu | Tổng quan dự án 1.0 và SRS 1.0 |
+| Cơ sở yêu cầu | Tổng quan dự án 1.1 và SRS 1.2 |
 | Số hạng mục | 34 |
 
 ## 1. Mục đích và cách sử dụng
@@ -99,7 +99,7 @@ Kiểm soát tài khoản khóa, chặn, quyền sở hữu và giữ chỗ là 
 | PB-30 | Thống kê hoạt động | E-10 | User story | P2 | PB-11, PB-19, PB-22 |
 | PB-31 | Chuẩn bị và rà soát học liệu nghiệm thu | E-02 | Học liệu | P0 | PB-05, PB-06 |
 | PB-32 | Kiểm tra quyền, dữ liệu và xử lý lỗi xuyên suốt | E-11 | Kiểm thử | P0 | Các hạng mục chức năng được kiểm tra |
-| PB-33 | Kiểm tra giao diện và hiệu năng bản online | E-11 | Kiểm thử | P0 | Các hạng mục chức năng được kiểm tra, PB-31 |
+| PB-33 | Kiểm tra giao diện, hiệu năng và cân bằng tải | E-11 | Kiểm thử | P0 | Các hạng mục chức năng được kiểm tra, PB-31 |
 | PB-34 | Sao lưu, khôi phục và nghiệm thu MVP | E-11 | Kỹ thuật và nghiệm thu | P0 | PB-01 đến PB-33 |
 
 ## 5. Chi tiết hạng mục
@@ -490,17 +490,18 @@ Người dùng không bị lộ hoặc mất dữ liệu khi có lỗi, thao tá
 2. Kiểm tra lặp và mất phản hồi ở chọn/bốc/lưu/đánh giá/nộp quiz, đầu vào sai kiểu hoặc chứa markup; không nhân đôi, thực thi script hoặc báo lưu thành công sai.
 3. Mô phỏng lỗi API/LiveKit/email và hết hạn mức; quyền khách hết đúng hạn; không lưu media, lịch sử chat hoặc bí mật trong logs.
 
-### PB-33 — Kiểm tra giao diện và hiệu năng bản online
+### PB-33 — Kiểm tra giao diện, hiệu năng và cân bằng tải
 
-Nhóm có bằng chứng hệ thống dùng được trên laptop/desktop và đáp ứng tải demo.
+Nhóm có bằng chứng hệ thống dùng được trên máy tính, tablet và điện thoại và có báo cáo riêng về tải API cục bộ.
 
-**Truy vết:** NFR-01, NFR-02, NFR-03, NFR-04, NFR-10.
+**Truy vết:** NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-10, NFR-13 đến NFR-14.
 
 **Tiêu chí chấp nhận:**
 
-1. Kiểm tra laptop/desktop chạy Windows/Chrome, viewport từ 1366 × 768 CSS pixel, các kích thước lớn hơn và khi thay đổi cửa sổ; bố cục responsive, không tràn ngang toàn trang hoặc che nội dung thiết yếu; kiểm tra phóng to chữ và nội dung dài; các thao tác thiết yếu dùng được; tiếng Việt và trạng thái chờ/lưu/lỗi nhất quán.
+1. Kiểm tra các viewport theo NFR-01, xoay màn hình và thay đổi cửa sổ; bố cục responsive, không tràn ngang toàn trang hoặc che nội dung thiết yếu; kiểm tra phóng to chữ và nội dung dài; các thao tác thiết yếu dùng được; tiếng Việt và trạng thái chờ/lưu/lỗi nhất quán.
 2. Chạy 2 phòng, 4 người trong 20 phút, không lẫn dữ liệu; kiểm tra cuộc gọi qua ít nhất hai mạng khác nhau.
 3. Trong điều kiện SRS mục 11.1: ít nhất 19/20 thao tác dữ liệu hoàn tất trong 3 giây, mỗi lần trong tối thiểu 20 thay đổi chung đến máy còn lại trong 3 giây; ghi riêng cold start và kết quả đo.
+4. Chạy AT-15 và AT-16 theo [kế hoạch kiểm thử tải cục bộ](../qa/performance-test-plan.md). Đính kèm bảng so sánh, bằng chứng phân phối yêu cầu và nhận xét.
 
 ### PB-34 — Sao lưu, khôi phục và nghiệm thu MVP
 
@@ -512,7 +513,7 @@ Nhóm có bản triển khai tái lập được và đủ bằng chứng để 
 
 1. Thành viên khác chạy được theo cấu hình; có phiên bản dependency và FSRS, logs chẩn đoán không chứa dữ liệu riêng/bí mật.
 2. Sao lưu và khôi phục trên bản sao dữ liệu thử; kiểm tra phiên, ghi chú, tiến độ và kết quả quiz sau phục hồi.
-3. Hoàn tất AT-01 đến AT-14 cùng tiêu chí của từng yêu cầu; báo cáo điều kiện, kết quả và lỗi còn lại; chỉ nghiệm thu khi đạt điều kiện SRS mục 11.3.
+3. Hoàn tất AT-01 đến AT-16 cùng tiêu chí của từng yêu cầu; báo cáo điều kiện, kết quả và lỗi còn lại; chỉ nghiệm thu khi đạt điều kiện SRS mục 11.3.
 
 ## 6. Truy vết và kiểm thử tích hợp
 
@@ -563,6 +564,7 @@ Bảng dưới đây chỉ rõ hạng mục chịu trách nhiệm chính cho t�
 | NFR-09 | Từng chức năng có trạng thái lỗi và hướng xử lý; PB-01, PB-32 kiểm tra lỗi dịch vụ. |
 | NFR-11 | PB-16, PB-20, PB-24, PB-28 bảo vệ dữ liệu riêng; PB-32 kiểm tra quyền và lưu giữ. |
 | NFR-12 | PB-01 tạo cấu hình tái lập; PB-34 kiểm tra vận hành, sao lưu và khôi phục. |
+| NFR-13 đến NFR-14 | PB-33 kiểm tra tải và phân phối yêu cầu cục bộ. |
 
 ### 6.3. Kịch bản nghiệm thu
 
@@ -582,6 +584,7 @@ Bảng dưới đây chỉ rõ hạng mục chịu trách nhiệm chính cho t�
 | AT-12 | PB-02, PB-16, PB-20, PB-27, PB-28, PB-29, PB-32 |
 | AT-13 | PB-05, PB-06, PB-30, PB-31 |
 | AT-14 | PB-01, PB-09, PB-10, PB-11, PB-32, PB-33 |
+| AT-15, AT-16 | PB-32, PB-33 |
 
 PB-34 tổng hợp kết quả của toàn bộ kịch bản. AT là kiểm thử tích hợp, không thay thế các ca kiểm tra riêng của từng FR, BR và NFR.
 
