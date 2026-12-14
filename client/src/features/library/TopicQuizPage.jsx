@@ -42,6 +42,7 @@ export function TopicQuizPage() {
   const [params, setParams] = useSearchParams();
   const memory = useTopicQuizMemory();
   const attemptId = params.get('attempt') ?? memory.attemptId;
+  const createdRef = useRef(/** @type {Quiz|null} */ (null));
   const detailPath = '/topics/' + encodeURIComponent(topicVersionId);
 
   return (
@@ -49,6 +50,7 @@ export function TopicQuizPage() {
       {attemptId ? (
         <LoadQuiz
           key={attemptId}
+          createdRef={createdRef}
           attemptId={attemptId}
           deckVersionId={topicVersionId}
           detailPath={detailPath}
@@ -71,9 +73,10 @@ export function TopicQuizPage() {
         <QuizStart
           key={topicVersionId}
           deckVersionId={topicVersionId}
-          onStart={(id) => {
-            memory.start(id);
-            setParams({ attempt: id }, { replace: true, state });
+          onStart={(quiz) => {
+            createdRef.current = quiz;
+            memory.start(quiz.id);
+            setParams({ attempt: quiz.id }, { replace: true, state });
           }}
         />
       )}
@@ -81,7 +84,7 @@ export function TopicQuizPage() {
   );
 }
 
-/** @param {{deckVersionId: string, onStart: (id: string) => void}} props */
+/** @param {{deckVersionId: string, onStart: (quiz: Quiz) => void}} props */
 function QuizStart({ deckVersionId, onStart }) {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(true);
@@ -107,7 +110,7 @@ function QuizStart({ deckVersionId, onStart }) {
       .then((quiz) => {
         if (controller.signal.aborted) return;
         releaseCreateKey(deckVersionId);
-        callback.current(quiz.id);
+        callback.current(quiz);
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -133,34 +136,58 @@ function QuizStart({ deckVersionId, onStart }) {
       request.current = null;
     };
   }, [begin]);
+  if (pending)
+    return (
+      <div className="ck-library-state" role="status">
+        Đang chuẩn bị Quiz…
+      </div>
+    );
   return (
     <div className="ck-topic-study__card ck-quiz-entry-state">
-      {pending ? (
-        <p role="status">Đang chuẩn bị Quiz…</p>
-      ) : (
-        <>
-          <p role="alert">{error}</p>
-          <Button onClick={begin}>Thử lại Quiz</Button>
-        </>
-      )}
+      <p role="alert">{error}</p>
+      <Button onClick={begin}>Thử lại Quiz</Button>
     </div>
   );
 }
 
-/** @param {{attemptId: string, deckVersionId: string, detailPath: string, onRestart: (sourceSessionId?: string) => void}} props */
-function LoadQuiz({ attemptId, deckVersionId, detailPath, onRestart }) {
+/** @param {{createdRef: import('react').RefObject<Quiz|null>, attemptId: string, deckVersionId: string, detailPath: string, onRestart: (sourceSessionId?: string) => void}} props */
+function LoadQuiz({
+  createdRef,
+  attemptId,
+  deckVersionId,
+  detailPath,
+  onRestart,
+}) {
   const path = '/quizzes/' + encodeURIComponent(attemptId);
   const load = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
-    async (_cursor, signal) => ({
-      items: [/** @type {Quiz} */ (await readLibrary(path, signal))].filter(
-        (entry) => entry.deckVersionId === deckVersionId,
-      ),
-    }),
-    [deckVersionId, path],
+    async (_cursor, signal) => {
+      const initial = createdRef.current;
+      createdRef.current = null;
+      const quiz =
+        initial?.id === attemptId &&
+        initial.status === 'inProgress' &&
+        initial.questions?.length
+          ? initial
+          : /** @type {Quiz} */ (await readLibrary(path, signal));
+      return { items: quiz.deckVersionId === deckVersionId ? [quiz] : [] };
+    },
+    [createdRef, attemptId, deckVersionId, path],
   );
   const page = useLibraryPage(load);
-  const quiz = page.data?.[0];
+  const memory = useTopicQuizMemory();
+  const [submitted, setSubmitted] = useState(
+    /** @type {QuizResult|undefined} */ (undefined),
+  );
+  const quiz =
+    submitted ??
+    page.data?.[0] ??
+    (page.pending && memory.lastQuiz?.id === attemptId
+      ? memory.lastQuiz
+      : undefined);
+  useEffect(() => {
+    if (!page.pending || submitted) memory.rememberQuiz(quiz);
+  }, [memory, page.pending, quiz, submitted]);
   return (
     <LibraryStatus
       {...page}
@@ -179,7 +206,7 @@ function LoadQuiz({ attemptId, deckVersionId, detailPath, onRestart }) {
           quiz={quiz}
           path={path}
           onRefresh={page.reload}
-          onSubmit={(result) => page.setData([result])}
+          onSubmit={setSubmitted}
         />
       ) : null}
     </LibraryStatus>

@@ -805,24 +805,14 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .ck-card-table--deal .ck-card-slot {
-    --deal-step: calc(100% + var(--card-gap));
-    animation: ck-card-deal 490ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(min(var(--deal-index), 6) * 50ms);
+    animation: ck-card-deal var(--motion-fast) ease-out;
   }
   @keyframes ck-card-deal {
     from {
-      opacity: 0.5;
-      transform: translate(calc(var(--deal-offset) * var(--deal-step)), 20px)
-        rotate(calc(var(--deal-offset) * -6deg)) scale(0.88);
+      opacity: 0.7;
     }
     to {
       opacity: 1;
-      transform: none;
-    }
-  }
-  @media (max-width: 767px) {
-    .ck-card-table--deal .ck-card-slot {
-      --deal-step: 12px;
     }
   }
 }

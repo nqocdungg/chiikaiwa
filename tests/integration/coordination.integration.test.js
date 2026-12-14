@@ -391,6 +391,22 @@ describe('coordination persistence', () => {
           version: 4,
         });
       });
+    await actorStateCollection().replaceOne(
+      { _id: actorKey },
+      {
+        _id: actorKey,
+        mode: 'searching',
+        version: 5,
+        search: { requestId: 'expired', leaseUntil: new Date(0) },
+      },
+    );
+    await request(app)
+      .get('/api/v1/me/coordination')
+      .set('Cookie', `ck_session=${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.data).toEqual({ mode: 'idle', version: 6 });
+      });
     await request(app).get('/api/v1/me/coordination').expect(401);
   });
 

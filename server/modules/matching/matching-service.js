@@ -30,16 +30,21 @@ export async function reconcileMatching(actorKey) {
   const state = await db
     .collection('actor_states')
     .findOne(/** @type {any} */ ({ _id: actorKey }));
-  if (state?.mode === 'searching' && state.search.leaseUntil <= new Date())
+  if (state?.mode === 'searching' && state.search.leaseUntil <= new Date()) {
     await reconcileCoordination(
       { collection: 'actor_states', id: actorKey },
       new Date(),
     );
-  if (state?.mode === 'proposed')
+    return;
+  }
+  if (state?.mode === 'proposed') {
     await reconcileCoordination(
       { collection: 'match_proposals', id: new ObjectId(state.resourceId) },
       new Date(),
     );
+    return;
+  }
+  return state;
 }
 /** @param {any} db @param {string} actorKey @param {any} session */
 export async function activeUser(db, actorKey, session) {
@@ -109,8 +114,6 @@ async function matchCandidate(db, state, session) {
       { session },
     );
     if (blocked) continue;
-    const current = await activeUser(db, state._id, session);
-    if ((current.version ?? 0) !== state.search.profileVersion) return;
     const partner = await db
       .collection('users')
       .findOne(
@@ -130,23 +133,23 @@ async function matchCandidate(db, state, session) {
     });
     const id = new ObjectId();
     const now = new Date();
-    for (const actor of [state, candidate]) {
-      const result = await states.updateOne(
-        {
+    const result = await states.updateMany(
+      {
+        $or: [state, candidate].map((actor) => ({
           _id: actor._id,
-          mode: 'searching',
           'search.requestId': actor.search.requestId,
-          'search.leaseUntil': { $gt: now },
-        },
-        {
-          $set: { mode: 'proposed', resourceId: String(id), updatedAt: now },
-          $unset: { search: '' },
-          $inc: { version: 1 },
-        },
-        { session },
-      );
-      if (!result.modifiedCount) throw conflict();
-    }
+        })),
+        mode: 'searching',
+        'search.leaseUntil': { $gt: now },
+      },
+      {
+        $set: { mode: 'proposed', resourceId: String(id), updatedAt: now },
+        $unset: { search: '' },
+        $inc: { version: 1 },
+      },
+      { session },
+    );
+    if (result.modifiedCount !== 2) throw conflict();
     await db.collection('match_proposals').insertOne(
       {
         _id: id,

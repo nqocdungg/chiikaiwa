@@ -954,7 +954,7 @@ it('preserves the current quiz draft across topic study tabs without submitting'
   fireEvent.click(screen.getByRole('link', { name: 'Kiến thức' }));
   await screen.findByText(word.expression);
   fireEvent.click(screen.getByRole('link', { name: 'Quiz' }));
-  expect(await screen.findByRole('radio', { name: '電車' })).toBeChecked();
+  expect(screen.getByRole('radio', { name: '電車' })).toBeChecked();
   expect(
     screen.getByRole('button', { name: 'Câu 1, đã trả lời' }),
   ).toBeVisible();
@@ -1089,6 +1089,35 @@ it('keeps an uncertain quiz submission frozen and retries it with the original k
   );
 });
 
+it('shows the newly created topic quiz without requesting the same attempt again', async () => {
+  const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    throw new Error('Unexpected GET ' + path);
+  });
+  vi.spyOn(api, 'post').mockResolvedValue(
+    response({
+      id: 'new-attempt',
+      deckVersionId: topic.versionId,
+      status: 'inProgress',
+      version: 0,
+      total: 1,
+      questions: [
+        {
+          questionVersionId: 'q1',
+          type: 'shortAnswer',
+          prompt: '駅の読み方は？',
+        },
+      ],
+    }),
+  );
+  open('/topics/deck-version/quiz');
+  expect(await screen.findByText('駅の読み方は？')).toBeVisible();
+  expect(get.mock.calls.some(([path]) => path === '/quizzes/new-attempt')).toBe(
+    false,
+  );
+});
+
 it('reuses topic knowledge and bookmark data but queries study progress when switching tabs', async () => {
   const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me') return response(user);
@@ -1098,7 +1127,23 @@ it('reuses topic knowledge and bookmark data but queries study progress when swi
     if (path === '/me/saved-items') return response({ items: [] });
     throw new Error('Unexpected GET ' + path);
   });
-  const post = vi.spyOn(api, 'post').mockResolvedValue(response({ items: [] }));
+  const first = {
+    cardKey: 'knowledge:' + word.id,
+    contentVersionId: word.versionId,
+    front: word.expression,
+    progress: { state: 'new' },
+  };
+  let finishPage = () => {};
+  const nextPage = new Promise((resolve) => {
+    finishPage = () => resolve(null);
+  });
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValueOnce(response({ items: [first], nextCursor: 'second' }))
+    .mockImplementationOnce(async () => {
+      await nextPage;
+      return response({ items: [{ ...first, cardKey: 'knowledge:next' }] });
+    });
   open('/topics/deck-version');
   const bookmark = await screen.findByRole('button', {
     name: 'Lưu ' + word.expression,
@@ -1107,6 +1152,13 @@ it('reuses topic knowledge and bookmark data but queries study progress when swi
   fireEvent.click(screen.getByRole('link', { name: 'Flashcard' }));
   await waitFor(() =>
     expect(post.mock.calls[0]?.[0]).toBe('/study/cards/query'),
+  );
+  expect(await screen.findByText(word.reading)).toBeVisible();
+  expect(screen.getByText('Thẻ 1 / 1+')).toBeVisible();
+  finishPage();
+  expect(await screen.findByText('Thẻ 1 / 2')).toBeVisible();
+  expect(get.mock.calls.some(([path]) => path.startsWith('/knowledge/'))).toBe(
+    false,
   );
   fireEvent.click(screen.getByRole('link', { name: 'Kiến thức' }));
   expect(
@@ -1118,6 +1170,13 @@ it('reuses topic knowledge and bookmark data but queries study progress when swi
   ]) {
     expect(get.mock.calls.filter(([path]) => path === url)).toHaveLength(1);
   }
+  post.mockImplementationOnce(async () => {
+    await new Promise((resolve) => queueMicrotask(() => resolve(null)));
+    return response({ items: [first] });
+  });
+  fireEvent.click(screen.getByRole('link', { name: 'Flashcard' }));
+  expect(screen.getByText('Thẻ 1 / 2')).toBeVisible();
+  expect(await screen.findByText('Thẻ 1 / 1')).toBeVisible();
 });
 
 it('bookmarks the deck source revision while displaying the latest study revision', async () => {

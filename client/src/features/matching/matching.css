@@ -957,7 +957,6 @@
     0 0 0 0.2rem #b9dce8,
     0 0 0 0.55rem rgb(255 255 255 / 70%),
     0 10px 25px rgb(72 117 136 / 12%);
-  animation-delay: 100ms;
 }
 
 .ck-match-pair-avatars__portrait::after {
@@ -1003,7 +1002,7 @@
   font-weight: 800;
   line-height: 1;
   box-shadow: 0 4px 14px rgb(155 82 110 / 10%);
-  animation: ck-match-pair-arrive 400ms var(--home-spring) 70ms both;
+  animation: ck-match-pair-arrive 400ms var(--home-spring) both;
 }
 
 @keyframes ck-match-pair-arrive {

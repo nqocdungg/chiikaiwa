@@ -17,19 +17,8 @@ export function CardTable({
       <div
         className={`ck-card-table${animateDeal ? ' ck-card-table--deal' : ''}`}
       >
-        {available.map((slot, index) => (
-          <div
-            className="ck-card-slot"
-            key={slot}
-            style={
-              animateDeal
-                ? /** @type {import('react').CSSProperties} */ ({
-                    '--deal-index': index,
-                    '--deal-offset': (available.length - 1) / 2 - index,
-                  })
-                : undefined
-            }
-          >
+        {available.map((slot) => (
+          <div className="ck-card-slot" key={slot}>
             <Button
               variant="primary"
               className="ck-card-back"
