@@ -5,8 +5,6 @@ import { toKnowledgeItemDto } from '../content/content-dto.js';
 import {
   contentItemsCollection,
   findContentVersionsByIds,
-  findContentItemById,
-  findContentVersionById,
 } from '../content/content-repository.js';
 import {
   assertDeckVersionSourceAccess,
@@ -60,10 +58,17 @@ async function resolveSaveSource(db, identity, input, session, guest) {
       (sessionId && !guest.sessionId.equals(sessionId)))
   )
     throw notFound();
-  const deck = await findContentVersionById(db, deckVersionId, { session });
-  const knowledge = await findContentVersionById(db, knowledgeVersionId, {
-    session,
-  });
+  const versions = await findContentVersionsByIds(
+    db,
+    [
+      deckVersionId,
+      knowledgeVersionId,
+      ...(scenarioVersionId ? [scenarioVersionId] : []),
+    ],
+    { session },
+  );
+  const deck = versions.find((row) => deckVersionId.equals(row._id));
+  const knowledge = versions.find((row) => knowledgeVersionId.equals(row._id));
   if (
     deck?.kind !== 'deck' ||
     knowledge?.kind !== 'knowledge' ||
@@ -71,10 +76,13 @@ async function resolveSaveSource(db, identity, input, session, guest) {
   )
     throw notFound();
 
-  const deckItem = await findContentItemById(db, deck.contentId, { session });
-  const knowledgeItem = await findContentItemById(db, knowledge.contentId, {
-    session,
-  });
+  const parents = await contentItemsCollection(db)
+    .find({ _id: { $in: [deck.contentId, knowledge.contentId] } }, { session })
+    .toArray();
+  const deckItem = parents.find((row) => row._id.equals(deck.contentId));
+  const knowledgeItem = parents.find((row) =>
+    row._id.equals(knowledge.contentId),
+  );
   if (
     deckItem?.kind !== 'deck' ||
     knowledgeItem?.kind !== 'knowledge' ||
@@ -106,9 +114,7 @@ async function resolveSaveSource(db, identity, input, session, guest) {
         { session },
       ));
     if (!card) throw notFound();
-    const scenario = await findContentVersionById(db, scenarioVersionId, {
-      session,
-    });
+    const scenario = versions.find((row) => scenarioVersionId.equals(row._id));
     if (
       scenario?.kind !== 'scenario' ||
       !includesId(scenario.payload?.knowledgeVersionIds, knowledgeVersionId)
@@ -137,13 +143,14 @@ async function resolveSaveSource(db, identity, input, session, guest) {
       );
     }
   }
-  return {
+  const source = {
     knowledgeId: /** @type {ObjectId} */ (knowledge.contentId),
     knowledgeVersionId,
     deckVersionId,
     ...(sessionId && scenarioVersionId && { sessionId, scenarioVersionId }),
     purgeAt: guest?.purgeAt,
   };
+  return { source, knowledge, knowledgeItem };
 }
 
 /** @template T @param {() => Promise<T>} work */
@@ -225,15 +232,36 @@ async function savedItemDtos(db, rows, guest, session) {
       if (!latest || version.revision > latest.revision) latest = version;
     }
     if (!latest) return [];
-    return [
-      {
-        id,
-        knowledge: toKnowledgeItemDto(latest),
-        savedAt: row.savedAt.toISOString(),
-        version: row.version,
-      },
-    ];
+    return [savedDto(row, latest)];
   });
+}
+
+/** @param {SavedItem} row @param {Parameters<typeof toKnowledgeItemDto>[0]} version */
+function savedDto(row, version) {
+  return {
+    id: String(row._id),
+    knowledge: toKnowledgeItemDto(version),
+    savedAt: row.savedAt.toISOString(),
+    version: row.version,
+  };
+}
+
+/** @param {Db} db @param {SavedItem} item @param {Awaited<ReturnType<typeof resolveSaveSource>>} checked @param {Awaited<ReturnType<typeof guestAccess>>} guest @param {Transaction} session */
+async function savedWriteResult(db, item, checked, guest, session) {
+  if (!item.knowledgeId.equals(checked.source.knowledgeId)) throw notFound();
+  // A deck can still reference an older revision. Only reuse the current published version.
+  if (
+    !guest &&
+    checked.knowledgeItem.status === 'published' &&
+    checked.source.knowledgeVersionId.equals(
+      checked.knowledgeItem.publishedVersionId,
+    )
+  ) {
+    return savedDto(item, checked.knowledge);
+  }
+  const [value] = await savedItemDtos(db, [item], guest, session);
+  if (!value) throw notFound();
+  return value;
 }
 
 /** @param {'savedAt'|'createdAt'} field @param {Date} date @param {ObjectId} id */
@@ -401,30 +429,32 @@ export async function upsertSavedItem(write, input) {
       guest = await guestAccess(db, current, session, !replay);
     },
     execute: async ({ session }) => {
-      const source = await resolveSaveSource(
+      const checked = await resolveSaveSource(
         db,
         current,
         input,
         session,
         guest,
       );
-      const item = await saveKnowledge(ownerKey, source, session);
-      const value = (await savedItemDtos(db, [item], guest, session))[0];
-      if (!value) throw notFound();
+      const item = await saveKnowledge(ownerKey, checked.source, session);
+      const value = await savedWriteResult(db, item, checked, guest, session);
       return { resultRef: String(item._id), value };
     },
     replay: async ({ receipt, session }) => {
-      await resolveSaveSource(db, current, input, session, guest);
+      const checked = await resolveSaveSource(
+        db,
+        current,
+        input,
+        session,
+        guest,
+      );
       if (!receipt.resultRef) throw notFound();
       const item = await findSavedItem(
         ownerKey,
         new ObjectId(receipt.resultRef),
       ).session(session);
-      const value = item?.isSaved
-        ? (await savedItemDtos(db, [item], guest, session))[0]
-        : null;
-      if (!value) throw notFound();
-      return value;
+      if (!item?.isSaved) throw notFound();
+      return savedWriteResult(db, item, checked, guest, session);
     },
   });
 }

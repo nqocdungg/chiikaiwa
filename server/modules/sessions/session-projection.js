@@ -8,48 +8,61 @@ import {
 
 const { ObjectId } = mongoose.Types;
 
-/** @param {any} doc @param {import('mongoose').ClientSession} [session] */
-export async function projectSessionMembers(doc, session) {
-  const db = await connectDatabase();
-  const members = [];
-  for (const member of doc.members) {
-    if (member.kind === 'guest') {
-      members.push({ actorKey: member.actorKey, displayName: 'Khách' });
-      continue;
+/** @param {any[]} docs @param {import('mongoose').ClientSession} [session] */
+export async function projectMemberLists(docs, session) {
+  const ids = new Set();
+  for (const doc of docs) {
+    for (const member of doc.members) {
+      if (member.kind !== 'guest') ids.add(member.actorKey.slice(5));
     }
-    const user = await db
-      .collection('users')
-      .findOne(
-        { _id: new ObjectId(member.actorKey.slice(5)) },
-        { session, projection: { displayName: 1, avatarKey: 1, profile: 1 } },
-      );
-    const profile = Object.fromEntries(
-      [
-        'level',
-        'nativeLanguageCode',
-        'goal',
-        'interests',
-        'countryCode',
-        'ageGroup',
-        'gender',
-      ]
-        .filter((key) => user?.profile?.[key] !== undefined)
-        .map((key) => [key, user?.profile[key]]),
-    );
-    members.push({
-      actorKey: member.actorKey,
-      displayName: user?.displayName ?? 'Người học',
-      ...(user?.avatarKey ? { avatarKey: user.avatarKey } : {}),
-      profile,
-    });
   }
-  return members;
+  const db = await connectDatabase();
+  const users = ids.size
+    ? await db
+        .collection('users')
+        .find(
+          { _id: { $in: [...ids].map((id) => new ObjectId(id)) } },
+          { session, projection: { displayName: 1, avatarKey: 1, profile: 1 } },
+        )
+        .toArray()
+    : [];
+  const byId = new Map(users.map((user) => [String(user._id), user]));
+  return docs.map((doc) => {
+    const members = [];
+    for (const member of doc.members) {
+      if (member.kind === 'guest') {
+        members.push({ actorKey: member.actorKey, displayName: 'Khách' });
+        continue;
+      }
+      const user = byId.get(member.actorKey.slice(5));
+      const profile = Object.fromEntries(
+        [
+          'level',
+          'nativeLanguageCode',
+          'goal',
+          'interests',
+          'countryCode',
+          'ageGroup',
+          'gender',
+        ]
+          .filter((key) => user?.profile?.[key] !== undefined)
+          .map((key) => [key, user?.profile[key]]),
+      );
+      members.push({
+        actorKey: member.actorKey,
+        displayName: user?.displayName ?? 'Người học',
+        ...(user?.avatarKey ? { avatarKey: user.avatarKey } : {}),
+        profile,
+      });
+    }
+    return members;
+  });
 }
 
 /** @param {any} doc @param {string} actorKey @param {Date} at @param {import('mongoose').ClientSession} [session] */
 export async function projectSession(doc, actorKey, at, session) {
   const db = await connectDatabase();
-  const members = await projectSessionMembers(doc, session);
+  const [members] = await projectMemberLists([doc], session);
   const cards = await db
     .collection('session_cards')
     .find({ sessionId: doc._id }, { session })
