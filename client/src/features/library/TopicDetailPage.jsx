@@ -125,8 +125,12 @@ function TopicKnowledge({ path, deckVersionId, knowledgeId, revision }) {
       },
     ]);
   }
-  const knowledge = useLibraryPage(loadKnowledge);
-  const saved = useLibraryPage(loadSaved);
+  const knowledge = useLibraryPage(
+    loadKnowledge,
+    true,
+    revision ? '' : `topic:knowledge:${deckVersionId}`,
+  );
+  const saved = useLibraryPage(loadSaved, false, 'saved:all');
   const byKnowledge = new Map(
     saved.data?.map((item) => [item.knowledge.id, item]),
   );

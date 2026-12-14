@@ -21,6 +21,7 @@ import {
  */
 export function useLibraryPage(load, resetOnLoadChange = false, cacheKey = '') {
   const auth = useContext(AuthContext);
+  if (auth?.kind !== 'user') cacheKey = '';
   const authRef = useRef(auth);
   const [initial] = useState(
     () =>
