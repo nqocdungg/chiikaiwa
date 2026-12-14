@@ -3150,6 +3150,16 @@
   }
 }
 @media (max-width: 1023px) {
+  .ck-scenario-header {
+    flex-wrap: wrap;
+  }
+  .ck-room-view .ck-scenario-header .ck-section-heading {
+    flex-basis: 16rem;
+  }
+  .ck-scenario-controls {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
   .ck-room-view .ck-workspace:where(:not(.ck-workspace--wide)) {
     grid-template-columns: clamp(208px, 16vw, 240px) minmax(0, 1fr);
   }
@@ -3224,8 +3234,10 @@
     padding: var(--space-4);
   }
   .ck-scenario-header {
-    flex-wrap: wrap;
     gap: var(--space-3);
+  }
+  .ck-scenario-controls {
+    width: 100%;
   }
   .ck-room-view .ck-scenario-toolbar {
     flex-direction: row;
@@ -3245,6 +3257,25 @@
   .ck-room-view .ck-panel > header,
   .ck-room-view .ck-panel-scroll {
     padding-inline: var(--space-4);
+  }
+}
+@media (max-width: 767px), (max-height: 480px) {
+  .ck-room-view .ck-workspace:has(.ck-panel--chat) {
+    grid-template-rows: auto minmax(16rem, 1fr);
+  }
+  .ck-room-view .ck-panel--chat > header,
+  .ck-room-view .ck-panel--chat .ck-panel-scroll {
+    padding-block: var(--space-1);
+    min-height: 0;
+  }
+  .ck-session-chat {
+    gap: var(--space-2);
+  }
+  .ck-session-chat .ck-chat-log {
+    min-height: 4rem;
+  }
+  .ck-session-chat form {
+    scroll-margin-block: var(--space-2);
   }
 }
 @media (max-width: 560px), (max-height: 480px) {
@@ -3272,6 +3303,9 @@
   }
   .ck-room-view .ck-workspace {
     grid-template-columns: 25% minmax(0, 1fr);
+    grid-template-rows: minmax(13rem, 1fr);
+  }
+  .ck-room-view .ck-workspace:has(.ck-panel--chat) {
     grid-template-rows: minmax(16rem, 1fr);
   }
   .ck-room-view .ck-participants {

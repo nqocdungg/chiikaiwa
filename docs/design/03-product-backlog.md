@@ -492,13 +492,13 @@ Người dùng không bị lộ hoặc mất dữ liệu khi có lỗi, thao tá
 
 ### PB-33 — Kiểm tra giao diện, hiệu năng và cân bằng tải
 
-Nhóm có bằng chứng hệ thống dùng được trên laptop/desktop và có báo cáo riêng về tải API cục bộ.
+Nhóm có bằng chứng hệ thống dùng được trên máy tính, tablet và điện thoại và có báo cáo riêng về tải API cục bộ.
 
 **Truy vết:** NFR-01, NFR-02, NFR-03, NFR-04, NFR-05, NFR-10, NFR-13 đến NFR-14.
 
 **Tiêu chí chấp nhận:**
 
-1. Kiểm tra laptop/desktop chạy Windows/Chrome, viewport từ 1366 × 768 CSS pixel, các kích thước lớn hơn và khi thay đổi cửa sổ; bố cục responsive, không tràn ngang toàn trang hoặc che nội dung thiết yếu; kiểm tra phóng to chữ và nội dung dài; các thao tác thiết yếu dùng được; tiếng Việt và trạng thái chờ/lưu/lỗi nhất quán.
+1. Kiểm tra các viewport theo NFR-01, xoay màn hình và thay đổi cửa sổ; bố cục responsive, không tràn ngang toàn trang hoặc che nội dung thiết yếu; kiểm tra phóng to chữ và nội dung dài; các thao tác thiết yếu dùng được; tiếng Việt và trạng thái chờ/lưu/lỗi nhất quán.
 2. Chạy 2 phòng, 4 người trong 20 phút, không lẫn dữ liệu; kiểm tra cuộc gọi qua ít nhất hai mạng khác nhau.
 3. Trong điều kiện SRS mục 11.1: ít nhất 19/20 thao tác dữ liệu hoàn tất trong 3 giây, mỗi lần trong tối thiểu 20 thay đổi chung đến máy còn lại trong 3 giây; ghi riêng cold start và kết quả đo.
 4. Chạy AT-15 và AT-16 theo [kế hoạch kiểm thử tải cục bộ](../qa/performance-test-plan.md). Đính kèm bảng so sánh, bằng chứng phân phối yêu cầu và nhận xét.

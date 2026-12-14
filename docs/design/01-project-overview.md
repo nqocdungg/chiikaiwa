@@ -104,7 +104,7 @@ Hai lối vào dùng chung tiến độ FSRS của cùng người học và cùn
 
 ### 5.2. Ngoài MVP
 
-AI đánh giá bài nói; chấm phát âm hoặc toàn bộ cuộc hội thoại; gọi nhiều người; ghi âm/ghi hình cuộc gọi; lịch sử chat; tải file qua chat; video bài giảng; khóa học; diễn đàn; thanh toán; giao diện mobile cho điện thoại/máy tính bảng và ứng dụng di động; kết bạn và nhắn tin ngoài phiên; Google login; giao diện quản lý nhiều phiên bản học liệu; tự sinh flashcard/quiz từ ghi chú; tối ưu trọng số FSRS theo từng người; tự xóa tài khoản hoặc xóa toàn bộ lịch sử; email nhắc ôn.
+AI đánh giá bài nói; chấm phát âm hoặc toàn bộ cuộc hội thoại; gọi nhiều người; ghi âm/ghi hình cuộc gọi; lịch sử chat; tải file qua chat; video bài giảng; khóa học; diễn đàn; thanh toán; ứng dụng di động native; kết bạn và nhắn tin ngoài phiên; Google login; giao diện quản lý nhiều phiên bản học liệu; tự sinh flashcard/quiz từ ghi chú; tối ưu trọng số FSRS theo từng người; tự xóa tài khoản hoặc xóa toàn bộ lịch sử; email nhắc ôn.
 
 ## 6. Ngôn ngữ và thuật ngữ sản phẩm
 
@@ -125,7 +125,7 @@ SRS quy định đầy đủ thuật ngữ, danh mục tiêu chí và quy tắc 
 
 | Thành phần | Định hướng đã xác định |
 |---|---|
-| Frontend | React, Router, Hooks/Context; giao diện web responsive cho laptop/desktop, thích ứng với kích thước cửa sổ trình duyệt. |
+| Frontend | React, Router, Hooks/Context; giao diện web responsive cho máy tính, tablet và điện thoại, thích ứng với kích thước cửa sổ trình duyệt. |
 | Backend | Node.js/Express, REST API, xác thực JWT, validation và phân quyền. |
 | Dữ liệu | MongoDB/Mongoose; lưu học liệu, phiên, kiến thức cá nhân, tiến độ và kết quả. |
 | Media và chat | LiveKit Cloud và React SDK; không tự xây hoặc tự host hạ tầng WebRTC/STUN/TURN. |
@@ -136,7 +136,7 @@ SRS quy định đầy đủ thuật ngữ, danh mục tiêu chí và quy tắc 
 
 CSS/Tailwind, Fetch/Axios, runtime, phiên bản dependency, nhà cung cấp hosting/email và cơ chế lưu/gửi JWT được lựa chọn ở bước thiết kế. Docker, Nginx và CI là công cụ có thể áp dụng theo môi trường, không phải chức năng bắt buộc riêng của MVP.
 
-Môi trường nghiệm thu là laptop/desktop chạy Windows, Chrome ổn định tại thời điểm kiểm thử, viewport từ 1366 × 768 CSS pixel; kiểm tra ở kích thước tối thiểu, các kích thước lớn hơn và khi thay đổi cửa sổ. Đây là phạm vi nghiệm thu giao diện, không phải độ phân giải vật lý bắt buộc của thiết bị. Hệ thống không cam kết phục vụ 24/7 hoặc gọi không giới hạn tài nguyên. Chi tiết ngưỡng và điều kiện đo nằm trong SRS.
+Nghiệm thu web trên điện thoại, máy tính bảng và máy tính theo NFR-01. Đây là phạm vi nghiệm thu giao diện, không phải độ phân giải vật lý bắt buộc của thiết bị. Hệ thống không cam kết phục vụ 24/7 hoặc gọi không giới hạn tài nguyên. Chi tiết ngưỡng và điều kiện đo nằm trong SRS.
 
 ## 8. Rủi ro và biện pháp xử lý
 
