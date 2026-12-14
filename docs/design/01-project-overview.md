@@ -2,8 +2,8 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản | 1.0 |
-| Ngày | 27/10/2026 |
+| Phiên bản | 1.1 |
+| Ngày | 15/12/2026 |
 | Học phần | Công nghệ Web |
 | Nhóm thực hiện | 5 thành viên |
 | Thời gian triển khai dự kiến | 3–4 tuần |
@@ -46,7 +46,7 @@ Tài liệu này xác định bài toán, mục tiêu, phạm vi MVP và ràng b
 | OBJ-02 | Tạo một phiên hội thoại có định hướng. | Hai máy đồng bộ cùng bộ, lá bài và tình huống; mỗi người nhận đúng vai, dùng được gọi/chat và gợi ý. |
 | OBJ-03 | Nối trải nghiệm trong phiên với ôn tập cá nhân. | Lưu một mục kiến thức trong cuộc gọi, mở lại sau phiên và học bằng flashcard; tiến độ FSRS không bị tách theo lối vào. |
 | OBJ-04 | Cung cấp học liệu và công cụ ôn độc lập. | Mở học liệu N5–N1 theo chủ đề, học flashcard toàn bộ hoặc phần đã lưu, làm quiz và xem kết quả. |
-| OBJ-05 | Vận hành bản demo có kiểm soát quyền và lỗi. | Chạy hai phòng đồng thời; kiểm tra mất kết nối, thao tác đồng thời, dữ liệu riêng tư, chặn/báo cáo và giới hạn dịch vụ. |
+| OBJ-05 | Vận hành bản demo có kiểm soát quyền và lỗi. | Đánh giá sức chịu tải và cân bằng tải API cục bộ theo AT-15 và AT-16. Chạy hai phòng đồng thời; kiểm tra mất kết nối, thao tác đồng thời, dữ liệu riêng tư, chặn/báo cáo và giới hạn dịch vụ. |
 
 ## 4. Trải nghiệm cốt lõi
 
@@ -153,6 +153,6 @@ Môi trường nghiệm thu là laptop/desktop chạy Windows, Chrome ổn đị
 
 ## 9. Điều kiện hoàn thành
 
-MVP hoàn thành khi đáp ứng các yêu cầu và kịch bản nghiệm thu trong SRS, bao gồm luồng người có tài khoản và khách, hai phòng đồng thời, các ngoại lệ chính, dữ liệu riêng tư và học liệu tối thiểu. Bản demo phải chạy trên môi trường online và có báo cáo kết quả kiểm thử.
+MVP hoàn thành khi đáp ứng các yêu cầu và kịch bản nghiệm thu trong SRS, bao gồm luồng người có tài khoản và khách, hai phòng đồng thời, kiểm thử tải API cục bộ, các ngoại lệ chính, dữ liệu riêng tư và học liệu tối thiểu. Bản demo phải chạy trên môi trường online và có báo cáo kết quả kiểm thử.
 
 Phạm vi được quản lý bằng mã mục tiêu, yêu cầu, quy tắc và use case trong SRS. Thay đổi hành vi hoặc giới hạn của hệ thống phải cập nhật đồng thời các mục bị ảnh hưởng và tiêu chí nghiệm thu.

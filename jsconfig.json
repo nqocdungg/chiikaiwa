@@ -20,5 +20,5 @@
     "tests/**/*.js",
     "tests/**/*.jsx"
   ],
-  "exclude": ["node_modules", "client/dist"]
+  "exclude": ["node_modules", "client/dist", "tests/performance/load.js"]
 }
