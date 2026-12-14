@@ -4,6 +4,7 @@
 
 .ck-landing__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -25,6 +26,8 @@
 
 .ck-landing__nav {
   display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: clamp(0.4rem, 1.2vw, 1rem);
   min-height: var(--control-height-compact);
@@ -89,7 +92,18 @@
 }
 
 @media (max-width: 380px) {
+  .ck-landing__header {
+    padding-inline: 0.5rem;
+  }
+
   .ck-landing__brand-mascot {
     display: none;
+  }
+}
+
+@media (width < 1080px) {
+  .ck-landing__header {
+    justify-content: flex-start;
+    gap: 0.75rem;
   }
 }

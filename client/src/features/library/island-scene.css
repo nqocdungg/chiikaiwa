@@ -1,17 +1,18 @@
 .ck-topic-map {
+  container-type: inline-size;
   position: relative;
   grid-column: 1;
   min-width: 0;
 }
 
 .ck-topic-map__canvas {
-  --island-picture-size: clamp(2.75rem, 12.8cqi, 8.65rem);
+  --island-picture-size: clamp(2.5rem, min(12.8cqi, 30cqh - 3.4rem), 8.65rem);
   --island-mascot-size: clamp(1.9rem, 7.6cqi, 4.25rem);
   position: relative;
   display: grid;
   overflow: clip;
   isolation: isolate;
-  container-type: inline-size;
+  container-type: size;
   width: 100%;
   min-height: 21rem;
   aspect-ratio: 1.66;
@@ -128,14 +129,15 @@
 
 .ck-topic-spot__title {
   display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   min-width: 0;
   font-size: clamp(0.77rem, 1.63cqi, 0.98rem);
   font-weight: 900;
   line-height: 1.17;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  white-space: normal;
 }
 
 .ck-topic-spot__level {
@@ -287,23 +289,20 @@
 }
 
 .ck-island-pages {
-  position: absolute;
+  position: relative;
   z-index: 91;
-  bottom: 5%;
-  left: 50%;
-  translate: -50% 0;
   display: flex;
   width: fit-content;
   min-height: 2.8rem;
   align-items: center;
   gap: 0.5rem;
-  margin: 0;
+  margin: -4rem auto 1.2rem;
   color: var(--topic-ink);
 }
 
 .ck-island-pages > button {
   display: grid;
-  width: 2.6rem;
+  width: 2.75rem;
   aspect-ratio: 1;
   place-items: center;
   padding: 0;
@@ -346,8 +345,8 @@
 
 .ck-island-pages__dots button {
   display: grid;
-  width: 1.6rem;
-  height: 1.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   place-items: center;
   padding: 0;
   border: 0;
@@ -370,41 +369,85 @@
   background: #b55c87;
 }
 
-@media (max-width: 37.5rem) {
-  .ck-topic-map__canvas {
-    --island-picture-size: clamp(2.55rem, 12cqi, 3.65rem);
-    --island-mascot-size: clamp(1.55rem, 7.1cqi, 2.1rem);
+@container (width < 37.5rem) {
+  .ck-topic-map .ck-topic-map__canvas {
+    --island-picture-size: clamp(3rem, min(21cqi, 25cqh - 3.35rem), 5.25rem);
+    --island-mascot-size: clamp(1.85rem, 8.5cqi, 2.45rem);
     min-height: 27rem;
-    aspect-ratio: 0.89;
+    aspect-ratio: 0.8;
+    max-height: 37rem;
+    background: url('./island-mobile.svg') center / 100% 100% no-repeat;
+  }
+
+  .ck-topic-map__terrain,
+  .ck-topic-map__paths {
+    display: none;
   }
 
   .ck-island-landmark {
     --island-x: var(--anchor-narrow-x);
     --island-y: var(--anchor-narrow-y);
     --island-depth: var(--anchor-narrow-depth);
+    width: clamp(7.35rem, 37%, 11rem);
   }
 
-  .ck-island-landmark {
-    width: 38%;
+  .ck-topic-island .ck-topic-spot.ck-home-action {
+    min-height: 2.75rem;
+    padding: 0.15rem 0.3rem;
+    border-radius: 0.9rem;
+    box-shadow: 0 1px 0 1px var(--sticker-depth);
+  }
+  .ck-topic-island .ck-topic-spot[aria-pressed='false'] {
+    --sticker-depth: #dfb891;
+    --sticker-face: #fff9ec;
+  }
+  .ck-topic-spot__building {
+    width: min(100%, calc(var(--island-picture-size) * 1.58));
+  }
+  .ck-topic-spot__picture {
+    width: 100%;
+  }
+  .ck-topic-island .ck-topic-spot[aria-pressed='true'] {
+    box-shadow:
+      0 2px 0 1px var(--sticker-depth),
+      0 0 0 1px var(--sticker-edge);
   }
 
   .ck-topic-spot__sign {
-    min-height: 2.55rem;
-    padding-inline: 0.35rem;
-  }
-}
-
-@media (max-width: 23rem) {
-  .ck-topic-map__canvas {
-    min-height: 28.75rem;
-  }
-
-  .ck-island-landmark {
-    width: 40%;
+    gap: 0.2rem;
   }
 
   .ck-topic-spot__title {
-    -webkit-line-clamp: 3;
+    font-size: clamp(0.8rem, 3.5cqi, 0.94rem);
+  }
+
+  .ck-topic-spot__level.ck-level-badge {
+    font-size: 0.72rem;
+    padding-inline: 0.24rem;
+  }
+
+  .ck-island-pages__summary {
+    min-width: 0;
+  }
+  .ck-island-pages {
+    gap: 0;
+    margin: 0.65rem auto 0;
+  }
+}
+@container (23.5rem <= width < 37.5rem) {
+  .ck-island-pages {
+    margin: -3.75rem auto 0.95rem;
+  }
+  .ck-topic-map .ck-waterfront__boat {
+    left: 3%;
+    width: min(13.5%, 4.6rem);
+  }
+  .ck-waterfront__oar {
+    width: 36%;
+  }
+  .ck-topic-map .ck-waterfront__pier {
+    right: 3%;
+    width: min(16%, 5rem);
   }
 }
 

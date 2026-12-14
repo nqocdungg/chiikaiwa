@@ -1,0 +1,81 @@
+.ck-menu-toggle {
+  order: -1;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-accent);
+  background: var(--color-surface-raised);
+  box-shadow: 0 2px 0 var(--color-selected);
+}
+
+.ck-dialog.ck-menu-drawer {
+  width: min(18rem, 88vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 auto 0 0;
+  border-radius: 0 1.75rem 1.75rem 0;
+  background: linear-gradient(
+    var(--color-brand-soft),
+    var(--color-surface) 10rem
+  );
+}
+
+.ck-menu-drawer .ck-dialog__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ck-menu-drawer .ck-dialog__heading-adornment {
+  margin: 0;
+}
+.ck-menu-drawer .ck-dialog__title {
+  font: 900 1.3rem var(--font-heading);
+  color: var(--color-accent);
+}
+.ck-menu-drawer .ck-dialog__body {
+  padding: 1rem;
+  scrollbar-gutter: auto;
+}
+.ck-menu-drawer nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.ck-menu-drawer nav :is(.ck-nav-tab-link, .ck-landing__nav a) {
+  justify-content: flex-start;
+  min-height: 3rem;
+  padding-inline: 1.1rem;
+  font-size: 1rem;
+}
+.ck-menu-drawer .ck-nav-tab-link[aria-current='page'] .ck-nav-tab-mascot {
+  top: 50%;
+  left: auto;
+  right: 1rem;
+  transform: translateY(-50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ck-menu-drawer[open] {
+    animation: ck-menu-enter 200ms ease-out;
+  }
+}
+@keyframes ck-menu-enter {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+.ck-menu-icon {
+  display: none;
+}
+.ck-menu-drawer .ck-menu-icon {
+  display: block;
+  margin-right: 0.8rem;
+  color: var(--color-accent);
+}

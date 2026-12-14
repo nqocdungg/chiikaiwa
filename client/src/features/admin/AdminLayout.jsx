@@ -1,3 +1,4 @@
+import { ResponsiveMenu } from '../../components/layout/ResponsiveMenu.jsx';
 import { chiikawa, hachiware, usagi } from '../../assets/mascots/mascots.js';
 import { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -118,27 +119,29 @@ export function AdminLayout() {
             </div>
           </div>
 
-          <nav className="ck-admin-nav" aria-label="Danh mục quản trị">
-            {ADMIN_NAV_ITEMS.map((item) => {
-              const isContentRoot =
-                item.to === '/admin/content' &&
-                (location.pathname === '/admin' ||
-                  location.pathname === '/admin/' ||
-                  location.pathname.startsWith('/admin/content'));
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `ck-admin-nav__link ${isActive || isContentRoot ? 'ck-admin-nav__link--active' : ''}`.trim()
-                  }
-                >
-                  <strong>{item.label}</strong>
-                  <small>{item.description}</small>
-                </NavLink>
-              );
-            })}
-          </nav>
+          <ResponsiveMenu>
+            <nav className="ck-admin-nav" aria-label="Danh mục quản trị">
+              {ADMIN_NAV_ITEMS.map((item) => {
+                const isContentRoot =
+                  item.to === '/admin/content' &&
+                  (location.pathname === '/admin' ||
+                    location.pathname === '/admin/' ||
+                    location.pathname.startsWith('/admin/content'));
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      `ck-admin-nav__link ${isActive || isContentRoot ? 'ck-admin-nav__link--active' : ''}`.trim()
+                    }
+                  >
+                    <strong>{item.label}</strong>
+                    <small>{item.description}</small>
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </ResponsiveMenu>
         </div>
       </aside>
 

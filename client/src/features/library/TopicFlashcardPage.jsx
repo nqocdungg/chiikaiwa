@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { Button, Icon } from '../../components/ui/controls.jsx';
 import { ApiError } from '../../services/errors.js';
 import { LibraryMore, LibraryStatus } from './LibraryParts.jsx';
@@ -19,7 +19,7 @@ import {
   useLibraryWrite,
 } from './library-hooks.js';
 import { postTopicStudy, studyDate } from './topic-study-api.js';
-import './topic-classroom.css';
+import { StudyFrame } from './StudyFrame.jsx';
 import './topic-study.css';
 
 /** @typedef {import('./topic-study-api.js').StudyCard} StudyCard */
@@ -71,44 +71,29 @@ export function StudyPage() {
   const title = kind === 'personalDeck' ? 'Học bộ riêng' : 'Ôn thẻ đã lưu';
 
   return (
-    <section
-      className="ck-classroom ck-classroom--fixed ck-classroom--personal-study"
-      data-screen-id="SC-14"
+    <StudyFrame
+      fixed
+      screenId="SC-14"
+      backTo={returnTo}
+      backLabel={kind === 'personalDeck' ? 'Bộ riêng' : 'Ôn cá nhân'}
+      title={mode === 'due' ? title + ' · Đến hạn' : title}
+      icon={<AssetImage assetId="sticker_study_flashcard" alt="" />}
+      actions={<span className="ck-personal-study__mode">Flashcard</span>}
     >
-      <nav className="ck-classroom__breadcrumb" aria-label="Đường dẫn">
-        <Link to={returnTo}>
-          <Icon name="home" size={22} />
-          <span>{kind === 'personalDeck' ? 'Bộ riêng' : 'Ôn cá nhân'}</span>
-        </Link>
-        <span>/</span>
-        <strong>{title}</strong>
-      </nav>
-      <header className="ck-classroom__header">
-        <div className="ck-classroom__title">
-          <AssetImage assetId="sticker_study_flashcard" alt="" />
-          <h1>
-            {title}
-            {mode === 'due' ? ' · Đến hạn' : ''}
-          </h1>
-        </div>
-        <span className="ck-personal-study__mode">Flashcard</span>
-      </header>
-      <div className="ck-classroom__body">
-        <section className="ck-topic-study ck-topic-flashcards">
-          {scope ? (
-            <StudyFlashcards
-              key={`${kind}:${deckId ?? ''}:${mode}`}
-              scope={scope}
-              mode={mode}
-            />
-          ) : (
-            <p role="alert">
-              Phạm vi học không hợp lệ. Hãy chọn lại từ góc ôn cá nhân.
-            </p>
-          )}
-        </section>
-      </div>
-    </section>
+      <section className="ck-topic-study ck-topic-flashcards">
+        {scope ? (
+          <StudyFlashcards
+            key={`${kind}:${deckId ?? ''}:${mode}`}
+            scope={scope}
+            mode={mode}
+          />
+        ) : (
+          <p role="alert">
+            Phạm vi học không hợp lệ. Hãy chọn lại từ góc ôn cá nhân.
+          </p>
+        )}
+      </section>
+    </StudyFrame>
   );
 }
 
@@ -389,24 +374,26 @@ function Flashcard({
 
   return (
     <div className="ck-flashcard-stage">
-      {sourceError && (
-        <div className="ck-flashcard-metadata-error" role="alert">
-          Không tải được nguồn kiến thức để lưu.{' '}
-          <Button onClick={reloadSource}>Thử lại nguồn kiến thức</Button>
+      <div>
+        {sourceError && (
+          <div className="ck-flashcard-metadata-error" role="alert">
+            Không tải được nguồn kiến thức để lưu.{' '}
+            <Button onClick={reloadSource}>Thử lại nguồn kiến thức</Button>
+          </div>
+        )}
+        {Boolean(metadata.error) && (
+          <div className="ck-flashcard-metadata-error" role="alert">
+            Không tải được nội dung bổ sung.{' '}
+            <Button onClick={metadata.reload}>Thử lại</Button>
+          </div>
+        )}
+        <div className="ck-flashcard-progress">
+          <AssetImage assetId="sticker_study_flashcard" />
+          <strong>
+            Thẻ {position} / {total}
+          </strong>
+          <progress value={position} max={total} aria-label="Tiến độ thẻ" />
         </div>
-      )}
-      {Boolean(metadata.error) && (
-        <div className="ck-flashcard-metadata-error" role="alert">
-          Không tải được nội dung bổ sung.{' '}
-          <Button onClick={metadata.reload}>Thử lại</Button>
-        </div>
-      )}
-      <div className="ck-flashcard-progress">
-        <AssetImage assetId="sticker_study_flashcard" />
-        <strong>
-          Thẻ {position} / {total}
-        </strong>
-        <progress value={position} max={total} aria-label="Tiến độ thẻ" />
       </div>
       <div className="ck-flashcard-row">
         <button
@@ -423,6 +410,7 @@ function Flashcard({
         </button>
         <div
           className="ck-flashcard-surface"
+          data-long={card.front.length > 10 || undefined}
           data-face={front ? 'front' : 'back'}
         >
           {sourceKnowledge && (

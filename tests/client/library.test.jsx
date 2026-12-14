@@ -83,6 +83,43 @@ afterEach(() => {
   cleanup();
   clearPrivateCache();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('opens the compact menu and the selected island topic in separate dialogs', async () => {
+  vi.stubGlobal('matchMedia', (query = '') => ({
+    matches: query.startsWith('(width <'),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topics') return response({ items: [topic] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  open('/topics');
+  const spot = await screen.findByRole('button', {
+    name: topic.title + ', N5',
+  });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Mở menu' }));
+  const menu = screen.getByRole('dialog', { name: 'Chiikaiwa' });
+  expect(
+    within(menu).getByRole('link', { name: 'Kho chủ đề' }),
+  ).toHaveAttribute('aria-current', 'page');
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  fireEvent.click(spot);
+  const sheet = screen.getByRole('dialog', { name: 'Bộ chủ đề' });
+  expect(
+    within(sheet).getByRole('heading', { name: topic.title }),
+  ).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('link', { name: 'Bắt đầu học' }),
+  ).toHaveAttribute('href', '/topics/' + topic.versionId);
+  fireEvent.click(
+    within(sheet).getByRole('button', { name: 'Đóng giới thiệu chủ đề' }),
+  );
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('greets from the clicked topic, including the initially selected topic', async () => {
@@ -451,6 +488,34 @@ it('retries an uncertain save with the same key and unsaves using the saved-item
     '/me/saved-items/saved-item?expectedVersion=3',
   );
 });
+
+it.each(['/topics/deck-version', '/saved'])(
+  'shows the reading, meaning and bilingual examples together on %s',
+  async (path) => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/auth/me') return response(user);
+      if (url === '/topic-versions/deck-version') return response(detail);
+      if (url === '/topic-versions/deck-version/knowledge')
+        return response({ items: [word] });
+      if (url === '/me/saved-items') return response({ items: [saved] });
+      throw new Error('Unexpected GET ' + url);
+    });
+    open(path);
+    const heading = await screen.findByRole('heading', {
+      name: word.expression,
+    });
+    const card = heading.closest('article');
+    if (!card) throw new Error('Missing knowledge card');
+    for (const text of [
+      word.reading,
+      word.meaning,
+      word.examples[0].japanese,
+      word.examples[0].vietnamese,
+    ]) {
+      expect(within(card).getByText(text)).toBeVisible();
+    }
+  },
+);
 
 it('reloads on a version conflict and removes only against the updated version', async () => {
   const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {

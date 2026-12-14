@@ -1,6 +1,6 @@
 import searchIcon from '../../assets/library/search.svg';
 import { Button } from '../../components/ui/controls.jsx';
-import { Badge, Card } from '../../components/ui/surfaces.jsx';
+import { Badge } from '../../components/ui/surfaces.jsx';
 import { libraryError } from './library-hooks.js';
 
 /** @param {{saved?: boolean}} props */
@@ -37,35 +37,51 @@ export function LibrarySearch({ id, name, label, placeholder, defaultValue }) {
   );
 }
 
-/** @param {{item: import('./library-api.js').Knowledge, children?: import('react').ReactNode, examples?: boolean}} props */
-export function LibraryKnowledge({ item, children, examples = false }) {
+/** @param {{item: import('./library-api.js').Knowledge, children: import('react').ReactNode, pickerOpen?: boolean, showType?: boolean}} props */
+export function LibraryKnowledge({
+  item,
+  children,
+  pickerOpen = false,
+  showType = false,
+}) {
   return (
-    <Card className="ck-library-knowledge">
-      <Badge tone="accent">
-        {item.type === 'grammar' ? 'Mẫu câu' : 'Từ vựng'}
-      </Badge>
-      <h2 lang="ja">{item.expression}</h2>
-      {item.reading && (
-        <p className="ck-library-reading" lang="ja">
-          {item.reading}
-        </p>
-      )}
-      <p>{item.meaning}</p>
-      {examples && item.examples.length > 0 && (
-        <div className="ck-library-examples">
-          <h3>Ví dụ</h3>
-          <ul>
-            {item.examples.map((example, index) => (
-              <li key={index}>
-                <span lang="ja">{example.japanese}</span>
-                <span>{example.vietnamese}</span>
-              </li>
-            ))}
-          </ul>
+    <article
+      className={
+        'ck-knowledge-card' +
+        (pickerOpen ? ' ck-knowledge-card--picker-open' : '')
+      }
+    >
+      <div className="ck-knowledge-card__word">
+        {showType && (
+          <Badge tone="accent">
+            {item.type === 'grammar' ? 'Mẫu câu' : 'Từ vựng'}
+          </Badge>
+        )}
+        <h2 lang="ja">{item.expression}</h2>
+        {item.reading && <p lang="ja">{item.reading}</p>}
+      </div>
+      <div className="ck-knowledge-card__details">
+        <div>
+          <span>Ý nghĩa</span>
+          <p>{item.meaning}</p>
         </div>
-      )}
+        {item.examples.length > 0 && (
+          <div>
+            <span>Ví dụ</span>
+            <div>
+              {item.examples.map((example, i) => (
+                <div className="ck-knowledge-example" key={i}>
+                  <strong lang="ja">{example.japanese}</strong>
+                  <p>{example.vietnamese}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       {children}
-    </Card>
+    </article>
   );
 }
 
