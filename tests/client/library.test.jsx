@@ -13,7 +13,10 @@ import {
 import { MemoryRouter } from 'react-router';
 import { App } from '../../client/src/App.jsx';
 import { api } from '../../client/src/services/api-client.js';
-import { getIdentityEpoch } from '../../client/src/services/cache.js';
+import {
+  clearPrivateCache,
+  getIdentityEpoch,
+} from '../../client/src/services/cache.js';
 import { ApiError } from '../../client/src/services/errors.js';
 
 configure({ asyncUtilTimeout: 5000 });
@@ -78,6 +81,7 @@ function open(path) {
 
 afterEach(() => {
   cleanup();
+  clearPrivateCache();
   vi.restoreAllMocks();
 });
 
@@ -1021,7 +1025,11 @@ it('keeps an uncertain quiz submission frozen and retries it with the original k
 });
 
 it('bookmarks the deck source revision while displaying the latest study revision', async () => {
-  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+  let confirmSave = () => {};
+  const confirmation = new Promise((resolve) => {
+    confirmSave = () => resolve(null);
+  });
+  const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me') return response(user);
     if (path === '/topic-versions/deck-version') return response(detail);
     if (path === '/topic-versions/deck-version/knowledge')
@@ -1043,7 +1051,10 @@ it('bookmarks the deck source revision while displaying the latest study revisio
           },
         ],
       });
-    if (path === '/me/saved-items') return response(saved);
+    if (path === '/me/saved-items') {
+      await confirmation;
+      return response(saved);
+    }
     throw new Error('Unexpected POST ' + path);
   });
   open('/topics/deck-version/flashcard');
@@ -1052,6 +1063,9 @@ it('bookmarks the deck source revision while displaying the latest study revisio
   });
   await waitFor(() => expect(save).toBeEnabled());
   fireEvent.click(save);
+  expect(save).toHaveAttribute('aria-pressed', 'true');
+  expect(save).toBeDisabled();
+  confirmSave();
   await waitFor(() =>
     expect(
       post.mock.calls.find(([path]) => path === '/me/saved-items')?.[1],
@@ -1060,6 +1074,25 @@ it('bookmarks the deck source revision while displaying the latest study revisio
       deckVersionId: 'deck-version',
     }),
   );
+  const remove = vi.spyOn(api, 'delete').mockResolvedValue(response(null));
+  const unsave = await screen.findByRole('button', {
+    name: 'Bỏ lưu ' + word.expression,
+  });
+  await waitFor(() => expect(unsave).toBeEnabled());
+  remove.mockRejectedValueOnce(new Error('Rejected'));
+  fireEvent.click(unsave);
+  expect(unsave).toHaveAttribute('aria-pressed', 'false');
+  expect(unsave).toBeDisabled();
+  await waitFor(() => expect(unsave).toHaveAttribute('aria-pressed', 'true'));
+  fireEvent.click(unsave);
+  await waitFor(() => expect(save).toBeEnabled());
+  expect(save).toHaveAttribute('aria-pressed', 'false');
+  expect(remove.mock.calls[0]?.[0]).toBe(
+    '/me/saved-items/saved-item?expectedVersion=3',
+  );
+  expect(
+    get.mock.calls.filter(([path]) => path === '/me/saved-items'),
+  ).toHaveLength(1);
 });
 
 it('keeps reading from the revealed answer when metadata cannot be loaded', async () => {

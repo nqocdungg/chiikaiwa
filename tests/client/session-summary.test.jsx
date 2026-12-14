@@ -11,7 +11,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { App } from '../../client/src/App.jsx';
 import { SessionSummary } from '../../client/src/features/session-summary/SessionSummary.jsx';
 import { api } from '../../client/src/services/api-client.js';
-import { getIdentityEpoch } from '../../client/src/services/cache.js';
+import {
+  clearPrivateCache,
+  getIdentityEpoch,
+} from '../../client/src/services/cache.js';
 
 const deckVersionId = '507f1f77bcf86cd799439011';
 const sessionId = '507f1f77bcf86cd799439014';
@@ -60,8 +63,71 @@ function openSummary(versionId, props = {}) {
 
 afterEach(() => {
   cleanup();
+  clearPrivateCache();
   vi.restoreAllMocks();
   sessionStorage.clear();
+});
+
+it('keeps note drafts when loading saved knowledge fails and retries', async () => {
+  let fail = () => {};
+  let attempts = 0;
+  const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me')
+      return response({
+        kind: 'user',
+        user: {
+          id: 'owner',
+          displayName: 'An',
+          role: 'learner',
+          status: 'active',
+        },
+      });
+    if (path === `/sessions/${sessionId}/summary`)
+      return response({
+        session: { members: [], activeDurationMs: 0, deckVersionId },
+        drawnCards: [],
+        personal: { sessionId, noteVersion: 0, version: 0 },
+        savedSources: [{ deckVersionId, knowledgeVersionId: 'v1' }],
+      });
+    if (path === `/topic-versions/${deckVersionId}/knowledge`) {
+      if (++attempts === 1) {
+        return /** @type {Promise<never>} */ (
+          new Promise((_, reject) => {
+            fail = () =>
+              reject(Object.assign(new Error('Missing'), { status: 404 }));
+          })
+        );
+      }
+      return response({
+        items: [{ versionId: 'v1', expression: '駅', meaning: 'Nhà ga' }],
+      });
+    }
+    throw new Error('Unexpected GET ' + path);
+  });
+  const openSummary = () =>
+    render(
+      <MemoryRouter initialEntries={[`/sessions/${sessionId}/summary`]}>
+        <App />
+      </MemoryRouter>,
+    );
+  const first = openSummary();
+  const note = await screen.findByLabelText('Ghi chú riêng');
+  expect(screen.getByText('Đang tải kiến thức đã lưu…')).toBeVisible();
+  fireEvent.change(note, { target: { value: 'draft' } });
+  fail();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Thử lại kiến thức' }),
+  );
+  expect(await screen.findByText('駅')).toBeVisible();
+  expect(screen.getByLabelText('Ghi chú riêng')).toHaveValue('draft');
+  first.unmount();
+  openSummary();
+  expect(await screen.findByText('駅')).toBeVisible();
+  expect(screen.getByLabelText('Ghi chú riêng')).toHaveValue('');
+  expect(
+    get.mock.calls.filter(([path]) => path.endsWith('/summary')),
+  ).toHaveLength(1);
+  expect(attempts).toBe(2);
 });
 
 it('opens the session topic flashcards and queries all cards for its deck version', async () => {

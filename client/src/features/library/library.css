@@ -35,7 +35,7 @@
   overflow-wrap: anywhere;
 }
 .ck-library--saved .ck-library-content {
-  padding-top: var(--space-5);
+  padding-block: var(--space-5);
 }
 .ck-library-intro {
   margin-bottom: var(--space-6);
@@ -64,6 +64,16 @@
 .ck-saved-page {
   max-width: var(--page-max-width);
   margin-inline: auto;
+}
+@media (width > 950px) {
+  .ck-saved-page {
+    display: grid;
+    height: calc(100dvh - var(--header-height) - 2 * var(--space-5));
+    grid-template-rows: auto minmax(27rem, 1fr);
+  }
+  .ck-saved-layout {
+    grid-template-rows: minmax(0, 1fr);
+  }
 }
 .ck-saved-hero {
   display: flex;
@@ -107,6 +117,15 @@
 }
 .ck-saved-main .ck-library-section-heading {
   margin-block: 0 var(--space-4);
+}
+.ck-saved-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2);
+  margin: calc(-1 * var(--space-2));
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
 }
 .ck-saved-main .ck-library-grid {
   grid-template-columns: minmax(0, 1fr);
@@ -344,6 +363,9 @@
 @media (max-width: 950px) {
   .ck-saved-layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .ck-saved-main {
+    height: clamp(30rem, 72svh, 40rem);
   }
   .ck-saved-decks-entry {
     min-height: 20rem;

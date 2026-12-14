@@ -305,6 +305,17 @@ it('paginates saved items by savedAt and binds the cursor to owner and session f
   const later = await api('post')
     .send({ ...input, knowledgeVersionId: String(another._id) })
     .expect(200);
+  // An entire batch without visible content must not end pagination.
+  const savedAt = new Date(Date.now() + 1000);
+  await db.collection('saved_items').insertMany(
+    Array.from({ length: 2 }, () => ({
+      ownerKey: learner,
+      knowledgeId: new ObjectId(),
+      savedAt,
+      isSaved: true,
+      version: 0,
+    })),
+  );
   const first = await api('get', '?limit=1').expect(200);
   expect(first.body.data.items).toMatchObject([{ id: later.body.data.id }]);
   const cursor = first.body.data.nextCursor;

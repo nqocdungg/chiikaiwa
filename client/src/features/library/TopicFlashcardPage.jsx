@@ -640,30 +640,60 @@ function FlashcardBookmark({ knowledge, versionId }) {
   const saved = useLibraryPage(load);
   const entry = saved.data?.find((item) => item.knowledge.id === knowledge.id);
   const action = useLibraryWrite();
+  const [optimisticSaved, setOptimisticSaved] = useState(
+    /** @type {boolean|null} */ (null),
+  );
+  const isSaved = optimisticSaved ?? Boolean(entry);
   return (
     <div className="ck-flashcard-bookmark">
       <button
-        aria-label={(entry ? 'Bỏ lưu ' : 'Lưu ') + knowledge.expression}
-        aria-pressed={Boolean(entry)}
+        aria-label={(isSaved ? 'Bỏ lưu ' : 'Lưu ') + knowledge.expression}
+        aria-pressed={isSaved}
+        aria-busy={action.pending}
         disabled={saved.pending || Boolean(saved.error) || action.pending}
-        onClick={() =>
+        onClick={() => {
+          setOptimisticSaved(!entry);
           void action.write(
             entry
               ? 'remove:' + entry.id + ':' + entry.version
               : 'save:' + knowledge.versionId,
             async (options) => {
-              if (entry) await unsaveKnowledge(entry, options);
-              else await saveKnowledge(knowledge, versionId, options);
-              saved.reload();
+              try {
+                if (entry) {
+                  await unsaveKnowledge(entry, options);
+                  saved.setData(
+                    (items) =>
+                      items?.filter((item) => item.id !== entry.id) ?? null,
+                  );
+                } else {
+                  const created = await saveKnowledge(
+                    knowledge,
+                    versionId,
+                    options,
+                  );
+                  saved.setData((items) => [created, ...(items ?? [])]);
+                }
+              } catch (failure) {
+                if (
+                  !options.signal.aborted &&
+                  failure instanceof ApiError &&
+                  failure.isRetryable()
+                ) {
+                  void saved.reload();
+                }
+                throw failure;
+              } finally {
+                setOptimisticSaved(null);
+              }
             },
             saved.reload,
-          )
-        }
+          );
+        }}
       >
         <svg aria-hidden="true" width="25" height="29" viewBox="0 0 25 29">
           <path
             d="M5 2h15a2 2 0 0 1 2 2v22l-9.5-6L3 26V4a2 2 0 0 1 2-2Z"
-            fill={entry ? 'currentColor' : 'none'}
+            fill={isSaved ? 'currentColor' : 'none'}
             stroke="currentColor"
             strokeWidth="2"
           />

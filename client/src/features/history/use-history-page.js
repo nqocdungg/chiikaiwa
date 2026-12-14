@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getCachedPage, pageWriter } from '../../services/cache.js';
 
 /**
  * @template {{id: string}} T
  * @param {(cursor: string|null, signal: AbortSignal) => Promise<import('./history-api.js').HistoryPage<T>>} readPage
+ * @param {string} cacheKey
  */
-export function useHistoryPage(readPage) {
-  const [items, setItems] = useState(/** @type {T[]} */ ([]));
-  const [totalCount, setTotalCount] = useState(
-    /** @type {number|null} */ (null),
+export function useHistoryPage(readPage, cacheKey) {
+  const [initial] = useState(
+    () =>
+      /** @type {import('./history-api.js').HistoryPage<T>|undefined} */ (
+        getCachedPage(cacheKey)
+      ),
   );
-  const [cursor, setCursor] = useState(/** @type {string|null} */ (null));
-  const [loaded, setLoaded] = useState(false);
+  const [items, setItems] = useState(initial?.items ?? []);
+  const [totalCount, setTotalCount] = useState(initial?.totalCount ?? null);
+  const [cursor, setCursor] = useState(initial?.nextCursor ?? null);
+  const [loaded, setLoaded] = useState(Boolean(initial));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(/** @type {unknown} */ (null));
   const request = useRef(/** @type {AbortController|null} */ (null));
@@ -24,8 +30,10 @@ export function useHistoryPage(readPage) {
       setPending(true);
       setError(null);
       try {
+        const remember = pageWriter(cacheKey);
         const page = await readPage(nextCursor, controller.signal);
         if (controller.signal.aborted) return;
+        if (!nextCursor) remember(page);
         setItems((previous) => {
           if (!nextCursor) return page.items;
           const known = new Set(previous.map((item) => item.id));
@@ -50,20 +58,20 @@ export function useHistoryPage(readPage) {
         if (!controller.signal.aborted) setPending(false);
       }
     },
-    [readPage],
+    [readPage, cacheKey],
   );
 
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) void fetchPage(null);
+      if (active && !initial) void fetchPage(null);
     });
     return () => {
       active = false;
       request.current?.abort();
       request.current = null;
     };
-  }, [fetchPage]);
+  }, [fetchPage, initial]);
 
   return {
     items,

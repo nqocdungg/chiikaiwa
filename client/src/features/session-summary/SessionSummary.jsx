@@ -37,11 +37,13 @@ function duration(milliseconds) {
   return `${minutes} phút ${String(seconds % 60).padStart(2, '0')} giây`;
 }
 
-/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, personalWritePending?: boolean, showHistoryLink?: boolean, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
+/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, knowledgeStatus?: string, onRetryKnowledge?: () => void, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, personalWritePending?: boolean, showHistoryLink?: boolean, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
 export function SessionSummary({
   sessionId: propSessionId,
   summary,
   savedKnowledge = [],
+  knowledgeStatus = 'ready',
+  onRetryKnowledge,
   assessment = { confidence: null, comment: '' },
   assessmentStatus = 'idle',
   assessmentError = '',
@@ -218,7 +220,22 @@ export function SessionSummary({
               <p>Kiến thức và ghi chú riêng để xem lại.</p>
             </div>
           </header>
-          {savedKnowledge.length ? (
+          {knowledgeStatus === 'loading' ? (
+            <p className="ck-summary-empty" role="status">
+              Đang tải kiến thức đã lưu…
+            </p>
+          ) : knowledgeStatus === 'error' ? (
+            <div role="alert">
+              <p>Chưa tải được kiến thức đã lưu trong phiên này.</p>
+              <Button
+                variant="secondary"
+                size="compact"
+                onClick={onRetryKnowledge}
+              >
+                Thử lại kiến thức
+              </Button>
+            </div>
+          ) : savedKnowledge.length ? (
             <ul className="ck-summary-knowledge">
               {savedKnowledge.map((item) => (
                 <li key={item.versionId}>

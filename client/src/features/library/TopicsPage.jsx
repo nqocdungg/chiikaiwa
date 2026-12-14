@@ -95,7 +95,7 @@ function TopicCatalog({ isTrial, sessionId }) {
     [isTrial, level, sessionId],
   );
 
-  const catalog = useLibraryPage(load, true);
+  const catalog = useLibraryPage(load, true, isTrial ? '' : `topics:${level}`);
   const matches = useMemo(
     () =>
       query
