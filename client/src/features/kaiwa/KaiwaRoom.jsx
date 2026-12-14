@@ -521,13 +521,11 @@ export function KaiwaRoom({
               <span>{screenShare.error || screenShare.status}</span>
             </div>
           )}
-          {paused && (
+          {!live && paused && (
             <div className="ck-recovery" role="status">
               <Icon name="clock" size={17} />
               <span>
-                {live
-                  ? `Đang chờ phục hồi kết nối${live.session?.reconnectUntil ? ` · Hạn ${new Date(live.session.reconnectUntil).toLocaleTimeString('vi-VN')}` : ''}. Thao tác chung tạm dừng.`
-                  : 'Chờ Haru kết nối lại · Còn 04:32 (mẫu). Thao tác chung tạm dừng.'}
+                Chờ Haru kết nối lại · Còn 04:32 (mẫu). Thao tác chung tạm dừng.
               </span>
             </div>
           )}
