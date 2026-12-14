@@ -16,6 +16,11 @@ export function TopicStudyShell({ versionId, children }) {
   const { state, pathname } = useLocation();
   const fixed = /\/(flashcard|quiz)$/.test(pathname);
   const [quiz] = useState(() => new TopicQuizMemory());
+  const [flashcards, rememberCards] = useState(
+    /** @type {import('./topic-study-context.js').FlashcardSnapshot|undefined} */ (
+      undefined
+    ),
+  );
   const [quizLocked, setQuizLocked] = useState(false);
   const load = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
@@ -95,7 +100,9 @@ export function TopicStudyShell({ versionId, children }) {
         </nav>
       }
     >
-      <TopicStudyContext.Provider value={{ topic, quiz, setQuizLocked }}>
+      <TopicStudyContext.Provider
+        value={{ topic, quiz, setQuizLocked, flashcards, rememberCards }}
+      >
         {Boolean(page.error) && (
           <div role="alert" className="ck-classroom-error">
             Không tải được thông tin bộ chủ đề.{' '}

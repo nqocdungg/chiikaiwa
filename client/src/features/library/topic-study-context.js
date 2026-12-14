@@ -1,5 +1,10 @@
 import { createContext, useContext } from 'react';
 export class TopicQuizMemory {
+  /** @type {import('./topic-study-api.js').Quiz|undefined} */ lastQuiz;
+  /** @param {import('./topic-study-api.js').Quiz|undefined} quiz */
+  rememberQuiz(quiz) {
+    this.lastQuiz = quiz;
+  }
   /** @type {string|undefined} */ attemptId;
   /** @type {Record<string,Record<string,string>>} */ answers = {};
   /** @type {Record<string,number>} */ indices = {};
@@ -8,6 +13,7 @@ export class TopicQuizMemory {
   }
   reset() {
     this.attemptId = undefined;
+    this.lastQuiz = undefined;
   }
   /** @param {string} id @param {Record<string,string>} answers @param {number} index */
   remember(id, answers, index) {
@@ -16,7 +22,8 @@ export class TopicQuizMemory {
     this.indices[id] = index;
   }
 }
-/** @typedef {{topic?: import('./library-api.js').TopicDetail, quiz: TopicQuizMemory, setQuizLocked: (locked: boolean)=>void}} TopicStudyContextValue */
+/** @typedef {{items: import('./topic-study-api.js').StudyCard[], index: number, hasMore: boolean}} FlashcardSnapshot */
+/** @typedef {{topic?: import('./library-api.js').TopicDetail, quiz: TopicQuizMemory, setQuizLocked: (locked: boolean)=>void, flashcards?: FlashcardSnapshot, rememberCards?: (snapshot: FlashcardSnapshot)=>void}} TopicStudyContextValue */
 export const TopicStudyContext = createContext(
   /** @type {TopicStudyContextValue} */ ({
     quiz: new TopicQuizMemory(),

@@ -1,7 +1,7 @@
 import { Dialog } from '../../components/ui/Dialog.jsx';
 import { useCompactDialog } from '../../components/ui/use-compact-dialog.js';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { resolveTopicLandmark } from '../../../../shared/asset-library/registry.js';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { LevelBadge } from '../../components/ui/LevelBadge.jsx';
@@ -55,7 +55,6 @@ function TopicCatalog({ isTrial, sessionId }) {
     /** @type {string|undefined} */ (undefined),
   );
   const motion = useIslandMotion();
-  const canvas = useRef(/** @type {HTMLDivElement|null} */ (null));
 
   const load = useCallback(
     /** @param {string|null} _cursor @param {AbortSignal} signal */
@@ -196,7 +195,6 @@ function TopicCatalog({ isTrial, sessionId }) {
         total={isTrial ? 0 : total}
         filterScope={JSON.stringify([level, query])}
         motion={motion}
-        canvasRef={canvas}
         onSelect={selectTopic}
         onPage={changePage}
       >
@@ -221,116 +219,21 @@ function TopicCatalog({ isTrial, sessionId }) {
           title="Bộ chủ đề"
           closeLabel="Đóng giới thiệu chủ đề"
         >
-          <TopicPreview
-            topic={selected}
-            topicSearch={params.toString()}
-            canvas={canvas}
-            motion={false}
-          />
+          <TopicPreview topic={selected} topicSearch={params.toString()} />
         </Dialog>
       ) : (
-        <TopicPreview
-          topic={selected}
-          topicSearch={params.toString()}
-          canvas={canvas}
-          motion={motion}
-        />
+        <TopicPreview topic={selected} topicSearch={params.toString()} />
       )}
     </section>
   );
 }
 
-/** @param {{topic?: Topic, topicSearch: string, canvas: import('react').RefObject<HTMLDivElement|null>, motion: boolean}} props */
-function TopicPreview({ topic, topicSearch, canvas, motion }) {
-  const navigate = useNavigate();
-  const visual = useRef(/** @type {HTMLDivElement|null} */ (null));
-  const entrance = useRef(/** @type {Animation[]} */ ([]));
+/** @param {{topic?: Topic, topicSearch: string}} props */
+function TopicPreview({ topic, topicSearch }) {
   const detailPath = topic
     ? '/topics/' + encodeURIComponent(topic.versionId)
     : '';
   const state = { topicSearch };
-
-  useLayoutEffect(
-    () => () => {
-      entrance.current.forEach((animation) => animation.cancel());
-      entrance.current = [];
-    },
-    [detailPath, topicSearch],
-  );
-
-  useLayoutEffect(() => {
-    if (!motion) entrance.current[0]?.finish();
-  }, [motion]);
-
-  /** @param {import('react').MouseEvent<HTMLAnchorElement>} event */
-  function startStudy(event) {
-    if (
-      !motion ||
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-
-    const landmark = canvas.current?.querySelector(
-      '.ck-topic-spot[aria-pressed="true"] .ck-topic-spot__picture',
-    );
-    const position = landmark?.getBoundingClientRect();
-    const useMap =
-      position &&
-      position.top >= 0 &&
-      position.bottom <= window.innerHeight &&
-      position.width > 0;
-    const frame = useMap ? canvas.current : visual.current;
-    const artwork = useMap ? landmark : visual.current?.firstElementChild;
-    const portal = frame?.querySelector('.ck-topic-portal');
-    if (!frame || !artwork || !portal) return;
-    const bounds = frame.getBoundingClientRect();
-    const centerY = bounds.top + bounds.height / 2;
-    if (!useMap && (centerY < 0 || centerY > window.innerHeight)) return;
-    event.preventDefault();
-    if (entrance.current.length) return;
-
-    const origin = useMap
-      ? {
-          x: position.left + position.width / 2 - bounds.left,
-          y: position.top + position.height * 0.77 - bounds.top,
-        }
-      : { x: bounds.width / 2, y: bounds.height / 2 };
-    const radius = Math.hypot(
-      Math.max(origin.x, bounds.width - origin.x),
-      Math.max(origin.y, bounds.height - origin.y),
-    );
-    const center = origin.x + 'px ' + origin.y + 'px';
-    const options = {
-      duration: 500,
-      easing: 'cubic-bezier(.4, 0, .25, 1)',
-      fill: /** @type {const} */ ('forwards'),
-    };
-    const reveal = portal.animate(
-      [
-        { clipPath: 'circle(0px at ' + center + ')', opacity: 0 },
-        {
-          clipPath: 'circle(27px at ' + center + ')',
-          opacity: 0.68,
-          offset: 0.28,
-        },
-        { clipPath: 'circle(' + radius + 'px at ' + center + ')', opacity: 1 },
-      ],
-      options,
-    );
-    entrance.current = [
-      reveal,
-      artwork.animate([{ scale: '1' }, { scale: '1.16' }], options),
-    ];
-    void reveal.finished.then(
-      () => navigate(detailPath, { state }),
-      () => {},
-    );
-  }
 
   const landmark = topic ? resolveTopicLandmark(topic) : null;
 
@@ -346,9 +249,8 @@ function TopicPreview({ topic, topicSearch, canvas, motion }) {
       {topic && landmark && (
         <>
           <div key={topic.versionId} className="ck-topic-preview__content">
-            <div className="ck-topic-preview__visual" ref={visual}>
+            <div className="ck-topic-preview__visual">
               <TopicArtwork landmark={landmark} />
-              <div className="ck-topic-portal" aria-hidden="true" />
             </div>
             <div className="ck-topic-preview__intro">
               <div className="ck-topic-preview__heading">
@@ -368,7 +270,6 @@ function TopicPreview({ topic, topicSearch, canvas, motion }) {
               className="ck-button ck-button--primary ck-button--hero ck-home-action ck-home-action--main"
               to={detailPath}
               state={state}
-              onClick={startStudy}
             >
               <span className="ck-button__content">
                 <StudyIcon name="chat" size={26} />
