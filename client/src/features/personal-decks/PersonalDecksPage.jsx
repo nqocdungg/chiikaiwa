@@ -51,8 +51,8 @@ function cardText(item) {
 }
 
 export function PersonalDecksPage() {
-  const decks = useLibraryPage(readDeckPage);
-  const manuals = useLibraryPage(readManualCardPage);
+  const decks = useLibraryPage(readDeckPage, false, 'decks');
+  const manuals = useLibraryPage(readManualCardPage, false, 'manuals');
   const [tab, setTab] = useState(/** @type {'decks'|'manuals'} */ ('decks'));
   const [activeDeck, setActiveDeck] = useState(/** @type {Deck|null} */ (null));
   const [detailRefresh, setDetailRefresh] = useState(0);
