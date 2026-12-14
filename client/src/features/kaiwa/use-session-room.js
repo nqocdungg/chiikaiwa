@@ -1,5 +1,9 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
+import {
+  getIdentityEpoch,
+  invalidateSessionHistory,
+  onClearPrivateCache,
+} from '../../services/cache.js';
 import { createIdempotencyKey } from '../../services/api-client.js';
 import { createMediaRoom } from './media-room.js';
 import { createScreenShare } from './screen-share.js';
@@ -102,8 +106,10 @@ export function useSessionRoom(sessionId) {
       sessionRef.current = snapshot;
       synchronized = true;
       setSession(snapshot);
-      if (snapshot.status === 'ended') void endMedia()?.catch(() => {});
-      else sharing.sync();
+      if (snapshot.status === 'ended') {
+        invalidateSessionHistory();
+        void endMedia()?.catch(() => {});
+      } else sharing.sync();
     }
     function endMedia() {
       ended = true;

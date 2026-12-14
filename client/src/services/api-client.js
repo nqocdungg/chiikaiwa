@@ -1,5 +1,10 @@
 import { ApiError } from './errors.js';
-import { getIdentityEpoch, getPrivateCache, setPrivateCache } from './cache.js';
+import {
+  getIdentityEpoch,
+  getPrivateCache,
+  invalidatePages,
+  setPrivateCache,
+} from './cache.js';
 
 /**
  * @typedef {Object} RequestOptions
@@ -125,8 +130,9 @@ export class ApiClient {
     const epoch = getIdentityEpoch();
     const method = (options.method ?? 'GET').toUpperCase();
 
-    if (method === 'GET' && options.cacheKey) {
-      const cached = getPrivateCache(options.cacheKey);
+    const cacheKey = options.cacheKey ?? (path === '/catalogs' ? path : null);
+    if (method === 'GET' && cacheKey) {
+      const cached = getPrivateCache(cacheKey);
       if (cached !== undefined) {
         return {
           data: cached,
@@ -228,6 +234,16 @@ export class ApiClient {
       clearTimeout(timeoutId);
     }
 
+    if (epoch === getIdentityEpoch()) {
+      if (response.status === 401 || response.status === 403) invalidatePages();
+      else if (
+        isMutating &&
+        (response.ok || [404, 409, 410].includes(response.status))
+      ) {
+        invalidatePages(path);
+      }
+    }
+
     // 204 No Content
     if (response.status === 204) {
       return {
@@ -319,8 +335,8 @@ export class ApiClient {
     }
 
     const resultData = parsedBody.data;
-    if (method === 'GET' && options.cacheKey) {
-      setPrivateCache(options.cacheKey, resultData, epoch);
+    if (method === 'GET' && cacheKey) {
+      setPrivateCache(cacheKey, resultData, epoch);
     }
 
     return {

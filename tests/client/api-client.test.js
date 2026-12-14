@@ -6,6 +6,9 @@ import {
 import { ApiError } from '../../client/src/services/errors.js';
 import {
   clearPrivateCache,
+  getCachedPage,
+  invalidatePages,
+  pageWriter,
   getIdentityEpoch,
   getPrivateCache,
   setIdentityKey,
@@ -24,6 +27,34 @@ describe('ApiClient and cache isolation', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('invalidates only affected lists and rejects stale writes after invalidation', () => {
+    setIdentityKey('learner');
+    try {
+      const remember = pageWriter('saved');
+      remember(['old']);
+      pageWriter('topics:N5')(['topic']);
+      pageWriter('summary:a')('first');
+      pageWriter('summary:b')('second');
+      invalidatePages('/sessions/a/note');
+      expect(getCachedPage('summary:a')).toBeUndefined();
+      expect(getCachedPage('summary:b')).toBe('second');
+      pageWriter('history:quizzes')(['quiz']);
+      invalidatePages('/matching/searches/1/heartbeat');
+      expect(getCachedPage('saved')).toEqual(['old']);
+      invalidatePages('/me/saved-items/1?expectedVersion=0');
+      expect(getCachedPage('summary:b')).toBeUndefined();
+      remember(['late']);
+      expect(getCachedPage('saved')).toBeUndefined();
+      expect(getCachedPage('history:quizzes')).toEqual(['quiz']);
+      invalidatePages('/quizzes/id/submission');
+      expect(getCachedPage('history:quizzes')).toBeUndefined();
+      expect(getCachedPage('topics:N5')).toEqual(['topic']);
+    } finally {
+      setIdentityKey(null);
+    }
+    expect(getCachedPage('topics:N5')).toBeUndefined();
   });
 
   it('identifies idempotency exempt paths correctly according to 07 §2.2', () => {
