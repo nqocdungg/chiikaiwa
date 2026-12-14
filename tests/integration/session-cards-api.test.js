@@ -547,7 +547,7 @@ it('reads drawn hints from the pinned revision and reflects only the viewer’s 
     .get(`/api/v1/sessions/${CONTENT_FIXTURES.sessionWithMembers._id}${hints}`)
     .set('Cookie', buildCookieHeader({ authCookie: account('learnerA') }))
     .expect(404);
-  await request(app)
+  const saved = await request(app)
     .post('/api/v1/me/saved-items')
     .set(
       'Cookie',
@@ -589,11 +589,17 @@ it('reads drawn hints from the pinned revision and reflects only the viewer’s 
         id: String(knowledge.contentId),
         versionId: String(knowledge._id),
         isSaved: true,
+        savedItem: { id: saved.body.data.id, version: saved.body.data.version },
       },
     ],
   });
   expect(theirs.knowledge).toEqual([
-    { ...mine.body.data.knowledge[0], isSaved: false },
+    {
+      ...knowledge.payload,
+      id: String(knowledge.contentId),
+      versionId: String(knowledge._id),
+      isSaved: false,
+    },
   ]);
   for (const role of roles) expect(mine.text).not.toContain(role);
   expect((await sessionDoc())?.version).toBe(selected.version + 1);

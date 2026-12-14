@@ -5,7 +5,6 @@ import { ApiError } from '../../services/errors.js';
 import { AuthContext } from '../auth/auth-context.js';
 import { isGuestExpiryError } from '../guest/guest-expiry.js';
 import {
-  findSavedKnowledge,
   getSessionHints,
   getSessionPersonal,
   putSessionNote,
@@ -69,11 +68,8 @@ export function useSessionTools({
     /** @type {{status: 'error'|'conflict', message: string}|null} */ (null),
   );
   const aliveRef = useRef(true);
-  const savedItemsRef = useRef(
-    /** @type {Map<string, import('./session-learning-api.js').SavedItem>} */ (
-      new Map()
-    ),
-  );
+  const hintsGeneration = useRef(0);
+  const pendingKnowledgeIds = useRef(new Set(/** @type {string[]} */ ([])));
   const noteRetryRef = useRef(
     /** @type {{intent: string, key: string}|null} */ (null),
   );
@@ -111,7 +107,7 @@ export function useSessionTools({
     dirtyRef.current = false;
     saveFailureRef.current = null;
     noteRetryRef.current = null;
-    savedItemsRef.current.clear();
+    pendingKnowledgeIds.current.clear();
     setPersonal(null);
     setNoteState('');
     setNoteStatus('saved');
@@ -190,7 +186,7 @@ export function useSessionTools({
     setKnowledge([]);
     setHintsError('');
     setKnowledgeErrors({});
-    savedItemsRef.current.clear();
+    hintsGeneration.current += 1;
     if (!cardId) {
       setHintsPending(false);
       return undefined;
@@ -368,7 +364,7 @@ export function useSessionTools({
   /** @param {string} knowledgeId */
   async function toggleKnowledge(knowledgeId) {
     if (
-      knowledgePending.has(knowledgeId) ||
+      pendingKnowledgeIds.current.has(knowledgeId) ||
       !scenarioVersionId ||
       !deckVersionId
     )
@@ -378,39 +374,41 @@ export function useSessionTools({
     const controller = new AbortController();
     activeControllersRef.current.add(controller);
     const startEpoch = getIdentityEpoch();
-    setKnowledgePending((current) => new Set(current).add(knowledgeId));
+    const generation = hintsGeneration.current;
+    pendingKnowledgeIds.current.add(knowledgeId);
+    setKnowledgePending(new Set(pendingKnowledgeIds.current));
     setKnowledgeErrors((current) => ({ ...current, [knowledgeId]: '' }));
+    /** @param {import('./session-learning-api.js').HintKnowledge} next */
+    function replaceItem(next) {
+      setKnowledge((current) =>
+        current.map((entry) => (entry.id === knowledgeId ? next : entry)),
+      );
+    }
+    replaceItem({ ...item, isSaved: !item.isSaved });
     try {
+      const options = {
+        idempotencyKey: createIdempotencyKey(),
+        signal: controller.signal,
+      };
+      let savedItem;
       if (item.isSaved) {
-        const saved =
-          savedItemsRef.current.get(knowledgeId) ??
-          (await findSavedKnowledge(knowledgeId, controller.signal));
-        if (!saved) throw new Error('Không tìm thấy mục đã lưu để cập nhật.');
-        await unsaveSessionKnowledge(saved, {
-          idempotencyKey: createIdempotencyKey(),
-          signal: controller.signal,
-        });
-        if (startEpoch !== getIdentityEpoch()) return;
-        savedItemsRef.current.delete(knowledgeId);
+        if (!item.savedItem) throw new Error('Cần tải lại trạng thái lưu.');
+        await unsaveSessionKnowledge(item.savedItem, options);
       } else {
         const saved = await saveSessionKnowledge(
           item,
           { sessionId, scenarioVersionId, deckVersionId },
-          {
-            idempotencyKey: createIdempotencyKey(),
-            signal: controller.signal,
-          },
+          options,
         );
-        if (startEpoch !== getIdentityEpoch()) return;
-        savedItemsRef.current.set(knowledgeId, saved);
+        savedItem = { id: saved.id, version: saved.version };
       }
-      setKnowledge((current) =>
-        current.map((entry) =>
-          entry.id === knowledgeId
-            ? { ...entry, isSaved: !entry.isSaved }
-            : entry,
-        ),
-      );
+      if (controller.signal.aborted || startEpoch !== getIdentityEpoch())
+        return;
+      if (generation !== hintsGeneration.current) {
+        setHintsReload((current) => current + 1);
+        return;
+      }
+      replaceItem({ ...item, isSaved: Boolean(savedItem), savedItem });
     } catch (error) {
       if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
         if (isGuestExpiryError(error, authRef.current?.kind)) {
@@ -419,6 +417,17 @@ export function useSessionTools({
             error instanceof ApiError ? error : null,
           );
           return;
+        }
+        if (generation !== hintsGeneration.current) return;
+        replaceItem(item);
+        if (
+          (item.isSaved && !item.savedItem) ||
+          (error instanceof ApiError &&
+            (error.isVersionConflict() ||
+              error.status === 404 ||
+              error.isRetryable()))
+        ) {
+          setHintsReload((current) => current + 1);
         }
         setKnowledgeErrors((current) => ({
           ...current,
@@ -431,11 +440,8 @@ export function useSessionTools({
     } finally {
       activeControllersRef.current.delete(controller);
       if (startEpoch === getIdentityEpoch()) {
-        setKnowledgePending((current) => {
-          const next = new Set(current);
-          next.delete(knowledgeId);
-          return next;
-        });
+        pendingKnowledgeIds.current.delete(knowledgeId);
+        setKnowledgePending(new Set(pendingKnowledgeIds.current));
       }
     }
   }
