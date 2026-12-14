@@ -71,7 +71,12 @@ export async function projectSession(doc, actorKey, at, session) {
         : {}),
     },
   };
-  for (const key of ['controllerKey', 'endReason', 'suggestedMinutes'])
+  for (const key of [
+    'controllerKey',
+    'endReason',
+    'leftByActorKey',
+    'suggestedMinutes',
+  ])
     if (doc[key] !== undefined) result[key] = doc[key];
   for (const key of ['startedAt', 'endedAt'])
     if (doc[key]) result[key] = doc[key].toISOString();

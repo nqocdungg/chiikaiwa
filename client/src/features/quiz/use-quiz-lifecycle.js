@@ -9,22 +9,41 @@ import { handleQuizLifecycleError } from './quiz-api.js';
  */
 export function useQuizLifecycle() {
   const navigate = useNavigate();
-  const { invalidateSession, updateUser } = useAuth();
-  const ctxRef = useRef({ navigate, invalidateSession, updateUser });
+  const { kind, expireGuest, invalidateSession, updateUser } = useAuth();
+  const ctxRef = useRef({
+    kind,
+    navigate,
+    expireGuest,
+    invalidateSession,
+    updateUser,
+  });
 
   useEffect(() => {
-    ctxRef.current = { navigate, invalidateSession, updateUser };
-  }, [invalidateSession, navigate, updateUser]);
+    ctxRef.current = {
+      kind,
+      navigate,
+      expireGuest,
+      invalidateSession,
+      updateUser,
+    };
+  }, [expireGuest, invalidateSession, kind, navigate, updateUser]);
 
   /** @type {(err: unknown, onBeforeNavigate?: () => void) => boolean} */
   const handleLifecycle = useCallback((err, onBeforeNavigate) => {
     const {
+      kind: currentKind,
       navigate: nav,
+      expireGuest: exp,
       invalidateSession: inv,
       updateUser: upd,
     } = ctxRef.current;
     return handleQuizLifecycleError(err, {
-      auth: { invalidateSession: inv, updateUser: upd },
+      auth: {
+        kind: currentKind,
+        expireGuest: exp,
+        invalidateSession: inv,
+        updateUser: upd,
+      },
       navigate: nav,
       onBeforeNavigate,
     });

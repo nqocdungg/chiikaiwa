@@ -13,7 +13,10 @@ import {
 import { MemoryRouter } from 'react-router';
 import { App } from '../../client/src/App.jsx';
 import { api } from '../../client/src/services/api-client.js';
-import { getIdentityEpoch } from '../../client/src/services/cache.js';
+import {
+  clearPrivateCache,
+  getIdentityEpoch,
+} from '../../client/src/services/cache.js';
 import { ApiError } from '../../client/src/services/errors.js';
 
 configure({ asyncUtilTimeout: 5000 });
@@ -78,6 +81,7 @@ function open(path) {
 
 afterEach(() => {
   cleanup();
+  clearPrivateCache();
   vi.restoreAllMocks();
 });
 

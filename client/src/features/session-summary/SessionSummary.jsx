@@ -37,7 +37,7 @@ function duration(milliseconds) {
   return `${minutes} phút ${String(seconds % 60).padStart(2, '0')} giây`;
 }
 
-/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, knowledgeStatus?: string, onRetryKnowledge?: () => void, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, showHistoryLink?: boolean, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
+/** @param {{sessionId?: string, summary?: import('../kaiwa/session-learning-api.js').SessionSummaryData, knowledgeStatus?: string, onRetryKnowledge?: () => void, savedKnowledge?: import('../library/library-api.js').Knowledge[], assessment?: {confidence: number|null, comment: string}, assessmentStatus?: string, assessmentError?: string, noteError?: string, personalWritePending?: boolean, showHistoryLink?: boolean, onNoteChange?: (value: string) => void, onNoteSave?: () => void, onNoteDelete?: () => void, onRefreshPersonal?: () => void, onAssessmentChange?: (value: {confidence: number|null, comment: string}) => void, onAssessmentSave?: () => void, safetyNotice?: string, onOpenSafety?: () => void, phase?: import('../../demo/kaiwa-fixtures.js').Phase, scenarioTitle?: string, outcomes?: {title: string, result: string}[], note: string, noteStatus: string, saved?: string[], knowledge?: typeof import('../../demo/kaiwa-fixtures.js').knowledge, onHome: () => void}} props */
 export function SessionSummary({
   sessionId: propSessionId,
   summary,
@@ -48,6 +48,7 @@ export function SessionSummary({
   assessmentStatus = 'idle',
   assessmentError = '',
   noteError = '',
+  personalWritePending = false,
   onNoteChange,
   onNoteSave,
   onNoteDelete,
@@ -85,6 +86,10 @@ export function SessionSummary({
 
   const { session, drawnCards, personal } = summary;
   const members = session.members ?? [];
+  const leaver =
+    session.endReason === 'left' && session.leftByActorKey
+      ? members.find((member) => member.actorKey === session.leftByActorKey)
+      : null;
   const deckVersionId = session.deckVersionId;
   const sessionId = propSessionId ?? '';
   const hasPractice = drawnCards.length > 0;
@@ -113,9 +118,11 @@ export function SessionSummary({
             おつかれさま！
           </p>
           <h1>
-            {hasPractice
-              ? 'Một cuộc trò chuyện thật vui!'
-              : 'Buổi luyện đã kết thúc'}
+            {leaver
+              ? `${leaver.displayName} đã rời phòng`
+              : hasPractice
+                ? 'Một cuộc trò chuyện thật vui!'
+                : 'Buổi luyện đã kết thúc'}
           </h1>
           <p>
             {hasPractice
@@ -269,7 +276,11 @@ export function SessionSummary({
               <Button
                 size="compact"
                 loading={noteStatus === 'saving'}
-                disabled={noteStatus === 'saved' || noteStatus === 'conflict'}
+                disabled={
+                  personalWritePending ||
+                  noteStatus === 'saved' ||
+                  noteStatus === 'conflict'
+                }
                 onClick={onNoteSave}
               >
                 Lưu ghi chú
@@ -278,7 +289,7 @@ export function SessionSummary({
                 <Button
                   size="compact"
                   variant="ghost"
-                  disabled={noteStatus !== 'saved'}
+                  disabled={personalWritePending || noteStatus !== 'saved'}
                   onClick={onNoteDelete}
                 >
                   Xóa ghi chú
@@ -288,6 +299,7 @@ export function SessionSummary({
                 <Button
                   size="compact"
                   variant="secondary"
+                  disabled={personalWritePending}
                   onClick={onRefreshPersonal}
                 >
                   Tải version mới
@@ -391,14 +403,20 @@ export function SessionSummary({
             variant="primary"
             loading={assessmentStatus === 'saving'}
             disabled={
-              assessment.confidence === null || assessmentStatus === 'saved'
+              personalWritePending ||
+              assessment.confidence === null ||
+              assessmentStatus === 'saved'
             }
             onClick={onAssessmentSave}
           >
             Lưu tự đánh giá
           </Button>
           {assessmentStatus === 'conflict' && (
-            <Button variant="secondary" onClick={onRefreshPersonal}>
+            <Button
+              variant="secondary"
+              disabled={personalWritePending}
+              onClick={onRefreshPersonal}
+            >
               Tải version mới
             </Button>
           )}
