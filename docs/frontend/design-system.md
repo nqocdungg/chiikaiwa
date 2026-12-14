@@ -175,7 +175,7 @@ Motion — baseline đề xuất: 120–180ms cho hover/pressed/focus, 180–240
 
 ### 6.3. Quy tắc responsive cho web
 
-Áp dụng cho web trên desktop, tablet và điện thoại từ 320 CSS px, cả chiều dọc và ngang. [NFR-01](../design/02-srs.md#L576) vẫn lấy 1366 × 768 làm mốc nghiệm thu MVP trên desktop. Nhóm kiểm tra thêm mobile khi phát triển giao diện.
+Áp dụng cho web trên desktop, tablet và điện thoại từ 320 CSS px, cả chiều dọc và ngang. Nghiệm thu cả ba nhóm theo [NFR-01](../design/02-srs.md#L576) và [ma trận kiểm thử giao diện](../development/testing.md).
 
 | Chiều rộng  | Bố cục mặc định                                                           | Lề tham chiếu |
 | ----------- | ------------------------------------------------------------------------- | ------------- |

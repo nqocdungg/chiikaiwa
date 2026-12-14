@@ -41,7 +41,7 @@ Express được Vercel hỗ trợ dưới dạng Function với Fluid compute; 
 
 ```mermaid
 flowchart LR
-    U["laptop/desktop: người học, khách, quản trị viên"]
+    U["máy tính, tablet và điện thoại: người học, khách, quản trị viên"]
     subgraph VC["Vercel — cùng origin"]
         FE["File tĩnh React / Vite"]
         API["Express API — Node.js Function"]
@@ -483,7 +483,7 @@ Khôi phục vào database thử riêng, kiểm tra phiên, ghi chú, tiến đ�
 | FR-QIZ-01 đến FR-QIZ-06 | Mục 5.4, 9.3 | PB-21, PB-22 |
 | FR-SAF-01 đến FR-SAF-03 | Mục 4.2, 5.2, 6, 8.1 | PB-27, PB-28 |
 | FR-ADM-01 đến FR-ADM-06 | Mục 4.2, 5.4, 6 | PB-05, PB-06, PB-28 đến PB-31 |
-| NFR-01, NFR-10 | Mục 4.1; giao diện laptop/desktop, thông báo nhất quán | PB-33 |
+| NFR-01, NFR-10 | Mục 4.1; giao diện máy tính, tablet và điện thoại, thông báo nhất quán | PB-33 |
 | NFR-02 đến NFR-04 | Mục 8, 11.4; đo hai phòng và độ trễ | PB-33 |
 | NFR-05 | Mục 5, 12; nhất quán và phục hồi | PB-19, PB-32 |
 | NFR-06 đến NFR-08 | Mục 6; kiểm tra danh tính, dữ liệu và đầu vào | PB-02, PB-32 |
@@ -513,7 +513,7 @@ Các kiểm chứng trên thuộc công việc triển khai, chưa phải kết 
 | Thiết kế database | Collection, kiểu dữ liệu, index, khóa duy nhất, transaction, bản học liệu, TTL và chiến lược dọn từng nhóm dữ liệu khách. |
 | Đặc tả API | Endpoint, DTO theo quyền, lỗi, idempotency, version, CSRF, hạn token kỹ thuật, lease, rate limit và validation. |
 | Kế hoạch triển khai | Người phụ trách, ước lượng, mốc tích hợp, cấu hình tài khoản và thứ tự thực hiện AV-01 đến AV-08. |
-| Thiết kế UI/UX | Bố cục responsive theo viewport và tương tác trên laptop/desktop, trạng thái chờ/lỗi, cảnh báo chưa lưu và phục hồi; không thay các quy tắc đồng thuận. |
+| Thiết kế UI/UX | Bố cục responsive theo viewport và tương tác trên máy tính, tablet và điện thoại, trạng thái chờ/lỗi, cảnh báo chưa lưu và phục hồi; không thay các quy tắc đồng thuận. |
 
 Khi thay đổi thiết kế, đối chiếu các tài liệu liên quan để giữ thống nhất quyền truy cập, trạng thái và xử lý ngoại lệ.
 

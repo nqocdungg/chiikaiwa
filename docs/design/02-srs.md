@@ -39,7 +39,7 @@ Bảng dưới đây tổng hợp các quyết định phạm vi làm cơ sở t
 
 | Mã | Nội dung quyết định |
 |---|---|
-| DEC-01 | Tên Chiikaiwa; nền tảng web cho laptop/desktop, nhóm 5 người, 3–4 tuần, ngân sách miễn phí. |
+| DEC-01 | Tên Chiikaiwa; nền tảng web cho máy tính, tablet và điện thoại, nhóm 5 người, 3–4 tuần, ngân sách miễn phí. |
 | DEC-02 | Đăng ký mở; email/mật khẩu không xác minh email; đặt lại mật khẩu qua liên kết email; hồ sơ N5–N1 và thông tin tùy chọn. |
 | DEC-03 | Khách chỉ vào bằng mã mời; không giới hạn lượt hoặc thời lượng riêng; ôn thử 15 phút sau phiên, không có lịch sử cá nhân lâu dài. |
 | DEC-04 | Ghép theo trình độ/thời gian và ưu tiên mềm; bộ lọc quốc gia đang sinh sống, nhóm tuổi, giới tính tùy chọn; kiểm tra hai chiều. |
@@ -573,7 +573,7 @@ Kiểm tra preview không làm đổi dữ liệu; review ghi đúng một lần
 
 | Mã | Yêu cầu | Cách nghiệm thu |
 |---|---|---|
-| NFR-01 | Hệ thống phải dùng được trên laptop/desktop chạy Windows, Chrome ổn định được ghi rõ phiên bản khi kiểm thử, viewport từ 1366 × 768 CSS pixel. Giao diện phải responsive theo kích thước cửa sổ; giao diện mobile và ứng dụng di động nằm ngoài MVP. | Kiểm tra form, phòng gọi, bàn bài, gợi ý, ghi chú, flashcard và quiz ở viewport tối thiểu, các kích thước lớn hơn và khi thay đổi cửa sổ; không che/cắt nội dung thiết yếu, không tràn ngang toàn trang hoặc làm mất nút thao tác. Kiểm tra phóng to chữ và nội dung dài; cho cuộn khi cần để đọc đủ. |
+| NFR-01 | Web phải dùng được từ 320 CSS px trên điện thoại, máy tính bảng và máy tính. Kiểm tra Chrome ở 320 × 568, 390 × 844, 768 × 1024, 1024 × 768 và 1366 × 768, gồm cả xoay ngang trên thiết bị cảm ứng. Ứng dụng native nằm ngoài MVP. | Kiểm tra form, phòng gọi, bàn bài, gợi ý, ghi chú, flashcard và quiz ở viewport tối thiểu, các kích thước lớn hơn và khi thay đổi cửa sổ; không che/cắt nội dung thiết yếu, không tràn ngang toàn trang hoặc làm mất nút thao tác. Kiểm tra phóng to chữ và nội dung dài; cho cuộn khi cần để đọc đủ. |
 | NFR-02 | Hệ thống phải vận hành được 2 phòng độc lập với tổng 4 người trong 20 phút trên môi trường online. | Chạy AT-14; không lẫn media, chat, vai, dữ liệu hoặc kết thúc phòng này vì phòng kia kết thúc; ghi nhận lỗi và thời lượng thực tế. |
 | NFR-03 | Trong điều kiện kiểm thử mục 11.1, ít nhất 19/20 thao tác dữ liệu thông thường phải hoàn tất trong 3 giây. | Đo từ lúc người dùng xác nhận thao tác đến khi UI nhận kết quả đã xác nhận; mẫu gồm xem học liệu, lưu/bỏ lưu, lưu ghi chú, nộp quiz và đánh giá flashcard; báo từng thời gian và số đạt. |
 | NFR-04 | Thay đổi chủ đề, lá và vai đã được server chấp nhận phải xuất hiện đúng trên máy còn lại trong 3 giây ở điều kiện kiểm thử mục 11.1. | Đo tối thiểu 20 thay đổi hợp lệ trong hai phòng; mỗi thay đổi phải có kết quả đúng và đến trong ngưỡng; không đưa thời gian chờ con người đồng ý vào phép đo. |
@@ -627,7 +627,7 @@ Các dải dưới đây bao gồm mọi mã trong dải, không chỉ hai đầ
 
 1. Dùng bản triển khai HTTPS, bốn tài khoản thử và một lượt khách; có tài khoản Admin riêng cho kiểm tra quyền.
 2. Chuẩn bị đủ học liệu tối thiểu và dữ liệu ghép phân biệt cấp độ, thời lượng, hồ sơ thiếu, bộ lọc không khớp, tài khoản khóa và chặn.
-3. Dùng laptop/desktop chạy Windows/Chrome và kích thước theo NFR-01. Ghi rõ phiên bản browser, cấu hình môi trường, hạn mức còn lại, thời điểm và tình trạng mạng.
+3. Kiểm tra theo NFR-01, ghi rõ thiết bị thật hoặc giả lập. Ghi rõ phiên bản browser, cấu hình môi trường, hạn mức còn lại, thời điểm và tình trạng mạng.
 4. Kiểm tra cuộc gọi giữa ít nhất hai mạng khác nhau. Đo hiệu năng trên kết nối ổn định, không cố ý gây mất mạng hoặc tải nền cạnh tranh; các ca mất mạng được chạy riêng.
 5. Các phép đo 3 giây thực hiện khi dịch vụ đã khởi động; ghi riêng thời gian cold start, không bỏ qua lỗi nghiệp vụ xảy ra khi cold start. Thời gian người dùng suy nghĩ, đồng ý hoặc cấp quyền thiết bị không tính vào độ trễ xử lý.
 6. Dùng điều khiển thời gian trong kiểm thử để kiểm tra ranh giới 30 giây, 60 giây, 10 phút, 5 phút và 15 phút; kiểm tra ngay trước và tại/sau hạn. Đối chiếu thêm ít nhất một ca với thời gian thực trên bản triển khai.

@@ -5,7 +5,7 @@
 | Sản phẩm | Chiikaiwa |
 | Phiên bản | 1.1 |
 | Ngày | 02/11/2026 |
-| Phạm vi | UX/UI Specification cho MVP trên laptop/desktop |
+| Phạm vi | UX/UI Specification cho MVP trên máy tính, tablet và điện thoại |
 
 ## 1. Introduction & Scope
 
@@ -37,7 +37,7 @@ Chưa chốt danh sách nhân vật, phân vai cho từng nhân vật hoặc tà
 
 ### 2.4. Design Constraints
 
-Nghiệm thu trên Windows/Chrome, viewport từ 1366 × 768 CSS pixel; đây là vùng nội dung trình duyệt, không phải độ phân giải vật lý của màn hình. Kiểm tra cả kích thước tối thiểu, kích thước lớn hơn và khi thay đổi cửa sổ. MVP hỗ trợ web trên laptop/desktop; không thiết kế hoặc nghiệm thu giao diện mobile và không xây ứng dụng di động. Các thời hạn 30 giây xác nhận, 5 phút nhắc chọn, 15 phút chọn bộ, 60 giây bốc lá đầu, 10 phút mã mời, 5 phút phục hồi và 15 phút ôn thử lấy theo trạng thái server. Animation không dừng hoặc gia hạn thời hạn. Giữ giới hạn MVP và ma trận quyền của SRS.
+Nghiệm thu giao diện web theo NFR-01 trên cả màn hình cảm ứng và máy tính. Các thời hạn 30 giây xác nhận, 5 phút nhắc chọn, 15 phút chọn bộ, 60 giây bốc lá đầu, 10 phút mã mời, 5 phút phục hồi và 15 phút ôn thử lấy theo trạng thái server. Animation không dừng hoặc gia hạn thời hạn. Giữ giới hạn MVP và ma trận quyền của SRS.
 
 ### 2.5. Giao diện đã chốt
 
@@ -163,7 +163,7 @@ Mọi SC áp dụng trạng thái chung ở mục 6; cột trạng thái dưới
 
 ### 5.2. Phòng Kaiwa
 
-Bố cục laptop/desktop cố định ba vùng: hai khung người luyện ở trái, thẻ tình huống ở giữa, vùng ghi chú/gợi ý/chat ở phải có thể ẩn. Header và điều khiển cuộc gọi/rời phòng nằm ngoài vùng cuộn. Phòng chiếm chiều cao viewport; danh sách bộ, nội dung vai dài và nội dung công cụ cuộn riêng trong vùng tương ứng, không đẩy toàn trang desktop. Ẩn công cụ mở rộng vùng thẻ. Với cửa sổ hẹp/zoom lớn, cho đọc đủ qua cuộn nội bộ, vẫn giữ thao tác thoát và đường mở/đóng công cụ.
+Bố cục màn hình rộng có ba vùng: hai khung người luyện ở trái, thẻ tình huống ở giữa, vùng ghi chú/gợi ý/chat ở phải có thể ẩn. Header và điều khiển cuộc gọi/rời phòng nằm ngoài vùng cuộn. Phòng chiếm chiều cao viewport; danh sách bộ, nội dung vai dài và nội dung công cụ cuộn riêng trong vùng tương ứng, không đẩy toàn trang desktop. Ẩn công cụ mở rộng vùng thẻ. Với cửa sổ hẹp/zoom lớn, cho đọc đủ qua cuộn nội bộ, vẫn giữ thao tác thoát và đường mở/đóng công cụ.
 
 Thẻ roleplay mặc định bằng tiếng Nhật, có tên vai (役割), bối cảnh (背景), tình huống (状況) và mục đích (目的). Tình huống/mục tiêu chung phân biệt với nội dung vai riêng. Nút Tiếng Việt trên thẻ chuyển tiêu đề, bối cảnh, mục tiêu chung và nội dung vai của người xem sang bản dịch đã biên soạn. Mục chưa có bản dịch giữ nguyên tiếng Nhật. Chuyển ngôn ngữ chỉ là trạng thái riêng và không mở vai còn lại.
 
@@ -251,7 +251,7 @@ Thông báo gồm điều đã xảy ra và hành động tiếp theo, không đ
 
 ### 8.2. Responsive Behavior
 
-Thiết kế responsive cho laptop/desktop, thích ứng theo viewport (vùng nội dung của trình duyệt), không dựa vào tên loại thiết bị. Bố cục phải co giãn khi thay đổi kích thước cửa sổ; không cố định toàn trang theo một độ phân giải. Trên màn hình rộng, kiểm soát chiều dài dòng và khoảng trống để nội dung vẫn dễ đọc. Điểm chuyển bố cục cụ thể được xác định ở bước Visual UI Design dựa trên nội dung. Nội dung phụ được thu gọn trước nội dung thiết yếu. Phóng to chữ hoặc cửa sổ nhỏ hơn không làm mất thao tác thoát; cho cuộn khi cần đọc đầy đủ. MVP không thiết kế hoặc nghiệm thu trải nghiệm mobile trên điện thoại/máy tính bảng; việc giao diện co giãn trên cửa sổ hẹp không tạo cam kết hỗ trợ mobile. Quiz dùng điều hướng ngang theo mục 5.3; không nhầm điều hướng ngang với yêu cầu cuộn ngang cả trang.
+Thiết kế responsive cho máy tính, tablet và điện thoại, thích ứng theo viewport (vùng nội dung của trình duyệt), không dựa vào tên loại thiết bị. Bố cục phải co giãn khi thay đổi kích thước cửa sổ; không cố định toàn trang theo một độ phân giải. Trên màn hình rộng, kiểm soát chiều dài dòng và khoảng trống để nội dung vẫn dễ đọc. Điểm chuyển bố cục cụ thể được xác định ở bước Visual UI Design dựa trên nội dung. Nội dung phụ được thu gọn trước nội dung thiết yếu. Phóng to chữ hoặc cửa sổ nhỏ hơn không làm mất thao tác thoát; cho cuộn khi cần đọc đầy đủ. Trên điện thoại, xếp hai khung người luyện cạnh nhau khi ở chiều dọc. Trên tablet, công cụ có thể thay thế vùng thẻ khi mở. Quiz dùng điều hướng ngang theo mục 5.3; không nhầm điều hướng ngang với yêu cầu cuộn ngang cả trang.
 
 ### 8.3. Accessibility Principles
 
@@ -283,7 +283,7 @@ Các dải mã bao gồm mọi mã giữa hai đầu. Mã màn hình gồm cả 
 
 | Phạm vi bổ sung | Đặc tả UX và kiểm chứng |
 |---|---|
-| NFR-01, NFR-10; PB-33 | Mục 5, 8; laptop/desktop, ngôn ngữ, điều hướng, trạng thái |
+| NFR-01, NFR-10; PB-33 | Mục 5, 8; máy tính, tablet và điện thoại, ngôn ngữ, điều hướng, trạng thái |
 | NFR-02–04; PB-09–14, PB-33 | Phòng và phản hồi không bị animation làm chậm; đo theo SRS, chưa có kết quả thực nghiệm |
 | NFR-05, NFR-09; PB-19, PB-32 | Mục 6; retry, stale, lỗi dịch vụ và phục hồi |
 | NFR-06–08, NFR-11; PB-02, PB-24, PB-32 | Điều hướng theo quyền, đầu vào, dữ liệu riêng và hết hạn khách |
@@ -317,4 +317,4 @@ Thiết kế theo ID SC và UF, dùng nội dung thật gồm tiếng Nhật, ng
 
 Bàn giao liên kết thiết kế theo SC, sự kiện/đích chuyển theo UF, dữ liệu được phép hiển thị, trạng thái chờ/lỗi và điều kiện khóa hành động. Đối chiếu contract API hiện hành khi triển khai; dữ liệu giả chỉ phục vụ phát triển, không thay bằng chứng nghiệm thu. Backend quyết định quyền, thời hạn, trạng thái chung và lịch ôn; frontend thể hiện kết quả và bảo vệ bản nhập phù hợp.
 
-Kiểm tra walkthrough theo UC-01–13 và AT-01–14; kiểm tra hiển thị trên laptop/desktop, nội dung dài và luồng hai người. Sau khi có Figma/frontend, ghi nhận bằng chứng về khả năng đọc, hoàn thành tác vụ, phục hồi và hiệu năng. Tài liệu này là đặc tả, chưa phải kết quả usability test hoặc kiểm thử giao diện đã triển khai.
+Kiểm tra walkthrough theo UC-01–13 và AT-01–14; kiểm tra hiển thị trên máy tính, tablet và điện thoại, nội dung dài và luồng hai người. Sau khi có Figma/frontend, ghi nhận bằng chứng về khả năng đọc, hoàn thành tác vụ, phục hồi và hiệu năng. Tài liệu này là đặc tả, chưa phải kết quả usability test hoặc kiểm thử giao diện đã triển khai.
