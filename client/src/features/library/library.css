@@ -110,6 +110,7 @@
 }
 .ck-saved-main .ck-library-grid {
   grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
 }
 
 .ck-saved-decks-entry {
@@ -255,14 +256,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
-.ck-library-knowledge h2 {
-  margin: 0;
-  font: 900 var(--font-size-japanese) / var(--line-height-japanese)
-    var(--font-heading);
-}
-.ck-library-knowledge p {
-  margin: 0;
-}
 .ck-library-text-link {
   display: inline-flex;
   align-items: center;
@@ -287,45 +280,29 @@
   justify-content: flex-end;
   margin-top: auto;
 }
-.ck-card.ck-library-knowledge {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
-  padding: var(--space-5);
+
+.ck-saved-main .ck-knowledge-card {
+  padding: var(--space-4);
 }
-.ck-library-knowledge > .ck-badge {
-  align-self: flex-start;
+@container (width < 32rem) {
+  .ck-saved-main .ck-knowledge-card,
+  .ck-saved-main .ck-knowledge-card__details > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ck-saved-main .ck-knowledge-card__details > div > span {
+    justify-self: start;
+  }
 }
-.ck-library-knowledge [lang='ja'],
+.ck-library-card-actions,
+.ck-knowledge-card > .ck-library-action-error {
+  grid-column: 1/-1;
+}
 .ck-library-source-expression {
   font-family: var(--font-japanese);
 }
-.ck-library-reading {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-label);
-}
-.ck-library-examples {
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-info-bg);
-  border-radius: var(--radius-input);
-}
-.ck-library-examples h3 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-label);
-}
-.ck-library-examples ul {
-  display: grid;
-  gap: var(--space-2);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.ck-library-examples span,
 .ck-library-sources li span {
   display: block;
 }
-.ck-library-examples span:last-child,
 .ck-library-sources li div > span {
   color: var(--color-text-muted);
   font-size: var(--font-size-label);

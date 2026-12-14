@@ -161,7 +161,7 @@ Motion — baseline đề xuất: 120–180ms cho hover/pressed/focus, 180–240
 ### 6.1. Desktop
 
 - Frame tham chiếu: 1440×900. SRS yêu cầu dùng được ở 1366×768; kiểm tra kích thước này trước.
-- Header khu học tập bám đầu trang khi cuộn. Hàng điều hướng cao tối thiểu 80px, chia ba vùng trên desktop và đổi bố cục ở 1080px và 480px. Dùng [LearningHeader](../../client/src/components/layout/LearningHeader.jsx) và [CSS của header](../../client/src/components/layout/learning-header.css).
+- Từ 1080 px, header khu học tập bám đầu trang khi cuộn. Hàng điều hướng cao tối thiểu 80 px và chia ba vùng. Dùng [LearningHeader](../../client/src/components/layout/LearningHeader.jsx) và [CSS của header](../../client/src/components/layout/learning-header.css).
 - Container chuẩn có token rộng tối đa 1280px và gutter desktop 32px. Home dùng container riêng. Landing, Home và Auth cùng dùng nền kem với các mảng sáng hồng, vàng kem và xanh nhạt. Trên Home, nhóm hành động luyện nói nằm cạnh cảnh minh họa, bên dưới có hai lối tắt Kho chủ đề và Ôn cá nhân. [Home](../../client/src/features/home/Home.jsx) · [Nền và bố cục dùng chung](../../client/src/components/ui/study-studio.css)
 - Room: sidebar trái 192px; panel công cụ phải 320px khi mở, nội dung giữa co giãn. Không cộng tất cả chiều rộng thành một khung cố định gây tràn.
 - Room dùng chiều cao viewport; vùng nội dung và panel cuộn riêng khi cần. Chat input và công cụ thiết yếu luôn tiếp cận được.
@@ -173,17 +173,28 @@ Motion — baseline đề xuất: 120–180ms cho hover/pressed/focus, 180–240
 
 Đăng nhập và đăng ký cùng dùng AuthSplitLayout. Cột trái có tranh riêng cho từng màn và bong bóng chào Nhật–Việt. Cột phải có liên kết “Về trang chủ”, tiêu đề, form và CTA toàn chiều rộng. Desktop chia cột theo tỉ lệ 1.13:0.87, panel rộng tối đa 30rem và phần nội dung cuộn khi thiếu chiều cao. Từ 767px trở xuống, layout chuyển một cột và thu gọn tranh. [Layout chung](../../client/src/features/auth/AuthSplitLayout.jsx) · [CSS Auth](../../client/src/features/auth/auth-study.css)
 
-### 6.3. Bố cục đề xuất cho điện thoại và máy tính bảng
+### 6.3. Quy tắc responsive cho web
 
-| Vùng viewport | Hành vi                                                                        |
-| ------------- | ------------------------------------------------------------------------------ |
-| Dưới 768px    | Padding 16px; Auth một cột, thu gọn minh họa; card một cột; điều hướng thu gọn |
-| 768–1199px    | Padding 24px; grid 1–2 cột; panel phụ mở dạng drawer khi không đủ chỗ          |
-| Từ 1200px     | Padding 32px; desktop layout                                                   |
+Áp dụng cho web trên desktop, tablet và điện thoại từ 320 CSS px, cả chiều dọc và ngang. [NFR-01](../design/02-srs.md#L576) vẫn lấy 1366 × 768 làm mốc nghiệm thu MVP trên desktop. Nhóm kiểm tra thêm mobile khi phát triển giao diện.
 
-Room là màn ưu tiên laptop. Trên màn hẹp, sidebar người tham gia có thể thành dải gọn, công cụ mở drawer; cần review riêng trước khi cam kết mobile đầy đủ.
-Modal width: min(kích thước variant, viewport − 32px), max-height: viewport − 32px mobile hoặc −64px desktop. Dùng 100dvh khi phù hợp; tránh nút bị bàn phím che.
-Không scale toàn bộ UI, không dùng absolute cho các khối nội dung chính. Flex/grid có min-width:0 cho text, avatar/icon flex-shrink:0.
+| Chiều rộng  | Bố cục mặc định                                                           | Lề tham chiếu |
+| ----------- | ------------------------------------------------------------------------- | ------------- |
+| 320–767 px  | Một cột, menu thu gọn, minh họa theo chiều rộng                           | 16 px         |
+| 768–1199 px | Một hoặc hai cột tùy độ rộng nội dung, công cụ có thể thay thế vùng chính | 24 px         |
+| Từ 1200 px  | Các vùng chính song song, giới hạn chiều rộng nội dung                    | 32 px         |
+
+Chọn điểm chuyển theo chỗ trống của từng thành phần. Kiểm tra cả chiều cao khi xoay máy, thu cửa sổ hoặc tăng cỡ chữ.
+
+- Dùng Flexbox cho hàng nút, cho phép xuống dòng. Dùng Grid cho các cột co giãn với `minmax(0, 1fr)`. Đặt `min-width: 0` và `overflow-wrap: anywhere` cho vùng có chuỗi dài. Giữ đúng tỉ lệ ảnh.
+- Giữ trang trong chiều rộng viewport. Cho cuộn ngang cục bộ với bảng và dãy số câu. Tránh che nội dung bằng `overflow: hidden` trên cả trang hoặc thu nhỏ đồng loạt bằng `transform: scale()`.
+- Giữ nhãn và trạng thái đang chọn dễ đọc. Nút chạm chính hướng tới vùng bấm 44 × 44 CSS px trở lên. Đảm bảo chạm, Tab và Enter dùng được khi không có hover.
+- Dưới 1080 px, trang giới thiệu, khu học tập và quản trị dùng [menu trượt từ trái](../../client/src/components/layout/ResponsiveMenu.jsx). Giữ đúng các mục theo vai trò. Header học tập cuộn cùng trang, cao tối thiểu 64 px trên điện thoại và 72 px từ 768 px. Trên điện thoại, căn logo giữa nút menu và avatar. Avatar nằm ngoài menu.
+- Menu và bảng giới thiệu dùng chung Dialog. Cho phép đóng bằng nút đóng, Escape hoặc chạm nền. Khóa cuộn trang khi mở, trả tiêu điểm khi đóng và đóng khi chuyển sang bố cục rộng.
+- Flashcard và Quiz dùng chiều cao còn lại khi đủ chỗ. Khi rộng tối đa 900 px hoặc cao tối đa 640 px, cho trang dài theo nội dung. Giữ mặt thẻ, câu hỏi, đáp án và điều hướng ở các vùng riêng. Ở màn hẹp, đưa dãy số câu lên trên và cho cuộn ngang.
+- Room giữ điều khiển cuộc gọi và nút rời phòng ngoài vùng cuộn. Khi thiếu chỗ, xếp video thành dải, cho cuộn trong vùng làm việc và giữ đường mở, đóng công cụ. Thử đọc tin cũ, nhập và gửi tin khi bàn phím mở.
+- Modal chừa ít nhất 16 px mỗi bên. Giới hạn chiều cao theo `100dvh` trừ khoảng cách trên và dưới, cho cuộn tới trường lỗi và nút xác nhận. Tránh để bàn phím ảo che trường đang nhập.
+
+Xem [quy trình kiểm tra responsive](../development/testing.md#kiểm-tra-responsive).
 
 ## 7. Component dùng chung
 
@@ -238,6 +249,10 @@ Không scale toàn bộ UI, không dùng absolute cho các khối nội dung ch�
 | Panel/Drawer        | Header, close, body cuộn; chat, ghi chú, kiến thức tái sử dụng khung                                   |
 
 #### Kho chủ đề
+
+Giữ bản đồ đảo ở mọi kích thước. Khi vùng bản đồ hẹp hơn 37.5rem, xếp năm công trình theo ba hàng 2–2–1 với công trình lớn hơn bảng tên về chiều cao. Từ 37.5rem, dùng hai hàng 3–2. Đặt phân trang giữa thuyền và cầu cảng khi bản đồ rộng từ 23.5rem. Dưới mốc này, chuyển phân trang xuống dưới dải nước. Bảng tên dành tối đa hai dòng cho tiêu đề và luôn giữ mã trình độ. Bản đồ hẹp dùng nền riêng theo bố cục dọc, giữ tỉ lệ hình công trình, thuyền và nhân vật.
+
+Dưới 62rem, tách phần tiêu đề và bộ lọc khỏi vùng bản đồ. Trên màn dọc, đặt tiêu đề cách header 24–32 px và căn đảo giữa phần chiều cao còn lại. Khi thiếu chiều cao, cho cuộn trang theo nội dung và giữ kích thước vùng chạm. Chọn công trình để mở bảng giới thiệu từ dưới lên, kể cả khi chọn lại chủ đề hiện tại. Bảng hiển thị tên đầy đủ, trình độ, mô tả, ba chế độ và nút bắt đầu học. Khi chiều cao không quá 32rem, ẩn tranh minh họa và thu gọn ba chế độ thành một hàng. Từ 62rem, đặt phần giới thiệu bên phải, cho cuộn trang khi thiếu chiều cao.
 
 Badge trình độ dùng [LevelBadge](../../client/src/components/ui/LevelBadge.jsx) thống nhất giữa đảo, panel và trang chi tiết. N5 dùng hồng dâu `#f8cfe1`, N4 tím lilac `#e7dcfa`, N3 cam đào `#ffe1c7`, N2 xanh mint `#d9efdf`, N1 xanh trời `#d9eafa`. Viền và chữ có sắc đậm tương ứng; nhãn căn giữa theo cả hai chiều và luôn hiện mã trình độ.
 
@@ -316,7 +331,7 @@ Giá trị thực thi của màu semantic, font stack, spacing, radius, kích th
 
 1. Có trang xem thử component với states, chữ Việt/Nhật và nhãn dài.
 2. So sánh màn thật ở 1440×900 và 1366×768 với frame nguồn, không so ở canvas zoom nhỏ.
-3. Kiểm tra 390px cho form/modal/trang thường; ghi rõ Room mobile còn giới hạn nếu chưa hoàn thiện.
+3. Kiểm tra các màn thay đổi theo ma trận responsive, gồm điện thoại dọc và ngang.
 4. Keyboard: tab order, focus-visible, modal trap/restore, Escape, password toggle và radio/tab.
 5. Thử tên và email dài, ảnh bị thiếu, lỗi dưới trường nhập và trạng thái đang tải.
 6. Test 30→0, refresh/tab ngủ, mất mạng/reconnect; CTA phản ánh trạng thái server.

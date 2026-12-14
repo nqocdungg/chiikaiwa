@@ -1,3 +1,4 @@
+import { ResponsiveMenu } from '../../components/layout/ResponsiveMenu.jsx';
 import { AssetImage } from '../../components/assets/AssetImage.jsx';
 import { Link, useLocation } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
@@ -37,18 +38,20 @@ export function Landing() {
             height="34"
           />
         </Link>
-        <nav className="ck-landing__nav" aria-label="Điều hướng chính">
-          {isLoading ? null : isAuthenticated ? (
-            <Link to={ctaPath}>{ctaNavLabel}</Link>
-          ) : (
-            <>
-              <Link to="/login">Đăng nhập</Link>
-              <Link className="ck-landing__nav-accent" to="/register">
-                Đăng ký
-              </Link>
-            </>
-          )}
-        </nav>
+        <ResponsiveMenu>
+          <nav className="ck-landing__nav" aria-label="Điều hướng chính">
+            {isLoading ? null : isAuthenticated ? (
+              <Link to={ctaPath}>{ctaNavLabel}</Link>
+            ) : (
+              <>
+                <Link to="/login">Đăng nhập</Link>
+                <Link className="ck-landing__nav-accent" to="/register">
+                  Đăng ký
+                </Link>
+              </>
+            )}
+          </nav>
+        </ResponsiveMenu>
       </header>
 
       <main id="ck-landing-main" className="ck-home-studio">

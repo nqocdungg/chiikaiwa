@@ -1,3 +1,5 @@
+import { Icon } from '../ui/controls.jsx';
+import { ResponsiveMenu } from './ResponsiveMenu.jsx';
 import { AccountMenu } from './AccountMenu.jsx';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import chiiLogo from '../../assets/brand/chii-logo.svg';
@@ -9,8 +11,8 @@ import { PillMotion } from '../ui/PillMotion.jsx';
 import { Badge } from '../ui/surfaces.jsx';
 import './learning-header.css';
 
-/** @param {{to: string, children: import('react').ReactNode, active?: boolean}} props */
-function LearningLink({ to, children, active }) {
+/** @param {{to: string, icon: string, children: import('react').ReactNode, active?: boolean}} props */
+function LearningLink({ to, icon, children, active }) {
   const content = (
     <>
       <AssetImage
@@ -21,6 +23,7 @@ function LearningLink({ to, children, active }) {
         width="28"
         height="28"
       />
+      <Icon name={icon} className="ck-menu-icon" />
       {children}
     </>
   );
@@ -89,35 +92,52 @@ export function LearningHeader({
           />
         </Link>
 
-        <nav
-          aria-label="Điều hướng chính"
-          className="ck-nav-pill-bar ck-motion-group"
-        >
-          <PillMotion />
-          {!guestView && <LearningLink to="/home">Trang chủ</LearningLink>}
-          {isHome ? (
-            <button
-              type="button"
-              className="ck-nav-tab-link"
-              onClick={() => navigate('/match')}
-              disabled={practiceDisabled}
-            >
-              Luyện nói
-            </button>
-          ) : (
-            <LearningLink to={guestView ? '/invitation' : '/match'}>
-              Luyện nói
-            </LearningLink>
-          )}
-          <LearningLink to="/topics">Kho chủ đề</LearningLink>
-          <LearningLink
-            to="/saved"
-            active={/^\/(?:saved|decks|study)(?:\/|$)/u.test(pathname)}
+        <ResponsiveMenu>
+          <nav
+            aria-label="Điều hướng chính"
+            className="ck-nav-pill-bar ck-motion-group"
           >
-            Ôn cá nhân
-          </LearningLink>
-          {!guestView && <LearningLink to="/history">Lịch sử</LearningLink>}
-        </nav>
+            <PillMotion />
+            {!guestView && (
+              <LearningLink icon="home" to="/home">
+                Trang chủ
+              </LearningLink>
+            )}
+            {isHome ? (
+              <button
+                type="button"
+                className="ck-nav-tab-link"
+                onClick={() => navigate('/match')}
+                disabled={practiceDisabled}
+              >
+                <Icon name="mic" className="ck-menu-icon" />
+                Luyện nói
+              </button>
+            ) : (
+              <LearningLink
+                icon="mic"
+                to={guestView ? '/invitation' : '/match'}
+              >
+                Luyện nói
+              </LearningLink>
+            )}
+            <LearningLink icon="book" to="/topics">
+              Kho chủ đề
+            </LearningLink>
+            <LearningLink
+              icon="cards"
+              to="/saved"
+              active={/^\/(?:saved|decks|study)(?:\/|$)/u.test(pathname)}
+            >
+              Ôn cá nhân
+            </LearningLink>
+            {!guestView && (
+              <LearningLink icon="clock" to="/history">
+                Lịch sử
+              </LearningLink>
+            )}
+          </nav>
+        </ResponsiveMenu>
         <div className="ck-learning-account">
           {level && (
             <Badge tone="accent" className="ck-learning-level">

@@ -10,7 +10,7 @@ import {
   unsaveKnowledge,
 } from './library-api.js';
 import { useLibraryPage, useLibraryWrite } from './library-hooks.js';
-import { LibraryStatus } from './LibraryParts.jsx';
+import { LibraryKnowledge, LibraryStatus } from './LibraryParts.jsx';
 import { PillMotion } from '../../components/ui/PillMotion.jsx';
 import { StudyIcon } from '../../components/ui/StudyIcon.jsx';
 import { KnowledgeSaveFlight } from './KnowledgeSaveFlight.jsx';
@@ -324,30 +324,7 @@ function TopicKnowledgeCard({
   const isSaved = optimisticSaved ?? Boolean(entry);
   const [stretch, setStretch] = useState(false);
   return (
-    <article
-      className={`ck-knowledge-card${addingToDeck ? ' ck-knowledge-card--picker-open' : ''}`}
-    >
-      <div className="ck-knowledge-card__word">
-        <h2 lang="ja">{item.expression}</h2>
-        {item.reading && <p lang="ja">{item.reading}</p>}
-      </div>
-      <div className="ck-knowledge-card__details">
-        <div>
-          <span>Ý nghĩa</span>
-          <p>{item.meaning}</p>
-        </div>
-        <div>
-          <span>Ví dụ</span>
-          <div>
-            {item.examples.map((example, i) => (
-              <div className="ck-knowledge-example" key={i}>
-                <strong lang="ja">{example.japanese}</strong>
-                <p>{example.vietnamese}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+    <LibraryKnowledge item={item} pickerOpen={addingToDeck}>
       {role === 'learner' && (
         <div className="ck-knowledge-card__deck">
           <Button
@@ -431,6 +408,6 @@ function TopicKnowledgeCard({
           {error}
         </p>
       )}
-    </article>
+    </LibraryKnowledge>
   );
 }

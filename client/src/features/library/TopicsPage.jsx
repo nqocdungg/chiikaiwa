@@ -1,3 +1,5 @@
+import { Dialog } from '../../components/ui/Dialog.jsx';
+import { useCompactDialog } from '../../components/ui/use-compact-dialog.js';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { resolveTopicLandmark } from '../../../../shared/asset-library/registry.js';
@@ -116,6 +118,7 @@ function TopicCatalog({ isTrial, sessionId }) {
     () => matches.slice(start, start + topicsPerIsland),
     [matches, start],
   );
+  const sheet = useCompactDialog('(width < 62rem)');
   const selected =
     topics.find(({ id }) => id === params.get('topic')) ?? topics[0];
 
@@ -153,6 +156,7 @@ function TopicCatalog({ isTrial, sessionId }) {
 
   /** @param {string} id */
   function selectTopic(id) {
+    if (sheet.compact) sheet.setOpen(true);
     setVisitedId(id);
     if (id === selected?.id) return;
     setParams(
@@ -209,12 +213,29 @@ function TopicCatalog({ isTrial, sessionId }) {
           }
         />
       </IslandScene>
-      <TopicPreview
-        topic={selected}
-        topicSearch={params.toString()}
-        canvas={canvas}
-        motion={motion}
-      />
+      {sheet.compact ? (
+        <Dialog
+          open={sheet.open && Boolean(selected)}
+          onClose={() => sheet.setOpen(false)}
+          className="ck-topic-sheet"
+          title="Bộ chủ đề"
+          closeLabel="Đóng giới thiệu chủ đề"
+        >
+          <TopicPreview
+            topic={selected}
+            topicSearch={params.toString()}
+            canvas={canvas}
+            motion={false}
+          />
+        </Dialog>
+      ) : (
+        <TopicPreview
+          topic={selected}
+          topicSearch={params.toString()}
+          canvas={canvas}
+          motion={motion}
+        />
+      )}
     </section>
   );
 }
