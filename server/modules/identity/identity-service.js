@@ -392,10 +392,21 @@ export async function resolveIdentityFromCookies({
     const db = await connectDatabase();
     const sessionObjectId = new ObjectId(claims.sid);
     const userObjectId = new ObjectId(claims.sub);
-    const sessionDoc = await db.collection('auth_sessions').findOne({
-      _id: sessionObjectId,
-      userId: userObjectId,
-    });
+    const sessionDoc = await db
+      .collection('auth_sessions')
+      .aggregate([
+        { $match: { _id: sessionObjectId, userId: userObjectId } },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'userId',
+            foreignField: '_id',
+            as: 'users',
+          },
+        },
+        { $project: { revokedAt: 1, expiresAt: 1, authVersion: 1, users: 1 } },
+      ])
+      .next();
 
     const isSessionActive =
       sessionDoc &&
@@ -413,7 +424,7 @@ export async function resolveIdentityFromCookies({
       });
     }
 
-    const userDoc = await db.collection('users').findOne({ _id: userObjectId });
+    const [userDoc] = sessionDoc.users;
 
     if (!userDoc || userDoc.authVersion !== claims.authVersion) {
       throw new AppError({

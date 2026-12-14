@@ -1,168 +1,141 @@
 # Chiikaiwa
 
-Website luyện hội thoại tiếng Nhật. Repository hiện gồm frontend shell, Express API và nền tảng development; các tính năng nghiệp vụ chưa được triển khai.
+Chiikaiwa là ứng dụng web giúp người học tiếng Nhật luyện nói theo chủ đề. Người học có thể ôn từ vựng trước buổi học, tìm bạn luyện nói và xem lại kết quả sau mỗi phiên.
 
-[Tài liệu dự án](docs/README.md) · [Hướng dẫn đóng góp](CONTRIBUTING.md)
+## Tính năng chính
 
-## Tech stack
+- Chọn học liệu theo chủ đề và trình độ từ N5 đến N1.
+- Tạo bộ thẻ cá nhân, ôn tập theo lịch và làm bài trắc nghiệm.
+- Ghép cặp hoặc mời bạn vào phòng hội thoại để luyện nói theo tình huống.
+- Xem lịch sử học tập và tổng kết từng phiên hội thoại.
 
-- JavaScript ES modules, Node.js 24.x, npm 11.21.1, npm workspaces.
-- Frontend: React, Vite, React Router, Tailwind CSS.
-- Backend: Express, Mongoose, MongoDB replica set.
-- Tooling: ESLint, Prettier, JavaScript type checking, Vitest, Testing Library, Supertest.
-- Deployment: Vercel, frontend và API cùng origin.
+## Công nghệ sử dụng
 
-## Getting started
+| Thành phần             | Công nghệ                               |
+| ---------------------- | --------------------------------------- |
+| Frontend               | React, React Router, Vite, Tailwind CSS |
+| Backend                | Node.js, Express, JWT                   |
+| Cơ sở dữ liệu          | MongoDB replica set, Mongoose           |
+| Hội thoại trực tuyến   | LiveKit                                 |
+| Email                  | Brevo                                   |
+| Môi trường phát triển  | npm workspaces, Docker Compose          |
+| Kiểm thử               | Vitest, Testing Library, Supertest      |
+| Tích hợp và triển khai | GitHub Actions (CI), Vercel (hosting)   |
 
-Cài Node.js 24.x, sau đó chạy các lệnh tại root repository:
-
-```sh
-npm install --global npm@11.21.1
-npm ci
-cp .env.example .env
-```
-
-Trên PowerShell, thay lệnh `cp` bằng `Copy-Item .env.example .env`.
-
-Khởi động MongoDB local trong terminal riêng:
-
-```sh
-npm run db:dev
-```
-
-Database chạy tại `127.0.0.1:27018`, lưu dữ liệu trong `.data/mongodb`. Lần đầu cần tải MongoDB 8.2.7; có thể dùng binary đã cài bằng `MONGOMS_SYSTEM_BINARY` theo `.env.example`. Nếu dùng Atlas development, cấu hình `MONGODB_URI` và `MONGODB_DB_NAME` rồi bỏ qua lệnh này. Database phải hỗ trợ transaction.
-
-Trong terminal thứ hai:
-
-```sh
-npm run db:migrate
-npm run db:seed -- --fixtures-only
-npm run db:seed
-npm run dev
-```
-
-- Frontend: [http://127.0.0.1:5173](http://127.0.0.1:5173).
-- API: `http://127.0.0.1:3000/api/v1` mặc định.
-- Health check: [GET /api/v1/health](http://127.0.0.1:5173/api/v1/health), trả 503 khi database không sẵn sàng.
-
-`npm run db:seed` kiểm kê học liệu v3 ở chế độ dry-run. Dùng `--fixtures-only` để tạo tài khoản kiểm thử local, với `SEED_ADMIN_PASSWORD` theo `.env.example`. Xem [hướng dẫn nạp v3 local](docs/development/content-seed-checklist.md#4-bộ-học-liệu-n5n1-v3) để tạo backup và áp dụng bản demo.
-
-Vite proxy `/api` tới backend theo `PORT` trong environment hoặc `.env`. Khởi động lại development server sau khi đổi cấu hình. Không commit `.env`.
-
-### Dùng MongoDB Atlas
-
-Nếu đã được cấp quyền Atlas, làm như sau:
-
-1. Mở `.env` (đã copy từ `.env.example`). Comment dòng `MONGODB_URI` local, bỏ dấu `#` ở dòng `MONGODB_URI` Atlas, rồi điền username/password database được cấp.
-2. Giữ `MONGODB_DB_NAME=chiikaiwa_dev`.
-
-Không để hai dòng `MONGODB_URI` cùng bật. Không commit `.env` hoặc đưa mật khẩu vào file mẫu.
-
-Mở terminal tại thư mục gốc repo và chạy:
-
-```sh
-npm run db:status
-npm run db:migrate
-npm run dev
-```
-
-Khi dùng Atlas, bỏ qua `npm run db:dev`. Các lệnh trên dùng `chiikaiwa_dev`; giữ `chiikaiwa_demo` riêng.
-
-Muốn kiểm tra transaction rollback trên Atlas, chạy lệnh này sau migration:
-
-```sh
-npm run db:verify-atlas-transaction
-```
-
-Lệnh chỉ chạy với Atlas và `chiikaiwa_dev`. Nó tự ghi dữ liệu thử, kiểm tra rollback rồi dọn dữ liệu đó. Không chạy lệnh này trên `chiikaiwa_demo`.
-
-## Commands
-
-| Command                                    | Purpose                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------ |
-| `npm run dev`                              | Chạy frontend và API với hot reload/watch                          |
-| `npm run lint`                             | Kiểm tra ESLint                                                    |
-| `npm run format` / `npm run format:check`  | Format / kiểm tra định dạng                                        |
-| `npm run typecheck`                        | Kiểm tra kiểu JavaScript/JSDoc, không sinh file                    |
-| `npm test` / `npm run test:watch`          | Chạy / theo dõi unit, HTTP và component tests                      |
-| `npm run test:integration`                 | Kiểm tra trên MongoDB replica set tạm                              |
-| `npm run check`                            | Chạy format check, lint, typecheck, tests và build                 |
-| `npm run build`                            | Build frontend vào `client/dist` và kiểm tra cú pháp entry backend |
-| `npm start`                                | Chạy API không watch                                               |
-| `npm run preview --workspace client`       | Xem frontend đã build; không chạy API                              |
-| `npm run db:status` / `npm run db:migrate` | Xem / thực hiện migration                                          |
-| `npm run db:seed`                          | Dry-run học liệu v3, mặc định chỉ đọc                              |
-| `npm run db:verify-atlas-transaction`      | Kiểm chứng rollback transaction trên Atlas `chiikaiwa_dev`         |
-
-Integration tests tự tạo và dọn database tạm, không đọc `.env`. Nếu dùng binary MongoDB đã cài để chạy tests, đặt `MONGOMS_SYSTEM_BINARY` trong environment của terminal.
-
-## Project structure
+## Cấu trúc thư mục
 
 ```text
 chiikaiwa/
-├── client/
-│   ├── src/
-│   │   ├── components/       Component dùng chung
-│   │   ├── features/         Giao diện, hooks và API theo chức năng
-│   │   ├── App.jsx
-│   │   ├── main.jsx
-│   │   └── styles.css
-│   ├── index.html
-│   ├── jsconfig.json
-│   ├── package.json
-│   └── vite.config.js
+├── client/src/
+│   ├── components/     # Thành phần giao diện dùng chung
+│   └── features/       # Giao diện theo chức năng
 ├── server/
-│   ├── config/               Environment validation
-│   ├── integrations/         Adapter dịch vụ ngoài
-│   ├── middleware/           HTTP middleware
-│   ├── modules/              Nghiệp vụ theo module
-│   ├── persistence/
-│   │   ├── migrations/       Các migration được version hóa
-│   │   ├── database.js
-│   │   └── migrations.js
-│   ├── app.js                Express app
-│   ├── start.js              HTTP server cho local
-│   ├── jsconfig.json
-│   └── package.json
-├── api/
-│   └── index.js              Entry Vercel Function
-├── scripts/                  Database CLI và local development
-├── tests/
-│   ├── client/               Component tests
-│   ├── server/               Unit và HTTP tests
-│   └── integration/          Database integration tests
-├── .github/workflows/        CI
-├── docs/                     Thiết kế và hướng dẫn development
-├── AGENTS.md                 Chỉ dẫn agent
-├── CONTRIBUTING.md           Quy trình đóng góp
+│   ├── modules/        # Xử lý nghiệp vụ
+│   ├── middleware/     # Xử lý yêu cầu HTTP
+│   ├── integrations/   # Kết nối dịch vụ bên ngoài
+│   └── persistence/    # Kết nối MongoDB và quản lý migration
+├── shared/             # Mã và tài nguyên dùng chung
+├── api/                # Điểm vào của Vercel Function
+├── docker/             # Cấu hình image cho môi trường phát triển
+├── scripts/            # Công cụ quản lý dữ liệu và chạy local
+├── tests/              # Kiểm thử frontend, backend và tích hợp
+├── docs/               # Thiết kế và hướng dẫn phát triển
+├── compose.yaml
 ├── package.json
-├── package-lock.json
-├── eslint.config.js
-├── jsconfig.json
-├── vitest.config.js
-├── vercel.json
-└── README.md
+└── vercel.json
 ```
 
-Code của từng chức năng đặt trong `client/src/features/<feature>/` và `server/modules/<module>/`. Chỉ đưa component dùng chung vào `client/src/components/`; tích hợp dịch vụ ngoài đặt trong `server/integrations/`. Các thư mục chưa có code dùng `.gitkeep` để được giữ trong Git; xóa file này khi thêm source đầu tiên.
+## Hướng dẫn cài đặt
 
-Giữ nghiệp vụ trong service và xử lý HTTP trong controller. Không import mã server vào frontend. Dependency runtime đặt tại workspace sử dụng; tooling dùng chung đặt tại root. Ghim phiên bản dependency và cập nhật lockfile khi thay đổi.
+### 1. Chuẩn bị môi trường
 
-## Database migrations
+Chạy các lệnh từ thư mục gốc của dự án. Chọn một trong hai cách sau.
 
-Application startup không tự tạo collection/index hoặc chạy migration. Migration nền hiện tại tạo các collection cần thiết và áp index theo design 06; không nạp dữ liệu nghiệp vụ. Chạy migration trên database đích trước khi mở API ghi dữ liệu.
+- **Docker Compose** dùng Docker Desktop với Linux containers hoặc Docker Engine có Compose v2.
+- **npm** cần Node.js 24.x và npm 11.21.1. Lệnh `npm run db:dev` tự tải MongoDB trong lần chạy đầu.
 
-Chạy migration đăng ký cấu hình FSRS-6 trước khi sử dụng `POST /api/v1/study/cards/reveal`. API trả `503 SERVICE_UNAVAILABLE` nếu cấu hình cần dùng chưa có hoặc sai. Migration giữ nguyên cấu hình đã đăng ký và từ chối bản lưu có cùng ID nhưng khác tham số.
+### 2. Cấu hình môi trường
 
-Xem [migration guide](server/persistence/migrations/README.md) để thêm migration, xử lý lock và kiểm tra checksum.
+Nếu chưa có `.env`, sao chép [`.env.example`](.env.example) thành `.env`. Không đưa `.env` vào Git.
 
-## Deployment
+Để luyện nói trực tuyến, cấu hình LiveKit theo [hướng dẫn chạy local](docs/development/local.md). Nếu cần tài khoản thử, đặt `SEED_ADMIN_PASSWORD` trước khi khởi động.
 
-Vercel sử dụng root repository và cấu hình trong `vercel.json`. Chọn Node.js 24.x, cấu hình environment server và `APP_ORIGIN` HTTPS. Preview dùng database riêng. CI chạy `npm ci` và `npm run check`; không tự deploy.
+### 3. Khởi chạy ứng dụng
 
-Để rate limiting phân biệt đúng IP client khi đứng sau proxy:
+Hai cách chạy dùng cổng và dữ liệu MongoDB riêng nên có thể chạy song song.
 
-- Trên Vercel (biến `VERCEL` được nền tảng bật sẵn), server tự đọc header `x-vercel-forwarded-for` do Vercel gắn.
-- Nếu tự host sau reverse proxy ngoài Vercel, cấu hình `TRUSTED_PROXY_IPS` (danh sách IP proxy phân tách bởi dấu phẩy) để tin ranh giới `x-forwarded-for`; nếu không cấu hình, server chỉ dùng IP socket trực tiếp.
+| Môi trường     | Frontend                                | API                                                      | MongoDB local |
+| -------------- | --------------------------------------- | -------------------------------------------------------- | ------------- |
+| Docker Compose | [127.0.0.1:5174](http://127.0.0.1:5174) | `3001` · [Kiểm tra](http://127.0.0.1:5174/api/v1/health) | `27019`       |
+| npm            | [127.0.0.1:5173](http://127.0.0.1:5173) | `3000` · [Kiểm tra](http://127.0.0.1:5173/api/v1/health) | `27018`       |
 
-Đối chiếu [tài liệu thiết kế](docs/README.md) khi triển khai nghiệp vụ. Quy trình làm việc, Git conventions và yêu cầu kiểm chứng được quản lý trong [CONTRIBUTING.md](CONTRIBUTING.md).
+#### Cách 1. Docker Compose
+
+```sh
+docker compose up --build -d
+docker compose ps
+```
+
+Compose tự chạy migration trước khi mở API. API luôn dùng `chiikaiwa_dev` trong container MongoDB, kể cả khi `.env` trỏ đến Atlas.
+
+- Xem log bằng `docker compose logs -f api client`.
+- Chạy lại lệnh `up` ở trên khi đổi dependency hoặc `.env`.
+- Dừng bằng `docker compose down`. Dữ liệu vẫn nằm trong volume `mongo-data`.
+
+#### Cách 2. npm
+
+Trong terminal thứ nhất, cài dependency và khởi động MongoDB replica set.
+
+```sh
+npm ci
+npm run db:dev
+```
+
+Nếu dùng **MongoDB Atlas**, chỉ bật một `MONGODB_URI` trong `.env`, đặt `MONGODB_DB_NAME=chiikaiwa_dev` và bỏ qua `npm run db:dev`. Giữ `chiikaiwa_demo` riêng.
+
+Khi database sẵn sàng, mở terminal thứ hai tại thư mục gốc để chạy migration và khởi động ứng dụng.
+
+```sh
+npm run db:migrate
+npm run dev
+```
+
+### 4. Khởi tạo dữ liệu mẫu (tùy chọn)
+
+Để tạo tài khoản thử trên MongoDB local, chạy lệnh tương ứng sau khi ứng dụng khởi động.
+
+- **Docker Compose** — `docker compose exec api npm run db:seed -- --fixtures-only`
+- **npm** — `npm run db:seed -- --fixtures-only`
+
+Mặc định, `npm run db:seed` chỉ kiểm kê học liệu. Xem [hướng dẫn nạp học liệu N5–N1](docs/development/content-seed-checklist.md#4-bộ-học-liệu-n5n1-v3) để sao lưu và nạp dữ liệu demo.
+
+## Các lệnh thường dùng
+
+| Lệnh                 | Mục đích                                        |
+| -------------------- | ----------------------------------------------- |
+| `npm run dev`        | Chạy frontend và backend ở chế độ phát triển    |
+| `npm run db:status`  | Xem trạng thái migration                        |
+| `npm run db:migrate` | Áp dụng migration còn thiếu                     |
+| `npm run lint`       | Kiểm tra mã nguồn bằng ESLint                   |
+| `npm run typecheck`  | Kiểm tra kiểu dữ liệu trong JavaScript và JSDoc |
+| `npm run build`      | Build frontend và kiểm tra cú pháp backend      |
+
+## Kiểm thử
+
+Sau khi cài dependency bằng `npm ci`, chạy `npm run check` để kiểm tra định dạng, lint, kiểu dữ liệu, chạy toàn bộ test và build dự án.
+
+- `npm test` chạy các bài kiểm thử đơn vị, HTTP và giao diện.
+- `npm run test:integration` chạy kiểm thử tích hợp trên MongoDB replica set tạm, độc lập với `.env`.
+
+## Triển khai trên Vercel
+
+Vercel build từ thư mục gốc theo [vercel.json](vercel.json) với Node.js 24.x. Frontend và API dùng chung origin. Docker Compose chỉ phục vụ phát triển trên máy cá nhân.
+
+Cấu hình biến môi trường phía server, đặt `APP_ORIGIN` thành URL HTTPS và dùng database riêng cho Preview. Chạy migration trên database đích trước khi cho phép ghi dữ liệu.
+
+## Tài liệu
+
+- [Thiết kế hệ thống và tài liệu dự án](docs/README.md)
+- [Tài liệu API và Swagger](docs/api/README.md)
+- [Quản lý migration](server/persistence/migrations/README.md)
+- [Hướng dẫn kiểm thử](docs/development/testing.md)

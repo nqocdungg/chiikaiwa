@@ -164,6 +164,7 @@ async function findReadableHiddenVersion(db, identity, item, session) {
  * @param {Identity} identity
  * @param {ObjectId[]} knowledgeIds
  * @param {ReadonlyMap<string, StudyPosition>} positions
+ * @param {import('mongoose').mongo.Document[]} source
  * @param {ClientSession} [session]
  */
 async function readKnowledgeCards(
@@ -171,6 +172,7 @@ async function readKnowledgeCards(
   identity,
   knowledgeIds,
   positions,
+  source,
   session,
 ) {
   if (!knowledgeIds.length) return [];
@@ -186,16 +188,21 @@ async function readKnowledgeCards(
       { session },
     )
     .toArray();
-  const versions = await findContentVersionsByIds(
-    db,
-    items
-      .filter((item) => item.status === 'published')
-      .map((item) => item.publishedVersionId),
-    { session },
-  );
   const byVersionId = new Map(
-    versions.map((version) => [String(version._id), version]),
+    source.map((version) => [String(version._id), version]),
   );
+  const missing = items
+    .filter(
+      (item) =>
+        item.status === 'published' &&
+        !byVersionId.has(String(item.publishedVersionId)),
+    )
+    .map((item) => item.publishedVersionId);
+  if (missing.length) {
+    const versions = await findContentVersionsByIds(db, missing, { session });
+    for (const version of versions)
+      byVersionId.set(String(version._id), version);
+  }
   /** @type {StudyCard[]} */
   const cards = [];
   for (const item of items) {
@@ -329,6 +336,7 @@ export async function resolveStudySet(db, identity, scope, now, session) {
     identity,
     knowledgeIds,
     positions,
+    source,
     session,
   );
   return {

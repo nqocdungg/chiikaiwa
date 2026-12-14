@@ -29,7 +29,7 @@ function landmarkKey(topic, index) {
   return JSON.stringify([index, topic.id, topic.versionId]);
 }
 
-/** @param {{topics: Topic[], selectedId?: string, visitedId?: string, page: number, total: number, filterScope: string, motion: boolean, canvasRef: import('react').RefObject<HTMLDivElement|null>, onSelect: (id: string) => void, onPage: (page: number) => void, children: import('react').ReactNode}} props */
+/** @param {{topics: Topic[], selectedId?: string, visitedId?: string, page: number, total: number, filterScope: string, motion: boolean, onSelect: (id: string) => void, onPage: (page: number) => void, children: import('react').ReactNode}} props */
 export function IslandScene({
   topics,
   selectedId,
@@ -38,14 +38,13 @@ export function IslandScene({
   total,
   filterScope,
   motion,
-  canvasRef,
   onSelect,
   onPage,
   children,
 }) {
   return (
     <div className="ck-topic-map">
-      <div className="ck-topic-map__canvas" ref={canvasRef}>
+      <div className="ck-topic-map__canvas">
         <AssetImage
           className="ck-topic-map__terrain"
           assetId={islandTemplate.terrainId}
@@ -72,7 +71,6 @@ export function IslandScene({
           onSelect={onSelect}
         />
         {children}
-        <div className="ck-topic-portal" aria-hidden="true" />
       </div>
       {total > 0 && (
         <IslandPagination page={page} total={total} onChange={onPage} />
@@ -195,7 +193,7 @@ function IslandLandmark({ item, active, visited, onSelect, onExit }) {
         [
           resume
             ? { opacity, transform }
-            : { opacity: 0, transform: 'translateY(9px) scale(.74)' },
+            : { opacity: 0.7, transform: 'scale(.97)' },
           {
             opacity: 1,
             transform: 'translateY(-2px) scale(1.025)',
@@ -204,8 +202,7 @@ function IslandLandmark({ item, active, visited, onSelect, onExit }) {
           { opacity: 1, transform: 'translateY(0) scale(1)' },
         ],
         {
-          duration: resume || quick ? 240 : 330,
-          delay: resume ? 0 : quick ? 45 + slot * 12 : 110 + slot * 24,
+          duration: resume || quick ? 140 : 180,
           easing: 'cubic-bezier(.22, 1, .36, 1)',
           fill: 'backwards',
         },
@@ -220,7 +217,6 @@ function IslandLandmark({ item, active, visited, onSelect, onExit }) {
         ],
         {
           duration: quick ? 105 : 145,
-          delay: slot * (quick ? 4 : 10),
           easing: 'ease-in',
           fill: 'both',
         },
@@ -231,7 +227,7 @@ function IslandLandmark({ item, active, visited, onSelect, onExit }) {
         () => {},
       );
     }
-  }, [item, onExit, phase, quick, retarget, slot]);
+  }, [item, onExit, phase, quick, retarget]);
 
   return (
     <li

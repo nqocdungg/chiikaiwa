@@ -1,0 +1,11 @@
+FROM node:24-bookworm-slim
+
+WORKDIR /app
+RUN npm install --global npm@11.21.1
+COPY package.json package-lock.json .npmrc ./
+COPY client/package.json client/
+COPY server/package.json server/
+RUN chown node:node /app /app/client /app/server
+
+USER node
+RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 npm ci --maxsockets=8 --no-fund
