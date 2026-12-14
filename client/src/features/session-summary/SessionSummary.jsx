@@ -84,6 +84,10 @@ export function SessionSummary({
 
   const { session, drawnCards, personal } = summary;
   const members = session.members ?? [];
+  const leaver =
+    session.endReason === 'left' && session.leftByActorKey
+      ? members.find((member) => member.actorKey === session.leftByActorKey)
+      : null;
   const deckVersionId = session.deckVersionId;
   const sessionId = propSessionId ?? '';
   const hasPractice = drawnCards.length > 0;
@@ -112,9 +116,11 @@ export function SessionSummary({
             おつかれさま！
           </p>
           <h1>
-            {hasPractice
-              ? 'Một cuộc trò chuyện thật vui!'
-              : 'Buổi luyện đã kết thúc'}
+            {leaver
+              ? `${leaver.displayName} đã rời phòng`
+              : hasPractice
+                ? 'Một cuộc trò chuyện thật vui!'
+                : 'Buổi luyện đã kết thúc'}
           </h1>
           <p>
             {hasPractice

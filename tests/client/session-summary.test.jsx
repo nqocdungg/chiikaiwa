@@ -307,3 +307,22 @@ it('uses the topic quiz UI from summary, preserves the session on restart, and r
     expect.anything(),
   );
 });
+
+it('names the member who left on the summary screen', () => {
+  openSummary(undefined, {
+    summary: {
+      session: {
+        members: [{ actorKey: 'user:b', displayName: 'Bình' }],
+        activeDurationMs: 0,
+        endReason: 'left',
+        leftByActorKey: 'user:b',
+      },
+      drawnCards: [],
+      personal: { sessionId, noteVersion: 0, version: 0 },
+      savedSources: [],
+    },
+  });
+  expect(
+    screen.getByRole('heading', { name: 'Bình đã rời phòng' }),
+  ).toBeDefined();
+});

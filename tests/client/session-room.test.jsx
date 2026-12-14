@@ -1087,7 +1087,7 @@ describe('Connected room UI', () => {
     unmount();
     expect(globalThis.document.body.style.overflow).toBe(overflow);
   });
-  it('shows SDK reconnecting for both members even when remote participants are cached', () => {
+  it('shows only local reconnection when remote participants are cached', () => {
     const media = fakeMedia();
     media.room.state = ConnectionState.Reconnecting;
     media.room.remoteParticipants.set('user:b', media.room.localParticipant);
@@ -1095,7 +1095,8 @@ describe('Connected room UI', () => {
       media: /** @type {any} */ (media),
       session: { ...preparing, status: 'reconnecting' },
     });
-    expect(screen.getAllByText('Đang kết nối lại')).toHaveLength(2);
+    expect(screen.getByText('Bạn đang kết nối lại')).toBeDefined();
+    expect(screen.queryByText('Đang chờ An Nhiên kết nối lại')).toBeNull();
     expect(screen.queryByText('Đã kết nối')).toBeNull();
   });
   it('hides connection recovery notice after the server ends the session', () => {
@@ -1112,15 +1113,26 @@ describe('Connected room UI', () => {
       screen.queryByRole('dialog', { name: 'Sẵn sàng vào phòng?' }),
     ).toBeNull();
   });
-  it('removes the remote tile after the participant disappears from LiveKit', () => {
-    renderRoom({
+  it('keeps the remote tile and waits for server confirmation before showing recovery', () => {
+    const { props, rerender } = renderRoom({
       media: /** @type {any} */ (fakeMedia()),
       session: { ...preparing, status: 'active' },
     });
     expect(screen.getByRole('region', { name: 'Video của bạn' })).toBeDefined();
     expect(
-      screen.queryByRole('region', { name: 'Video của An Nhiên' }),
-    ).toBeNull();
+      screen.getByRole('region', { name: 'Video của An Nhiên' }),
+    ).toBeDefined();
+    expect(screen.queryByText('Đang chờ An Nhiên kết nối lại')).toBeNull();
+    rerender(
+      <KaiwaRoom
+        {...props}
+        live={{
+          ...props.live,
+          session: { ...preparing, status: 'reconnecting' },
+        }}
+      />,
+    );
+    expect(screen.getByText('Đang chờ An Nhiên kết nối lại')).toBeDefined();
   });
   it('does not show deck selection heading or countdown when Session already has a card', () => {
     renderRoom({

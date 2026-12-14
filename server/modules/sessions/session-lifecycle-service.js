@@ -13,8 +13,8 @@ import { mediaUnavailable, sessionVersionConflict } from './sessions-errors.js';
 
 const { ObjectId } = mongoose.Types;
 
-/** @param {any} doc @param {Date} at @param {string} reason @param {import('mongoose').ClientSession} session */
-export async function endSession(doc, at, reason, session) {
+/** @param {any} doc @param {Date} at @param {string} reason @param {import('mongoose').ClientSession} session @param {string} [leftByActorKey] */
+export async function endSession(doc, at, reason, session, leftByActorKey) {
   if (doc.status === 'ended') return doc;
   const db = await connectDatabase();
   const updated = await db.collection('practice_sessions').findOneAndUpdate(
@@ -24,6 +24,7 @@ export async function endSession(doc, at, reason, session) {
         status: 'ended',
         endedAt: at,
         endReason: reason,
+        ...(leftByActorKey && { leftByActorKey }),
         ...sessionClocks(doc, at),
         'mediaCleanup.state': 'pending',
         updatedAt: at,
