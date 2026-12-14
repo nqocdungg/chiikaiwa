@@ -22,7 +22,8 @@ export class TopicQuizMemory {
     this.indices[id] = index;
   }
 }
-/** @typedef {{items: import('./topic-study-api.js').StudyCard[], index: number, hasMore: boolean}} FlashcardSnapshot */
+/** @typedef {{total:number, new:number, learning:number, due:number}} CardSummary */
+/** @typedef {{items: import('./topic-study-api.js').StudyCard[], index: number, hasMore: boolean, summary?: CardSummary}} FlashcardSnapshot */
 /** @typedef {{topic?: import('./library-api.js').TopicDetail, quiz: TopicQuizMemory, setQuizLocked: (locked: boolean)=>void, flashcards?: FlashcardSnapshot, rememberCards?: (snapshot: FlashcardSnapshot)=>void}} TopicStudyContextValue */
 export const TopicStudyContext = createContext(
   /** @type {TopicStudyContextValue} */ ({

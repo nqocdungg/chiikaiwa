@@ -4093,6 +4093,16 @@ components:
           additionalProperties: false
           required: [items, nextCursor]
           properties:
+            summary:
+              type: object
+              description: Thống kê toàn bộ thẻ thuộc phạm vi và chế độ đã chọn, chỉ trả ở trang đầu khi còn trang tiếp theo. learning gồm cả học lại, due chỉ gồm thẻ review đã đến hạn.
+              additionalProperties: false
+              required: [total, new, learning, due]
+              properties:
+                total: { type: integer, minimum: 0 }
+                new: { type: integer, minimum: 0 }
+                learning: { type: integer, minimum: 0 }
+                due: { type: integer, minimum: 0 }
             nextCursor:
               type: [string, 'null']
             items:

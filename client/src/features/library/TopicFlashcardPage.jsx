@@ -105,16 +105,32 @@ export function StudyPage() {
   );
 }
 
+/** @typedef {import('./topic-study-context.js').CardSummary} CardSummary */
+
+/** @param {CardSummary} counts @param {StudyCard['progress']} progress @param {number} now @param {number} delta */
+function countProgress(counts, progress, now, delta) {
+  if (progress?.state === 'new') counts.new += delta;
+  else if (progress?.state === 'learning' || progress?.state === 'relearning')
+    counts.learning += delta;
+  else if (
+    progress?.state === 'review' &&
+    progress.dueAt &&
+    Date.parse(progress.dueAt) <= now
+  )
+    counts.due += delta;
+}
+
 /** @param {{scope: StudyScope, mode: 'all'|'due', versionId?: string}} props */
 function StudyFlashcards({ scope, mode, versionId = '' }) {
   const { flashcards, rememberCards } = useContext(TopicStudyContext);
   const [previous] = useState(() =>
     scope.type === 'topic' ? flashcards : undefined,
   );
+  const [summary, setSummary] = useState(previous?.summary);
   const load = useCallback(
     /** @param {string|null} cursor @param {AbortSignal} signal */
     (cursor, signal) =>
-      /** @type {Promise<import('./library-api.js').Page<StudyCard>>} */ (
+      /** @type {Promise<import('./library-api.js').Page<StudyCard> & {summary?:CardSummary}>} */ (
         postTopicStudy(
           '/study/cards/query',
           {
@@ -135,9 +151,17 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
     }),
     [load],
   );
-  const cards = useLibraryPage(
-    scope.type === 'topic' && !previous ? load : loadAll,
+  const loadPage = useCallback(
+    /** @param {string|null} cursor @param {AbortSignal} signal */
+    async (cursor, signal) => {
+      const page = await load(cursor, signal);
+      signal.throwIfAborted();
+      if (!cursor) setSummary(page.summary);
+      return page;
+    },
+    [load],
   );
+  const cards = useLibraryPage(previous ? loadAll : loadPage);
   const { pending, error, more } = cards;
   const preview = pending && !cards.data ? previous : undefined;
   const items = cards.data ?? preview?.items;
@@ -184,8 +208,16 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
   const card = items?.[index];
   useEffect(() => {
     if (items?.length && rememberCards)
-      rememberCards({ items, index, hasMore });
-  }, [items, index, hasMore, rememberCards]);
+      rememberCards({ items, index, hasMore, summary });
+  }, [items, index, hasMore, summary, rememberCards]);
+
+  const counts = useMemo(() => {
+    if (hasMore) return summary;
+    const result = { total: items?.length ?? 0, new: 0, learning: 0, due: 0 };
+    for (const item of items ?? [])
+      countProgress(result, item.progress, now, 1);
+    return result;
+  }, [items, hasMore, summary, now]);
 
   return (
     <LibraryStatus
@@ -212,33 +244,25 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
           versionId={versionId}
           scope={scope}
           position={index + 1}
-          total={items?.length ?? 0}
-          hasMore={hasMore}
-          counts={(items ?? []).reduce(
-            (counts, item) => {
-              const state = item.progress?.state;
-              if (state === 'new') counts[0]++;
-              else if (state === 'learning' || state === 'relearning')
-                counts[1]++;
-              else if (
-                state === 'review' &&
-                item.progress?.dueAt &&
-                Date.parse(item.progress.dueAt) <= now
-              )
-                counts[2]++;
-              return counts;
-            },
-            [0, 0, 0],
-          )}
+          total={counts?.total}
+          counts={
+            counts ? [counts.new, counts.learning, counts.due] : undefined
+          }
           onPrevious={index > 0 ? () => setIndex(index - 1) : undefined}
-          onReviewed={(progress) =>
+          onReviewed={(progress) => {
+            if (hasMore && summary) {
+              const updated = { ...summary };
+              countProgress(updated, card.progress, now, -1);
+              countProgress(updated, progress, now, 1);
+              setSummary(updated);
+            }
             cards.setData(
               (current) =>
                 (current ?? items)?.map((item) =>
                   item.cardKey === card.cardKey ? { ...item, progress } : item,
                 ) ?? [],
-            )
-          }
+            );
+          }}
           onStale={cards.reload}
           onNext={() => setIndex(index + 1)}
         />
@@ -266,7 +290,7 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
   );
 }
 
-/** @param {{card: StudyCard, scope: StudyScope, sourceKnowledge?: import('./library-api.js').Knowledge, sourceError: boolean, reloadSource: ()=>void, versionId: string, position: number, total: number, hasMore: boolean, counts: number[], onPrevious?: () => void, onReviewed: (progress: StudyCard['progress']) => void, onNext: () => void, onStale: () => void}} props */
+/** @param {{card: StudyCard, scope: StudyScope, sourceKnowledge?: import('./library-api.js').Knowledge, sourceError: boolean, reloadSource: ()=>void, versionId: string, position: number, total?: number, counts?: number[], onPrevious?: () => void, onReviewed: (progress: StudyCard['progress']) => void, onNext: () => void, onStale: () => void}} props */
 function Flashcard({
   card,
   scope,
@@ -276,7 +300,6 @@ function Flashcard({
   versionId,
   position,
   total,
-  hasMore,
   counts,
   onPrevious,
   onReviewed,
@@ -421,11 +444,10 @@ function Flashcard({
         <div className="ck-flashcard-progress">
           <AssetImage assetId="sticker_study_flashcard" />
           <strong>
-            Thẻ {position} / {total}
-            {hasMore && '+'}
+            Thẻ {position} / {total ?? '…'}
           </strong>
           <progress
-            value={hasMore ? undefined : position}
+            value={total ? position : undefined}
             max={total}
             aria-label="Tiến độ thẻ"
           />
@@ -554,11 +576,10 @@ function Flashcard({
                 key={label}
                 tabIndex={0}
                 className={'ck-flashcard-count ck-flashcard-count--' + i}
-                aria-label={label + ': ' + counts[i] + (hasMore ? '+' : '')}
+                aria-label={label + ': ' + (counts?.[i] ?? '…')}
               >
                 <i aria-hidden="true" />
-                {counts[i]}
-                {hasMore && '+'}
+                {counts?.[i] ?? '…'}
                 <span role="tooltip">{label}</span>
               </span>
             ))}

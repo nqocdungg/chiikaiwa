@@ -962,6 +962,13 @@ describe('BE-014 study-card service', () => {
       mode: 'due',
       limit: 2,
     });
+    expect(first.summary).toEqual({ total: 3, new: 1, learning: 0, due: 2 });
+    const partial = await queryStudyCards(db, {
+      ...input,
+      mode: 'all',
+      limit: 1,
+    });
+    expect(partial.summary).toEqual({ total: 4, new: 1, learning: 0, due: 2 });
     expect(first.items.map((card) => card.cardKey)).toEqual([
       cards[1].cardKey,
       cards[0].cardKey,
@@ -1008,6 +1015,31 @@ describe('BE-014 study-card service', () => {
     expect(all.items.map((card) => card.cardKey)).toEqual(
       [cards[1], cards[0], cards[3], cards[2]].map((card) => card.cardKey),
     );
+  });
+
+  it('counts learning and relearning beyond the first page, only once', async () => {
+    for (const [index, state] of ['learning', 'relearning'].entries()) {
+      const { insertedId } = await seedProgress(
+        cards[index].cardKey,
+        now.toISOString(),
+      );
+      await db
+        .collection('card_progress')
+        .updateOne({ _id: insertedId }, { $set: { state } });
+    }
+    const first = await queryStudyCards(db, {
+      ...input,
+      mode: 'all',
+      limit: 1,
+    });
+    expect(first.summary).toEqual({ total: 4, new: 2, learning: 2, due: 0 });
+    const next = await queryStudyCards(db, {
+      ...input,
+      mode: 'all',
+      limit: 1,
+      cursor: first.nextCursor ?? undefined,
+    });
+    expect(next).not.toHaveProperty('summary');
   });
 
   it('binds the shown revision and shared progress to claims without writing study data (DB-T11)', async () => {
