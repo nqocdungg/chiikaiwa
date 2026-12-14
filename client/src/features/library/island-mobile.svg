@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 450" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#caf3f7"/><stop offset="1" stop-color="#a8dcfa"/>
+    </linearGradient>
+    <linearGradient id="grass" x2="0" y2="1">
+      <stop stop-color="#d9edab"/><stop offset="1" stop-color="#cbe69b"/>
+    </linearGradient>
+    <path id="shore" d="M12 149Q15 96 70 83Q94 66 137 77Q184 63 228 74Q327 48 348 141Q362 170 340 202Q366 249 339 282Q347 311 307 333Q283 369 234 359Q198 384 155 371Q117 383 93 358Q47 362 33 320Q1 308 16 265Q-6 239 14 200Q-4 168 12 149Z"/>
+    <path id="cloud" d="M3 20Q-2 9 10 10C13 -4 29 -1 31 9Q44 8 42 20Q38 25 27 22Q20 27 12 22Q6 25 3 20Z" fill="#fffaf6" stroke="#f9bfd1" stroke-width="1.7"/>
+    <path id="shrub" d="M0 13C-2 5 6 4 8 9Q9 0 15 1Q23 1 22 9Q28 3 31 11Q33 17 20 16L6 16Q0 16 0 13" fill="#aad17d"/>
+    <g id="flower">
+      <path d="M0 10Q-9 9 -8 3Q-1 3 0 10Q2 1 9 3Q9 9 0 10" fill="#8aba65"/>
+      <circle r="5" fill="#ffafbd"/><circle r="2" fill="#fff4aa"/>
+    </g>
+    <path id="wave" d="M0 0Q5 5 10 0Q15 5 20 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </defs>
+  <use href="#cloud" x="30" y="23"/><use href="#cloud" x="290" y="12"/>
+  <path fill="#91c6ee" d="M98 97L167 13Q179 -3 192 13L261 97Z"/>
+  <path fill="#fff" d="M146 39L167 13Q179 -3 192 13L212 38Q206 43 198 36Q193 29 187 40Q179 52 171 38Q165 29 159 38Q153 44 146 39"/>
+  <path fill="#b1d587" d="M27 127Q39 49 86 65Q120 15 164 83Q196 36 228 63Q281 12 328 116Z"/>
+  <path fill="url(#sea)" d="M12 248Q-5 214 32 174L322 172Q365 213 347 252Q366 275 351 316Q369 337 344 379Q345 414 296 422Q263 446 224 434Q182 456 128 437Q79 451 49 420Q10 410 11 373Q-6 338 9 310Q-5 273 12 248"/>
+  <use href="#shore" y="12" fill="#f6d29f"/>
+  <use href="#shore" y="6" fill="#ffe3b8"/>
+  <use href="#shore" fill="url(#grass)"/>
+  <path d="M100 125C144 178 199 103 260 123M102 136Q73 175 106 233C135 262 124 288 180 342C244 300 208 291 258 232Q285 188 255 137M101 238Q166 184 258 232" fill="none" stroke="#fff0cc" stroke-width="13" stroke-linejoin="round"/>
+  <use href="#shrub" x="146" y="173"/><use href="#shrub" x="223" y="312"/>
+  <use href="#shrub" x="43" y="275"/><use href="#shrub" x="289" y="152"/>
+  <use href="#flower" x="35" y="179"/><use href="#flower" x="321" y="177"/>
+  <use href="#flower" x="75" y="317"/><use href="#flower" x="291" y="302"/>
+  <use href="#wave" x="17" y="366"/><use href="#wave" x="90" y="385"/><use href="#wave" x="245" y="390"/><use href="#wave" x="310" y="372"/>
+</svg>

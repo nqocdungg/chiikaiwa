@@ -58,7 +58,9 @@ export function ParticipantVideo({
         <div className="ck-participant-labels">
           <strong title={name}>{name}</strong>
           {paused && (
-            <small className="ck-status--warning">Đang kết nối lại</small>
+            <small className="ck-status--warning">
+              {self ? 'Bạn đang kết nối lại' : `Đang chờ ${name} kết nối lại`}
+            </small>
           )}
           {!paused && self && <small>Bạn</small>}
           {isSpeaking && <span className="ck-sr-only">Đang nói</span>}

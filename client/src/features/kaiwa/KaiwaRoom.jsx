@@ -521,13 +521,11 @@ export function KaiwaRoom({
               <span>{screenShare.error || screenShare.status}</span>
             </div>
           )}
-          {paused && (
+          {!live && paused && (
             <div className="ck-recovery" role="status">
               <Icon name="clock" size={17} />
               <span>
-                {live
-                  ? `Đang chờ phục hồi kết nối${live.session?.reconnectUntil ? ` · Hạn ${new Date(live.session.reconnectUntil).toLocaleTimeString('vi-VN')}` : ''}. Thao tác chung tạm dừng.`
-                  : 'Chờ Haru kết nối lại · Còn 04:32 (mẫu). Thao tác chung tạm dừng.'}
+                Chờ Haru kết nối lại · Còn 04:32 (mẫu). Thao tác chung tạm dừng.
               </span>
             </div>
           )}
@@ -539,23 +537,25 @@ export function KaiwaRoom({
               className="ck-participants ck-scroll-region"
               aria-label="Hai người luyện"
             >
-              {(!live || remote) && (
-                <ParticipantVideo
-                  name={partnerName || 'Người kia'}
-                  self={false}
-                  camera={live ? !!remote?.isCameraEnabled : false}
-                  paused={live ? !connected || !remote : paused}
-                  videoTrack={
-                    remote?.getTrackPublication(Track.Source.Camera)?.videoTrack
-                  }
-                  audioTrack={
-                    remote?.getTrackPublication(Track.Source.Microphone)
-                      ?.audioTrack
-                  }
-                  microphone={!!remote?.isMicrophoneEnabled}
-                  speaking={remote?.isSpeaking}
-                />
-              )}
+              <ParticipantVideo
+                name={partnerName || 'Người kia'}
+                self={false}
+                camera={live ? !!remote?.isCameraEnabled : false}
+                paused={
+                  live
+                    ? connected && !remote && stage === 'reconnecting'
+                    : paused
+                }
+                videoTrack={
+                  remote?.getTrackPublication(Track.Source.Camera)?.videoTrack
+                }
+                audioTrack={
+                  remote?.getTrackPublication(Track.Source.Microphone)
+                    ?.audioTrack
+                }
+                microphone={!!remote?.isMicrophoneEnabled}
+                speaking={remote?.isSpeaking}
+              />
               <ParticipantVideo
                 name={live ? (selfMember?.displayName ?? 'Bạn') : 'Minh Anh'}
                 self

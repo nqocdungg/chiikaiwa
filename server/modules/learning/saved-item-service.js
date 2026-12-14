@@ -3,8 +3,8 @@ import { AppError } from '../../middleware/http-error.js';
 import { connectDatabase } from '../../persistence/database.js';
 import { toKnowledgeItemDto } from '../content/content-dto.js';
 import {
-  findContentItemById,
-  findContentVersionById,
+  contentItemsCollection,
+  findContentVersionsByIds,
 } from '../content/content-repository.js';
 import {
   assertDeckVersionSourceAccess,
@@ -58,10 +58,17 @@ async function resolveSaveSource(db, identity, input, session, guest) {
       (sessionId && !guest.sessionId.equals(sessionId)))
   )
     throw notFound();
-  const deck = await findContentVersionById(db, deckVersionId, { session });
-  const knowledge = await findContentVersionById(db, knowledgeVersionId, {
-    session,
-  });
+  const versions = await findContentVersionsByIds(
+    db,
+    [
+      deckVersionId,
+      knowledgeVersionId,
+      ...(scenarioVersionId ? [scenarioVersionId] : []),
+    ],
+    { session },
+  );
+  const deck = versions.find((row) => deckVersionId.equals(row._id));
+  const knowledge = versions.find((row) => knowledgeVersionId.equals(row._id));
   if (
     deck?.kind !== 'deck' ||
     knowledge?.kind !== 'knowledge' ||
@@ -69,10 +76,13 @@ async function resolveSaveSource(db, identity, input, session, guest) {
   )
     throw notFound();
 
-  const deckItem = await findContentItemById(db, deck.contentId, { session });
-  const knowledgeItem = await findContentItemById(db, knowledge.contentId, {
-    session,
-  });
+  const parents = await contentItemsCollection(db)
+    .find({ _id: { $in: [deck.contentId, knowledge.contentId] } }, { session })
+    .toArray();
+  const deckItem = parents.find((row) => row._id.equals(deck.contentId));
+  const knowledgeItem = parents.find((row) =>
+    row._id.equals(knowledge.contentId),
+  );
   if (
     deckItem?.kind !== 'deck' ||
     knowledgeItem?.kind !== 'knowledge' ||
@@ -104,9 +114,7 @@ async function resolveSaveSource(db, identity, input, session, guest) {
         { session },
       ));
     if (!card) throw notFound();
-    const scenario = await findContentVersionById(db, scenarioVersionId, {
-      session,
-    });
+    const scenario = versions.find((row) => scenarioVersionId.equals(row._id));
     if (
       scenario?.kind !== 'scenario' ||
       !includesId(scenario.payload?.knowledgeVersionIds, knowledgeVersionId)
@@ -135,13 +143,14 @@ async function resolveSaveSource(db, identity, input, session, guest) {
       );
     }
   }
-  return {
+  const source = {
     knowledgeId: /** @type {ObjectId} */ (knowledge.contentId),
     knowledgeVersionId,
     deckVersionId,
     ...(sessionId && scenarioVersionId && { sessionId, scenarioVersionId }),
     purgeAt: guest?.purgeAt,
   };
+  return { source, knowledge, knowledgeItem };
 }
 
 /** @template T @param {() => Promise<T>} work */
@@ -155,43 +164,110 @@ async function requireSource(work) {
   }
 }
 
-/** @param {Db} db @param {SavedItem} item @param {Awaited<ReturnType<typeof guestAccess>>} guest @param {Transaction} [session] */
-async function toSavedItemDto(db, item, guest, session) {
-  const parent = await findContentItemById(db, item.knowledgeId, { session });
-  if (
-    parent?.kind !== 'knowledge' ||
-    !['published', 'hidden'].includes(parent.status)
-  )
-    return null;
-  const filter = { kind: 'knowledge', contentId: item.knowledgeId };
-  let version;
-  if (guest || parent.status === 'hidden') {
+/**
+ * Resolve one owner's items together, preserving the order of the saved list.
+ * @param {Db} db
+ * @param {SavedItem[]} rows
+ * @param {Awaited<ReturnType<typeof guestAccess>>} guest
+ * @param {Transaction} [session]
+ */
+async function savedItemDtos(db, rows, guest, session) {
+  const parents = await contentItemsCollection(db)
+    .find(
+      {
+        _id: { $in: rows.map((row) => row.knowledgeId) },
+        kind: 'knowledge',
+        status: { $in: ['published', 'hidden'] },
+      },
+      { session, projection: { status: 1, publishedVersionId: 1 } },
+    )
+    .toArray();
+  const byId = new Map(parents.map((parent) => [String(parent._id), parent]));
+  /** @type {Map<string, ObjectId[]>} */
+  const candidates = new Map();
+  const restricted = [];
+  for (const row of rows) {
+    const parent = byId.get(String(row.knowledgeId));
+    if (!parent) continue;
+    if (guest || parent.status === 'hidden') {
+      restricted.push(row._id);
+      candidates.set(String(row._id), []);
+    } else if (parent.publishedVersionId) {
+      candidates.set(String(row._id), [parent.publishedVersionId]);
+    }
+  }
+  if (restricted.length) {
     const sources = await SavedSource.find({
-      ownerKey: item.ownerKey,
-      savedItemId: item._id,
+      ownerKey: rows[0].ownerKey,
+      savedItemId: { $in: restricted },
       ...(guest && { deckVersionId: guest.deckVersionId }),
     })
-      .select('knowledgeVersionId')
+      .select('savedItemId knowledgeVersionId')
       .session(session ?? null)
       .lean();
-    version = await db.collection('content_versions').findOne(
-      {
-        ...filter,
-        _id: { $in: sources.map((source) => source.knowledgeVersionId) },
-      },
-      { session, sort: { revision: -1 } },
-    );
-  } else if (parent.publishedVersionId) {
-    version = await db
-      .collection('content_versions')
-      .findOne({ ...filter, _id: parent.publishedVersionId }, { session });
+    for (const source of sources) {
+      candidates
+        .get(String(source.savedItemId))
+        ?.push(source.knowledgeVersionId);
+    }
   }
-  if (!version) return null;
+
+  const ids = [...candidates.values()].flat();
+  const versions = ids.length
+    ? await findContentVersionsByIds(db, ids, { session })
+    : [];
+  const byVersion = new Map(
+    versions.map((version) => [String(version._id), version]),
+  );
+  return rows.flatMap((row) => {
+    const id = String(row._id);
+    let latest;
+    for (const candidate of candidates.get(id) ?? []) {
+      const version = byVersion.get(String(candidate));
+      if (
+        version?.kind !== 'knowledge' ||
+        !row.knowledgeId.equals(version.contentId)
+      )
+        continue;
+      if (!latest || version.revision > latest.revision) latest = version;
+    }
+    if (!latest) return [];
+    return [savedDto(row, latest)];
+  });
+}
+
+/** @param {SavedItem} row @param {Parameters<typeof toKnowledgeItemDto>[0]} version */
+function savedDto(row, version) {
   return {
-    id: String(item._id),
+    id: String(row._id),
     knowledge: toKnowledgeItemDto(version),
-    savedAt: item.savedAt.toISOString(),
-    version: item.version,
+    savedAt: row.savedAt.toISOString(),
+    version: row.version,
+  };
+}
+
+/** @param {Db} db @param {SavedItem} item @param {Awaited<ReturnType<typeof resolveSaveSource>>} checked @param {Awaited<ReturnType<typeof guestAccess>>} guest @param {Transaction} session */
+async function savedWriteResult(db, item, checked, guest, session) {
+  if (!item.knowledgeId.equals(checked.source.knowledgeId)) throw notFound();
+  // A deck can still reference an older revision. Only reuse the current published version.
+  if (
+    !guest &&
+    checked.knowledgeItem.status === 'published' &&
+    checked.source.knowledgeVersionId.equals(
+      checked.knowledgeItem.publishedVersionId,
+    )
+  ) {
+    return savedDto(item, checked.knowledge);
+  }
+  const [value] = await savedItemDtos(db, [item], guest, session);
+  if (!value) throw notFound();
+  return value;
+}
+
+/** @param {'savedAt'|'createdAt'} field @param {Date} date @param {ObjectId} id */
+function olderThan(field, date, id) {
+  return {
+    $or: [{ [field]: { $lt: date } }, { [field]: date, _id: { $lt: id } }],
   };
 }
 
@@ -210,12 +286,7 @@ function pageFilter({ cursor }, context, field) {
     ) {
       const date = new Date(decoded.date);
       if (date.toISOString() === decoded.date) {
-        return {
-          $or: [
-            { [field]: { $lt: date } },
-            { [field]: date, _id: { $lt: new ObjectId(decoded.id) } },
-          ],
-        };
+        return olderThan(field, date, new ObjectId(decoded.id));
       }
     }
   } catch {
@@ -228,11 +299,11 @@ function pageFilter({ cursor }, context, field) {
   });
 }
 
-/** @param {string} context @param {{_id: ObjectId}} row @param {Date} date */
-function nextCursor(context, row, date) {
-  return Buffer.from(
-    JSON.stringify({ context, date: date.toISOString(), id: String(row._id) }),
-  ).toString('base64url');
+/** @param {string} context @param {string} id @param {string} date */
+function nextCursor(context, id, date) {
+  return Buffer.from(JSON.stringify({ context, date, id })).toString(
+    'base64url',
+  );
 }
 
 /** @param {Identity} identity @param {PageInput & {sessionId?: string}} page */
@@ -261,19 +332,27 @@ export async function readSavedItems(identity, page) {
     page.sessionId || guest
       ? await SavedSource.distinct('savedItemId', sourceFilter)
       : null;
-  const rows = listSavedItems(ownerKey)
-    .find({ ...filter, ...(ids && { _id: { $in: ids } }) })
-    .cursor();
   const items = [];
-  let cursor = null;
-  for await (const row of rows) {
-    const dto = await toSavedItemDto(db, row, guest);
-    if (!dto) continue;
-    if (items.length === page.size) {
-      return { items, nextCursor: cursor };
+  let after = filter;
+  const batchSize = page.size + 1;
+  while (true) {
+    const rows = await listSavedItems(ownerKey)
+      .find({ ...after, ...(ids && { _id: { $in: ids } }) })
+      .limit(batchSize);
+    if (!rows.length) break;
+    const dtos = await savedItemDtos(db, rows, guest);
+    items.push(...dtos);
+    if (items.length > page.size) {
+      const last = items[page.size - 1];
+      return {
+        items: items.slice(0, page.size),
+        nextCursor: nextCursor(context, last.id, last.savedAt),
+      };
     }
-    items.push(dto);
-    cursor = nextCursor(context, row, row.savedAt);
+    if (rows.length < batchSize) break;
+    // Scan past unavailable rows, but expose only the last returned item as cursor.
+    const last = rows[rows.length - 1];
+    after = olderThan('savedAt', last.savedAt, last._id);
   }
   return { items, nextCursor: null };
 }
@@ -314,7 +393,9 @@ export async function readSavedSources(identity, id, page) {
       createdAt: row.createdAt.toISOString(),
     })),
     nextCursor:
-      hasMore && last ? nextCursor(context, last, last.createdAt) : null,
+      hasMore && last
+        ? nextCursor(context, String(last._id), last.createdAt.toISOString())
+        : null,
   };
 }
 
@@ -348,30 +429,32 @@ export async function upsertSavedItem(write, input) {
       guest = await guestAccess(db, current, session, !replay);
     },
     execute: async ({ session }) => {
-      const source = await resolveSaveSource(
+      const checked = await resolveSaveSource(
         db,
         current,
         input,
         session,
         guest,
       );
-      const item = await saveKnowledge(ownerKey, source, session);
-      const value = await toSavedItemDto(db, item, guest, session);
-      if (!value) throw notFound();
+      const item = await saveKnowledge(ownerKey, checked.source, session);
+      const value = await savedWriteResult(db, item, checked, guest, session);
       return { resultRef: String(item._id), value };
     },
     replay: async ({ receipt, session }) => {
-      await resolveSaveSource(db, current, input, session, guest);
+      const checked = await resolveSaveSource(
+        db,
+        current,
+        input,
+        session,
+        guest,
+      );
       if (!receipt.resultRef) throw notFound();
       const item = await findSavedItem(
         ownerKey,
         new ObjectId(receipt.resultRef),
       ).session(session);
-      const value = item?.isSaved
-        ? await toSavedItemDto(db, item, guest, session)
-        : null;
-      if (!value) throw notFound();
-      return value;
+      if (!item?.isSaved) throw notFound();
+      return savedWriteResult(db, item, checked, guest, session);
     },
   });
 }
