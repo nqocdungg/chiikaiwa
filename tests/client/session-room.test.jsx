@@ -1096,6 +1096,7 @@ describe('Connected room UI', () => {
       session: { ...preparing, status: 'reconnecting' },
     });
     expect(screen.getByText('Bạn đang kết nối lại')).toBeDefined();
+    expect(screen.queryByText(/Thao tác chung tạm dừng/u)).toBeNull();
     expect(screen.queryByText('Đang chờ An Nhiên kết nối lại')).toBeNull();
     expect(screen.queryByText('Đã kết nối')).toBeNull();
   });
@@ -1133,6 +1134,7 @@ describe('Connected room UI', () => {
       />,
     );
     expect(screen.getByText('Đang chờ An Nhiên kết nối lại')).toBeDefined();
+    expect(screen.queryByText(/Thao tác chung tạm dừng/u)).toBeNull();
   });
   it('does not show deck selection heading or countdown when Session already has a card', () => {
     renderRoom({
