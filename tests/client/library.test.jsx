@@ -1089,6 +1089,37 @@ it('keeps an uncertain quiz submission frozen and retries it with the original k
   );
 });
 
+it('reuses topic knowledge and bookmark data but queries study progress when switching tabs', async () => {
+  const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topic-versions/deck-version') return response(detail);
+    if (path === '/topic-versions/deck-version/knowledge')
+      return response({ items: [word] });
+    if (path === '/me/saved-items') return response({ items: [] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  const post = vi.spyOn(api, 'post').mockResolvedValue(response({ items: [] }));
+  open('/topics/deck-version');
+  const bookmark = await screen.findByRole('button', {
+    name: 'Lưu ' + word.expression,
+  });
+  await waitFor(() => expect(bookmark).toBeEnabled());
+  fireEvent.click(screen.getByRole('link', { name: 'Flashcard' }));
+  await waitFor(() =>
+    expect(post.mock.calls[0]?.[0]).toBe('/study/cards/query'),
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Kiến thức' }));
+  expect(
+    await screen.findByRole('button', { name: 'Lưu ' + word.expression }),
+  ).toBeEnabled();
+  for (const url of [
+    '/topic-versions/deck-version/knowledge',
+    '/me/saved-items',
+  ]) {
+    expect(get.mock.calls.filter(([path]) => path === url)).toHaveLength(1);
+  }
+});
+
 it('bookmarks the deck source revision while displaying the latest study revision', async () => {
   let confirmSave = () => {};
   const confirmation = new Promise((resolve) => {

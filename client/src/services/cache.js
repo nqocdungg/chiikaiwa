@@ -23,6 +23,12 @@ export function getCachedPage(key) {
 /** @param {string} key */
 export function pageWriter(key) {
   if (!key || !currentActorKey) return () => {};
+  if (key.startsWith('topic:') && !pages.has(key)) {
+    const details = [...pages.keys()].filter((name) =>
+      name.startsWith('topic:'),
+    );
+    if (details.length >= 20) pages.delete(details[0]);
+  }
   if (key.startsWith('summary:') && !pages.has(key)) {
     const summaries = [...pages.keys()].filter((name) =>
       name.startsWith('summary:'),
@@ -68,7 +74,10 @@ export function invalidatePages(path) {
     }
   }
   if (resource === 'me') {
-    if (name === 'saved-items') pages.delete('saved');
+    if (name === 'saved-items') {
+      pages.delete('saved');
+      pages.delete('saved:all');
+    }
     if (name === 'manual-cards') pages.delete('manuals');
     if (name === 'decks' || name === 'manual-cards') pages.delete('decks');
   }

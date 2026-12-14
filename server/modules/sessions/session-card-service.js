@@ -169,17 +169,29 @@ export async function readCardHints({ sessionId, cardId, identity }) {
             $in: [...byId.values()].map((item) => item.contentId),
           },
         },
-        { session, projection: { knowledgeId: 1 } },
+        { session, projection: { knowledgeId: 1, version: 1 } },
       )
       .toArray();
-    const saved = new Set(savedItems.map((item) => String(item.knowledgeId)));
+    const saved = new Map(
+      savedItems.map((item) => [
+        String(item.knowledgeId),
+        { id: String(item._id), version: item.version },
+      ]),
+    );
     return {
       hints: scenario.payload.hints ?? [],
       knowledge: refs.flatMap((ref) => {
         const version = byId.get(String(ref));
         if (!version) return [];
         const dto = toKnowledgeItemDto(version);
-        return [{ ...dto, isSaved: saved.has(dto.id) }];
+        const savedItem = saved.get(dto.id);
+        return [
+          {
+            ...dto,
+            isSaved: Boolean(savedItem),
+            ...(savedItem && { savedItem }),
+          },
+        ];
       }),
     };
   });

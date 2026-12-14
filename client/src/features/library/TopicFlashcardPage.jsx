@@ -147,7 +147,11 @@ function StudyFlashcards({ scope, mode, versionId = '' }) {
     }),
     [scope, versionId],
   );
-  const source = useLibraryPage(loadSource);
+  const source = useLibraryPage(
+    loadSource,
+    true,
+    scope.type === 'topic' ? `topic:knowledge:${versionId}` : '',
+  );
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -625,7 +629,7 @@ function FlashcardBookmark({ knowledge, versionId }) {
     }),
     [],
   );
-  const saved = useLibraryPage(load);
+  const saved = useLibraryPage(load, false, 'saved:all');
   const entry = saved.data?.find((item) => item.knowledge.id === knowledge.id);
   const action = useLibraryWrite();
   const [optimisticSaved, setOptimisticSaved] = useState(

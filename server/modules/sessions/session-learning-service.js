@@ -17,7 +17,7 @@ import {
   saveSessionNote,
 } from '../learning/session-personal-repository.js';
 import { QuizAttempt } from '../quiz/quiz-model.js';
-import { projectSession, projectSessionMembers } from './session-projection.js';
+import { projectSession, projectMemberLists } from './session-projection.js';
 import {
   authorizedSession,
   reconcileSession,
@@ -490,24 +490,20 @@ export async function listSessionHistory({ identity, limit, cursor }) {
     collection.countDocuments({ ...ownedSessions, status: 'ended' }),
   ]);
   const selected = rows.slice(0, limit);
-  const items = [];
-  for (const row of selected) {
-    items.push({
-      id: String(row._id),
-      status: row.status,
-      members: await projectSessionMembers(row),
-      startedAt: dateIso(row.startedAt),
-      ...(row.endedAt ? { endedAt: dateIso(row.endedAt) } : {}),
-      ...(row.endReason !== undefined ? { endReason: row.endReason } : {}),
-      ...(row.suggestedMinutes !== undefined
-        ? { suggestedMinutes: row.suggestedMinutes }
-        : {}),
-      activeDurationMs: row.activeDurationMs ?? 0,
-      ...(row.deckVersionId
-        ? { deckVersionId: String(row.deckVersionId) }
-        : {}),
-    });
-  }
+  const members = await projectMemberLists(selected);
+  const items = selected.map((row, index) => ({
+    id: String(row._id),
+    status: row.status,
+    members: members[index],
+    startedAt: dateIso(row.startedAt),
+    ...(row.endedAt ? { endedAt: dateIso(row.endedAt) } : {}),
+    ...(row.endReason !== undefined ? { endReason: row.endReason } : {}),
+    ...(row.suggestedMinutes !== undefined
+      ? { suggestedMinutes: row.suggestedMinutes }
+      : {}),
+    activeDurationMs: row.activeDurationMs ?? 0,
+    ...(row.deckVersionId ? { deckVersionId: String(row.deckVersionId) } : {}),
+  }));
   return {
     items,
     totalCount,

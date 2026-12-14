@@ -29,7 +29,7 @@ export function TopicStudyShell({ versionId, children }) {
     }),
     [versionId],
   );
-  const page = useLibraryPage(load);
+  const page = useLibraryPage(load, true, `topic:info:${versionId}`);
   const topic =
     /** @type {import('./library-api.js').TopicDetail|undefined} */ (
       page.data?.[0]

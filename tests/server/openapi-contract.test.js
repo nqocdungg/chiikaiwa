@@ -526,6 +526,7 @@ describe('OpenAPI contract', () => {
       properties: {
         versionId: expect.any(Object),
         isSaved: { type: 'boolean' },
+        savedItem: { required: ['id', 'version'], additionalProperties: false },
       },
       additionalProperties: false,
     });

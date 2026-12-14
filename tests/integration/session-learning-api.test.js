@@ -364,6 +364,7 @@ describe('BE-021 session summary and history APIs', () => {
         _id: secondId,
         originId: new ObjectId(),
         roomName: 'ended-history-two',
+        members: [base.members[1], base.members[0]],
         status: 'ended',
         startedAt: new Date('2026-11-06T08:00:00.000Z'),
         endedAt: new Date('2026-11-06T08:05:00.000Z'),
@@ -387,6 +388,20 @@ describe('BE-021 session summary and history APIs', () => {
       },
     ]);
 
+    const both = await api('get', '/api/v1/me/sessions?limit=2').expect(200);
+    expect(both.body.data.items).toMatchObject([
+      {
+        id: String(firstId),
+        members: base.members.map(({ actorKey }) => ({ actorKey })),
+      },
+      {
+        id: String(secondId),
+        members: [
+          { actorKey: base.members[1].actorKey },
+          { actorKey: base.members[0].actorKey },
+        ],
+      },
+    ]);
     const first = await api('get', '/api/v1/me/sessions?limit=1').expect(200);
     expect(first.body.data.totalCount).toBe(2);
     expect(first.body.data.items[0].id).toBe(String(firstId));
@@ -402,5 +417,9 @@ describe('BE-021 session summary and history APIs', () => {
       'learnerB',
     ).expect(200);
     expect(otherOwner.body.data.totalCount).toBe(3);
+    expect(otherOwner.body.data.items[0].members[1]).toEqual({
+      actorKey: `guest:${guestId}`,
+      displayName: 'Khách',
+    });
   });
 });
