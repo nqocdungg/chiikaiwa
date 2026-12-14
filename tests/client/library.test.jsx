@@ -1139,7 +1139,13 @@ it('reuses topic knowledge and bookmark data but queries study progress when swi
   });
   const post = vi
     .spyOn(api, 'post')
-    .mockResolvedValueOnce(response({ items: [first], nextCursor: 'second' }))
+    .mockResolvedValueOnce(
+      response({
+        items: [first],
+        nextCursor: 'second',
+        summary: { total: 2, new: 2, learning: 0, due: 0 },
+      }),
+    )
     .mockImplementationOnce(async () => {
       await nextPage;
       return response({ items: [{ ...first, cardKey: 'knowledge:next' }] });
@@ -1154,7 +1160,10 @@ it('reuses topic knowledge and bookmark data but queries study progress when swi
     expect(post.mock.calls[0]?.[0]).toBe('/study/cards/query'),
   );
   expect(await screen.findByText(word.reading)).toBeVisible();
-  expect(screen.getByText('Thẻ 1 / 1+')).toBeVisible();
+  expect(screen.getByText('Thẻ 1 / 2')).toBeVisible();
+  expect(screen.getByLabelText('Mới: 2')).toBeVisible();
+  expect(screen.getByLabelText('Đang học: 0')).toBeVisible();
+  expect(screen.getByLabelText('Cần ôn: 0')).toBeVisible();
   finishPage();
   expect(await screen.findByText('Thẻ 1 / 2')).toBeVisible();
   expect(get.mock.calls.some(([path]) => path.startsWith('/knowledge/'))).toBe(

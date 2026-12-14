@@ -138,13 +138,28 @@ export async function queryStudyCards(
   const candidates = cards
     .filter(({ position }) => !after || comparePosition(position, after) > 0)
     .sort((left, right) => comparePosition(left.position, right.position));
-  const lookup = mode === 'all' ? candidates.slice(0, limit + 1) : candidates;
+  const lookup =
+    after && mode === 'all' ? candidates.slice(0, limit + 1) : candidates;
   const stored = lookup.length
     ? await progressCollection(db)
-        .find({
-          ownerKey,
-          cardKey: { $in: lookup.map(({ cardKey }) => cardKey) },
-        })
+        .find(
+          {
+            ownerKey,
+            cardKey: { $in: lookup.map(({ cardKey }) => cardKey) },
+          },
+          {
+            projection: {
+              _id: 0,
+              cardKey: 1,
+              state: 1,
+              dueAt: 1,
+              lastReviewAt: 1,
+              reps: 1,
+              lapses: 1,
+              version: 1,
+            },
+          },
+        )
         .toArray()
     : [];
   const progressByKey = new Map(stored.map((row) => [row.cardKey, row]));
@@ -165,7 +180,17 @@ export async function queryStudyCards(
           JSON.stringify({ context, after: page.at(-1)?.position }),
         ).toString('base64url')
       : null;
-  return { items, nextCursor };
+  if (after || !nextCursor) return { items, nextCursor };
+  const summary = { total: eligible.length, new: 0, learning: 0, due: 0 };
+  for (const { cardKey } of eligible) {
+    const progress = progressByKey.get(cardKey);
+    if (!progress) summary.new++;
+    else if (progress.state === 'learning' || progress.state === 'relearning')
+      summary.learning++;
+    else if (progress.state === 'review' && progress.dueAt <= now)
+      summary.due++;
+  }
+  return { items, nextCursor, summary };
 }
 
 /**
