@@ -3,8 +3,9 @@ import { readEnv } from './config/env.js';
 import { disconnectDatabase } from './persistence/database.js';
 
 const config = readEnv();
-const server = app.listen(config.port, '127.0.0.1', () => {
-  console.info(`API listening at http://127.0.0.1:${config.port}`);
+const host = process.env.DEV_API_HOST ?? '127.0.0.1';
+const server = app.listen(config.port, host, () => {
+  console.info(`API listening at http://${host}:${config.port}`);
 });
 
 async function shutdown() {
