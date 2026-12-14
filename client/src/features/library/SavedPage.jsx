@@ -87,7 +87,7 @@ function SavedItems({ filter }) {
     },
     [filter],
   );
-  const page = useLibraryPage(load);
+  const page = useLibraryPage(load, false, filter ? '' : 'saved');
   const heading = useRef(/** @type {HTMLHeadingElement|null} */ (null));
   const [source, setSource] = useState(/** @type {SavedItem|null} */ (null));
 
@@ -136,43 +136,50 @@ function SavedItems({ filter }) {
           </Link>
         ) : null}
       </div>
-      {!page.pending && !page.error && !page.data?.length && !filter ? (
-        <div className="ck-saved-empty">
-          <AssetImage assetId="mascot_chiikawa_card_stack" alt="" />
-          <div>
-            <h3>Bắt đầu từ một thẻ mình thích</h3>
-            <p>Bạn chưa lưu mục kiến thức nào.</p>
-            <p>Hãy chọn một thẻ trong kho chủ đề để ôn lại ở đây.</p>
-            <Link className="ck-button ck-button--secondary" to="/topics">
-              Khám phá kho chủ đề
-            </Link>
+      <div
+        className="ck-saved-results"
+        role="region"
+        aria-label="Danh sách kiến thức đã lưu"
+        tabIndex={0}
+      >
+        {!page.pending && !page.error && !page.data?.length && !filter ? (
+          <div className="ck-saved-empty">
+            <AssetImage assetId="mascot_chiikawa_card_stack" alt="" />
+            <div>
+              <h3>Bắt đầu từ một thẻ mình thích</h3>
+              <p>Bạn chưa lưu mục kiến thức nào.</p>
+              <p>Hãy chọn một thẻ trong kho chủ đề để ôn lại ở đây.</p>
+              <Link className="ck-button ck-button--secondary" to="/topics">
+                Khám phá kho chủ đề
+              </Link>
+            </div>
           </div>
-        </div>
-      ) : (
-        <LibraryStatus
-          {...page}
-          empty={!page.data?.length}
-          retry={page.reload}
-          emptyText={
-            filter
-              ? 'Không tìm thấy mục đã lưu phù hợp.'
-              : 'Bạn chưa lưu mục kiến thức nào.'
-          }
-        >
-          <div className="ck-library-grid">
-            {page.data?.map((item) => (
-              <SavedCard
-                key={item.id}
-                item={item}
-                onSources={() => setSource(item)}
-                remove={() => remove(item.id)}
-                refresh={page.reload}
-              />
-            ))}
-          </div>
-        </LibraryStatus>
-      )}
-      <LibraryMore {...page} />
+        ) : (
+          <LibraryStatus
+            {...page}
+            empty={!page.data?.length}
+            retry={page.reload}
+            emptyText={
+              filter
+                ? 'Không tìm thấy mục đã lưu phù hợp.'
+                : 'Bạn chưa lưu mục kiến thức nào.'
+            }
+          >
+            <div className="ck-library-grid">
+              {page.data?.map((item) => (
+                <SavedCard
+                  key={item.id}
+                  item={item}
+                  onSources={() => setSource(item)}
+                  remove={() => remove(item.id)}
+                  refresh={page.reload}
+                />
+              ))}
+            </div>
+          </LibraryStatus>
+        )}
+        <LibraryMore {...page} />
+      </div>
       {source && (
         <SourceDialog
           key={source.id}
@@ -188,7 +195,7 @@ function SavedItems({ filter }) {
 function SavedCard({ item, onSources, remove, refresh }) {
   const { write, pending, error } = useLibraryWrite();
   return (
-    <LibraryKnowledge item={item.knowledge}>
+    <LibraryKnowledge item={item.knowledge} showType>
       <div className="ck-library-card-actions">
         <Button
           variant="ghost"

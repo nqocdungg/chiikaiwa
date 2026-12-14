@@ -15,7 +15,12 @@ import {
   putSessionSelfAssessment,
 } from '../kaiwa/session-learning-api.js';
 import { createIdempotencyKey } from '../../services/api-client.js';
-import { getIdentityEpoch, onClearPrivateCache } from '../../services/cache.js';
+import {
+  getCachedPage,
+  getIdentityEpoch,
+  onClearPrivateCache,
+  pageWriter,
+} from '../../services/cache.js';
 import { ApiError } from '../../services/errors.js';
 import { libraryPath, readLibrary } from '../library/library-api.js';
 import { SafetyActionDialog } from '../safety/SafetyActionDialog.jsx';
@@ -60,48 +65,207 @@ async function readSavedKnowledge(sources, signal) {
     .filter((item, index, items) => item && items.indexOf(item) === index);
 }
 
+/**
+ * @typedef {{data: import('../kaiwa/session-learning-api.js').SessionSummaryData,
+ * knowledge?: import('../library/library-api.js').Knowledge[]}} SummarySnapshot
+ */
+
+function SummarySkeleton() {
+  return (
+    <main className="ck-summary ck-summary-skeleton" aria-busy="true">
+      <p role="status">Đang tải tổng kết phiên…</p>
+      <div className="ck-summary-placeholder" aria-hidden="true">
+        <span />
+        <span />
+      </div>
+      <div className="ck-summary-grid" aria-hidden="true">
+        <div className="ck-summary-placeholder">
+          <span />
+          <span />
+          <span />
+        </div>
+        <div className="ck-summary-placeholder">
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+    </main>
+  );
+}
+
 export function SessionSummaryPage() {
   const { sessionId = '' } = useParams();
+  const { kind, user, guest } = useAuth();
+  const cacheKey = kind === 'user' && user?.id ? 'summary:' + sessionId : '';
+  return (
+    <SummaryLoader
+      key={JSON.stringify([kind, user?.id, guest?.sessionId, sessionId])}
+      sessionId={sessionId}
+      cacheKey={cacheKey}
+    />
+  );
+}
+
+/** @param {{sessionId: string, cacheKey: string}} props */
+function SummaryLoader({ sessionId, cacheKey }) {
+  const navigate = useNavigate();
+  const { kind, expireGuest, invalidateSession } = useAuth();
+  const [startEpoch] = useState(getIdentityEpoch);
+  const [snapshot, setSnapshot] = useState(
+    () => /** @type {SummarySnapshot|undefined} */ (getCachedPage(cacheKey)),
+  );
+  const [summaryRetry, setSummaryRetry] = useState(0);
+  const [error, setError] = useState('');
+  const load = useCallback(
+    async (/** @type {AbortSignal} */ signal) => {
+      const remember = pageWriter(cacheKey);
+      setError('');
+      try {
+        const data = await getSessionSummary(sessionId, signal);
+        if (signal.aborted || startEpoch !== getIdentityEpoch()) return;
+        const result = { data };
+        remember(result);
+        setSnapshot(result);
+      } catch (failure) {
+        if (failure instanceof DOMException && failure.name === 'AbortError') {
+          return;
+        }
+        if (!signal.aborted && startEpoch === getIdentityEpoch()) {
+          const status = /** @type {{status?: number}} */ (failure)?.status;
+          if (isGuestExpiryError(failure, kind)) {
+            expireGuest?.(failure instanceof ApiError ? failure : null);
+            navigate('/expired', { replace: true });
+            return;
+          }
+          if (status === 403 || status === 404 || status === 410) {
+            navigate('/expired', { replace: true });
+            return;
+          }
+          if (isCredentialInvalidError(failure)) {
+            invalidateSession?.(
+              'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+            );
+            navigate('/login', { replace: true });
+            return;
+          }
+          setError(message(failure, 'Không tải được tổng kết phiên.'));
+        }
+      }
+    },
+    [
+      cacheKey,
+      expireGuest,
+      invalidateSession,
+      kind,
+      navigate,
+      sessionId,
+      startEpoch,
+    ],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const unsubscribe = onClearPrivateCache(() => {
+      controller.abort();
+      setSnapshot(undefined);
+      setError('');
+    });
+    queueMicrotask(() => {
+      if (
+        !snapshot &&
+        !controller.signal.aborted &&
+        startEpoch === getIdentityEpoch()
+      )
+        void load(controller.signal);
+    });
+    return () => {
+      unsubscribe();
+      controller.abort();
+    };
+  }, [load, summaryRetry, snapshot, startEpoch]);
+
+  if (!snapshot && !error) return <SummarySkeleton />;
+  if (!snapshot)
+    return (
+      <section className="ck-summary-status" role="alert">
+        <h1>Chưa mở được tổng kết</h1>
+        <p>{error || 'Không tìm thấy dữ liệu tổng kết.'}</p>
+        <div className="ck-actions">
+          <Button onClick={() => setSummaryRetry((value) => value + 1)}>
+            Thử lại
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => navigate(kind === 'guest' ? '/' : '/home')}
+          >
+            Về trang chính
+          </Button>
+        </div>
+      </section>
+    );
+
+  return (
+    <SummaryContent
+      sessionId={sessionId}
+      snapshot={snapshot}
+      cacheKey={cacheKey}
+    />
+  );
+}
+
+/** @param {{sessionId: string, snapshot: SummarySnapshot, cacheKey: string}} props */
+function SummaryContent({ sessionId, snapshot, cacheKey }) {
   const navigate = useNavigate();
   const location = useLocation();
   const carriedNote =
     /** @type {{sessionId?: string, noteDraft?: string, noteFailure?: {status: 'error'|'conflict', message: string}|null}|null} */ (
       location.state
     );
-  const pendingNoteRef = useRef(
+  const initialDraft =
     carriedNote?.sessionId === sessionId &&
-      typeof carriedNote.noteDraft === 'string'
+    typeof carriedNote.noteDraft === 'string'
       ? carriedNote
-      : null,
-  );
+      : null;
+  const pendingNoteRef = useRef(initialDraft);
   const { kind, guest, user, expireGuest, invalidateSession, refreshSession } =
     useAuth();
   const [summary, setSummary] = useState(
     /** @type {import('../kaiwa/session-learning-api.js').SessionSummaryData|null} */ (
-      null
+      snapshot.data
     ),
   );
   const [savedKnowledge, setSavedKnowledge] = useState(
-    /** @type {any[]} */ ([]),
+    snapshot.knowledge ?? [],
   );
-  const [pending, setPending] = useState(true);
-  const [error, setError] = useState('');
-  const [note, setNote] = useState('');
-  const [noteStatus, setNoteStatus] = useState('saved');
-  const [noteError, setNoteError] = useState('');
-  const [assessment, setAssessment] = useState(
-    /** @type {{confidence: number|null, comment: string}} */ ({
-      confidence: null,
-      comment: '',
-    }),
+  const [knowledgeRetry, setKnowledgeRetry] = useState(0);
+  const [knowledgeStatus, setKnowledgeStatus] = useState(
+    snapshot.knowledge ? 'ready' : 'loading',
   );
-  const [assessmentStatus, setAssessmentStatus] = useState('idle');
+  const { personal } = snapshot.data;
+  const [note, setNote] = useState(
+    initialDraft?.noteDraft ?? personal.note ?? '',
+  );
+  const hasDraft = initialDraft && note !== (personal.note ?? '');
+  const [noteStatus, setNoteStatus] = useState(
+    hasDraft ? (initialDraft.noteFailure?.status ?? 'draft') : 'saved',
+  );
+  const [noteError, setNoteError] = useState(
+    hasDraft ? (initialDraft.noteFailure?.message ?? '') : '',
+  );
+  const [assessment, setAssessment] = useState({
+    confidence: personal.selfAssessment?.confidence ?? null,
+    comment: personal.selfAssessment?.comment ?? '',
+  });
+  const [assessmentStatus, setAssessmentStatus] = useState(
+    personal.selfAssessment ? 'saved' : 'idle',
+  );
   const [assessmentError, setAssessmentError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [safetyNotice, setSafetyNotice] = useState('');
-  const noteRef = useRef('');
+  const noteRef = useRef(note);
   const assessmentRef = useRef(assessment);
   const noteRetry = useRef(
     /** @type {{intent: string, key: string}|null} */ (null),
@@ -195,76 +359,36 @@ export function SessionSummaryPage() {
     [clearPrivateState, expireGuest, invalidateSession, kind, navigate],
   );
 
-  const load = useCallback(async () => {
-    loadControllerRef.current?.abort();
+  const sources = summary?.savedSources;
+  useEffect(() => {
+    if (snapshot.knowledge || !sources?.length || needsGuestDeadline) return;
+    const startEpoch = getIdentityEpoch();
     const controller = new AbortController();
     loadControllerRef.current = controller;
-    const startEpoch = getIdentityEpoch();
-    setPending(true);
-    setError('');
-    try {
-      const data = await getSessionSummary(sessionId, controller.signal);
-      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
-        return;
-      }
-      const knowledge = await readSavedKnowledge(
-        data.savedSources,
-        controller.signal,
-      );
-      if (controller.signal.aborted || startEpoch !== getIdentityEpoch()) {
-        return;
-      }
-      setSummary(data);
-      setSavedKnowledge(knowledge);
-      const pendingNote = pendingNoteRef.current;
-      noteRef.current = pendingNote?.noteDraft ?? data.personal.note ?? '';
-      setNote(noteRef.current);
-      const hasPendingNote =
-        pendingNote && noteRef.current !== (data.personal.note ?? '');
-      setNoteStatus(
-        hasPendingNote ? (pendingNote.noteFailure?.status ?? 'draft') : 'saved',
-      );
-      setNoteError(
-        hasPendingNote ? (pendingNote.noteFailure?.message ?? '') : '',
-      );
-      assessmentRef.current = {
-        confidence: data.personal.selfAssessment?.confidence ?? null,
-        comment: data.personal.selfAssessment?.comment ?? '',
-      };
-      setAssessment(assessmentRef.current);
-      setAssessmentStatus(data.personal.selfAssessment ? 'saved' : 'idle');
-    } catch (failure) {
-      if (failure instanceof DOMException && failure.name === 'AbortError') {
-        return;
-      }
-      if (!controller.signal.aborted) {
-        if (handleActionAuthError(failure, startEpoch)) {
-          return;
+    const { signal } = controller;
+    void readSavedKnowledge(sources, signal)
+      .then((items) => {
+        if (signal.aborted || startEpoch !== getIdentityEpoch()) return;
+        if (cacheKey && getCachedPage(cacheKey) === snapshot) {
+          pageWriter(cacheKey)({ data: snapshot.data, knowledge: items });
         }
-        const status = /** @type {{status?: number}} */ (failure)?.status;
-        if (status === 403 || status === 404 || status === 410) {
-          navigate('/expired', { replace: true });
-          return;
-        }
-        setError(message(failure, 'Không tải được tổng kết phiên.'));
-      }
-    } finally {
-      if (!controller.signal.aborted && startEpoch === getIdentityEpoch()) {
-        setPending(false);
-      }
-    }
-  }, [handleActionAuthError, navigate, sessionId]);
-
-  useEffect(() => {
-    let stopped = false;
-    queueMicrotask(() => {
-      if (!stopped) void load();
-    });
-    return () => {
-      stopped = true;
-      loadControllerRef.current?.abort();
-    };
-  }, [load]);
+        setSavedKnowledge(items);
+        setKnowledgeStatus('ready');
+      })
+      .catch((failure) => {
+        if (signal.aborted || startEpoch !== getIdentityEpoch()) return;
+        if (handleActionAuthError(failure, startEpoch)) return;
+        setKnowledgeStatus('error');
+      });
+    return () => controller.abort();
+  }, [
+    cacheKey,
+    snapshot,
+    sources,
+    knowledgeRetry,
+    handleActionAuthError,
+    needsGuestDeadline,
+  ]);
 
   async function saveNote() {
     if (!summary || noteStatus === 'saving') return;
@@ -472,28 +596,7 @@ export function SessionSummaryPage() {
     }
   }
 
-  if (pending || needsGuestDeadline)
-    return (
-      <p className="ck-summary-status" role="status">
-        Đang tải tổng kết phiên…
-      </p>
-    );
-  if (error || !summary)
-    return (
-      <section className="ck-summary-status" role="alert">
-        <h1>Chưa mở được tổng kết</h1>
-        <p>{error || 'Không tìm thấy dữ liệu tổng kết.'}</p>
-        <div className="ck-actions">
-          <Button onClick={() => void load()}>Thử lại</Button>
-          <Button
-            variant="ghost"
-            onClick={() => navigate(kind === 'guest' ? '/' : '/home')}
-          >
-            Về trang chính
-          </Button>
-        </div>
-      </section>
-    );
+  if (!summary || needsGuestDeadline) return <SummarySkeleton />;
 
   const partner = resolveSessionPartner(summary.session?.members, {
     kind,
@@ -507,6 +610,11 @@ export function SessionSummaryPage() {
         sessionId={sessionId}
         summary={summary}
         savedKnowledge={savedKnowledge}
+        knowledgeStatus={sources?.length ? knowledgeStatus : 'ready'}
+        onRetryKnowledge={() => {
+          setKnowledgeStatus('loading');
+          setKnowledgeRetry((value) => value + 1);
+        }}
         note={note}
         personalWritePending={personalWritePending}
         noteStatus={noteStatus}

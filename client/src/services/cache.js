@@ -9,6 +9,78 @@ let currentEpoch = 0;
 let currentActorKey = null;
 /** @type {Map<string, unknown>} */
 const privateCache = new Map();
+/** @type {Map<string, {page: unknown, expiresAt: number}>} */
+const pages = new Map();
+
+/** @template T @param {string} key @returns {T | undefined} */
+export function getCachedPage(key) {
+  const entry = pages.get(key);
+  if (entry && entry.expiresAt > Date.now()) {
+    return /** @type {T} */ (entry.page);
+  }
+}
+
+/** @param {string} key */
+export function pageWriter(key) {
+  if (!key || !currentActorKey) return () => {};
+  if (key.startsWith('summary:') && !pages.has(key)) {
+    const summaries = [...pages.keys()].filter((name) =>
+      name.startsWith('summary:'),
+    );
+    if (summaries.length >= 5) pages.delete(summaries[0]);
+  }
+  // Deleting a slot also invalidates requests that started before the write.
+  const slot = pages.get(key) ?? { page: undefined, expiresAt: 0 };
+  pages.set(key, slot);
+  return (/** @type {unknown} */ page) => {
+    if (pages.get(key) !== slot) return;
+    const ttlMinutes = key.startsWith('summary:')
+      ? 1
+      : key.startsWith('topics:')
+        ? 10
+        : 3;
+    slot.page = page;
+    slot.expiresAt = Date.now() + ttlMinutes * 60_000;
+  };
+}
+
+export function invalidateSessionHistory() {
+  pages.delete('history:sessions');
+}
+
+/** @param {string} [path] */
+export function invalidatePages(path) {
+  if (!path) return pages.clear();
+  const route = new URL(path, 'http://localhost').pathname.replace(
+    /^\/api\/v1/u,
+    '',
+  );
+  const [, resource, name, action] = route.split('/');
+  if (resource === 'sessions') pages.delete('summary:' + name);
+  if (
+    resource === 'quizzes' ||
+    (resource === 'me' &&
+      ['saved-items', 'blocks', 'profile'].includes(name)) ||
+    resource === 'reports'
+  ) {
+    for (const key of pages.keys()) {
+      if (key.startsWith('summary:')) pages.delete(key);
+    }
+  }
+  if (resource === 'me') {
+    if (name === 'saved-items') pages.delete('saved');
+    if (name === 'manual-cards') pages.delete('manuals');
+    if (name === 'decks' || name === 'manual-cards') pages.delete('decks');
+  }
+  if (resource === 'quizzes') pages.delete('history:quizzes');
+  if (
+    resource === 'sessions' &&
+    !['note', 'self-assessment'].includes(action)
+  ) {
+    invalidateSessionHistory();
+  }
+  if (resource === 'admin' || resource === 'auth') pages.clear();
+}
 /** @type {Set<() => void>} */
 const listeners = new Set();
 
@@ -71,6 +143,7 @@ export function setPrivateCache(key, value, epoch) {
 export function clearPrivateCache() {
   currentEpoch += 1;
   privateCache.clear();
+  invalidatePages();
   for (const listener of listeners) {
     try {
       listener();

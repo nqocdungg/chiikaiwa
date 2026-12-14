@@ -13,7 +13,10 @@ import {
 import { MemoryRouter } from 'react-router';
 import { App } from '../../client/src/App.jsx';
 import { api } from '../../client/src/services/api-client.js';
-import { getIdentityEpoch } from '../../client/src/services/cache.js';
+import {
+  clearPrivateCache,
+  getIdentityEpoch,
+} from '../../client/src/services/cache.js';
 import { ApiError } from '../../client/src/services/errors.js';
 
 configure({ asyncUtilTimeout: 5000 });
@@ -78,7 +81,45 @@ function open(path) {
 
 afterEach(() => {
   cleanup();
+  clearPrivateCache();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('opens the compact menu and the selected island topic in separate dialogs', async () => {
+  vi.stubGlobal('matchMedia', (query = '') => ({
+    matches: query.startsWith('(width <'),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/auth/me') return response(user);
+    if (path === '/topics') return response({ items: [topic] });
+    throw new Error('Unexpected GET ' + path);
+  });
+  open('/topics');
+  const spot = await screen.findByRole('button', {
+    name: topic.title + ', N5',
+  });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Mở menu' }));
+  const menu = screen.getByRole('dialog', { name: 'Chiikaiwa' });
+  expect(
+    within(menu).getByRole('link', { name: 'Kho chủ đề' }),
+  ).toHaveAttribute('aria-current', 'page');
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  fireEvent.click(spot);
+  const sheet = screen.getByRole('dialog', { name: 'Bộ chủ đề' });
+  expect(
+    within(sheet).getByRole('heading', { name: topic.title }),
+  ).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('link', { name: 'Bắt đầu học' }),
+  ).toHaveAttribute('href', '/topics/' + topic.versionId);
+  fireEvent.click(
+    within(sheet).getByRole('button', { name: 'Đóng giới thiệu chủ đề' }),
+  );
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('greets from the clicked topic, including the initially selected topic', async () => {
@@ -447,6 +488,34 @@ it('retries an uncertain save with the same key and unsaves using the saved-item
     '/me/saved-items/saved-item?expectedVersion=3',
   );
 });
+
+it.each(['/topics/deck-version', '/saved'])(
+  'shows the reading, meaning and bilingual examples together on %s',
+  async (path) => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/auth/me') return response(user);
+      if (url === '/topic-versions/deck-version') return response(detail);
+      if (url === '/topic-versions/deck-version/knowledge')
+        return response({ items: [word] });
+      if (url === '/me/saved-items') return response({ items: [saved] });
+      throw new Error('Unexpected GET ' + url);
+    });
+    open(path);
+    const heading = await screen.findByRole('heading', {
+      name: word.expression,
+    });
+    const card = heading.closest('article');
+    if (!card) throw new Error('Missing knowledge card');
+    for (const text of [
+      word.reading,
+      word.meaning,
+      word.examples[0].japanese,
+      word.examples[0].vietnamese,
+    ]) {
+      expect(within(card).getByText(text)).toBeVisible();
+    }
+  },
+);
 
 it('reloads on a version conflict and removes only against the updated version', async () => {
   const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
@@ -1021,7 +1090,11 @@ it('keeps an uncertain quiz submission frozen and retries it with the original k
 });
 
 it('bookmarks the deck source revision while displaying the latest study revision', async () => {
-  vi.spyOn(api, 'get').mockImplementation(async (path) => {
+  let confirmSave = () => {};
+  const confirmation = new Promise((resolve) => {
+    confirmSave = () => resolve(null);
+  });
+  const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/auth/me') return response(user);
     if (path === '/topic-versions/deck-version') return response(detail);
     if (path === '/topic-versions/deck-version/knowledge')
@@ -1043,7 +1116,10 @@ it('bookmarks the deck source revision while displaying the latest study revisio
           },
         ],
       });
-    if (path === '/me/saved-items') return response(saved);
+    if (path === '/me/saved-items') {
+      await confirmation;
+      return response(saved);
+    }
     throw new Error('Unexpected POST ' + path);
   });
   open('/topics/deck-version/flashcard');
@@ -1052,6 +1128,9 @@ it('bookmarks the deck source revision while displaying the latest study revisio
   });
   await waitFor(() => expect(save).toBeEnabled());
   fireEvent.click(save);
+  expect(save).toHaveAttribute('aria-pressed', 'true');
+  expect(save).toBeDisabled();
+  confirmSave();
   await waitFor(() =>
     expect(
       post.mock.calls.find(([path]) => path === '/me/saved-items')?.[1],
@@ -1060,6 +1139,25 @@ it('bookmarks the deck source revision while displaying the latest study revisio
       deckVersionId: 'deck-version',
     }),
   );
+  const remove = vi.spyOn(api, 'delete').mockResolvedValue(response(null));
+  const unsave = await screen.findByRole('button', {
+    name: 'Bỏ lưu ' + word.expression,
+  });
+  await waitFor(() => expect(unsave).toBeEnabled());
+  remove.mockRejectedValueOnce(new Error('Rejected'));
+  fireEvent.click(unsave);
+  expect(unsave).toHaveAttribute('aria-pressed', 'false');
+  expect(unsave).toBeDisabled();
+  await waitFor(() => expect(unsave).toHaveAttribute('aria-pressed', 'true'));
+  fireEvent.click(unsave);
+  await waitFor(() => expect(save).toBeEnabled());
+  expect(save).toHaveAttribute('aria-pressed', 'false');
+  expect(remove.mock.calls[0]?.[0]).toBe(
+    '/me/saved-items/saved-item?expectedVersion=3',
+  );
+  expect(
+    get.mock.calls.filter(([path]) => path === '/me/saved-items'),
+  ).toHaveLength(1);
 });
 
 it('keeps reading from the revealed answer when metadata cannot be loaded', async () => {

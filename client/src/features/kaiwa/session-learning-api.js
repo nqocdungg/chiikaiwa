@@ -5,7 +5,7 @@ import { getIdentityEpoch } from '../../services/cache.js';
 /** @typedef {{sessionId: string, note?: string, noteVersion: number, selfAssessment?: SelfAssessment, version: number}} PersonalSession */
 /** @typedef {{id: string, versionId: string, type: 'vocabulary'|'grammar', expression: string, reading?: string, meaning: string, examples: {japanese: string, vietnamese: string}[], isSaved: boolean}} HintKnowledge */
 /** @typedef {{id: string, knowledge: Omit<HintKnowledge, 'isSaved'>, savedAt: string, version: number}} SavedItem */
-/** @typedef {{session: {members: {actorKey: string, displayName: string}[], activeDurationMs: number, endReason?: string, deckVersionId?: string}, drawnCards: {id: string, title: string, status: 'completed'|'skipped'|'unfinished'|'current'}[], personal: PersonalSession, savedSources: {knowledgeVersionId: string, deckVersionId: string}[]}} SessionSummaryData */
+/** @typedef {{session: {members: {actorKey: string, displayName: string}[], activeDurationMs: number, endReason?: string, leftByActorKey?: string, deckVersionId?: string}, drawnCards: {id: string, title: string, status: 'completed'|'skipped'|'unfinished'|'current'}[], personal: PersonalSession, savedSources: {knowledgeVersionId: string, deckVersionId: string}[]}} SessionSummaryData */
 
 /** @param {number} epoch */
 function ensureCurrentIdentity(epoch) {

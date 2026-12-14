@@ -195,7 +195,13 @@ export async function leaveSession({
           if (doc.status !== 'ended' && doc.presenceCheck)
             throw presenceChanged;
           doc = await reconcileSessionDeadline(doc, now(), session);
-          doc = await endSession(doc, now(), 'left', session);
+          doc = await endSession(
+            doc,
+            now(),
+            'left',
+            session,
+            identity.actorKey,
+          );
           return { resultRef: String(id), value: null };
         },
         replay: async () => null,

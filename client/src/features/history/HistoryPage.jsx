@@ -91,7 +91,7 @@ function HistoryState({
 
 /** @param {{userId: string}} props */
 function SessionHistory({ userId }) {
-  const page = useHistoryPage(readSessionHistory);
+  const page = useHistoryPage(readSessionHistory, 'history:sessions');
   const sessions = page.items.filter((item) => item.status === 'ended');
 
   return (
@@ -184,7 +184,7 @@ function SessionHistory({ userId }) {
 }
 
 function QuizHistory() {
-  const page = useHistoryPage(readQuizHistory);
+  const page = useHistoryPage(readQuizHistory, 'history:quizzes');
   const quizzes = page.items.filter((item) => item.status === 'submitted');
 
   return (

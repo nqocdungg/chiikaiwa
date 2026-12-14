@@ -14,7 +14,7 @@
         "x": 21,
         "y": 35,
         "narrowX": 28,
-        "narrowY": 28,
+        "narrowY": 23,
         "visit": "left",
         "narrowVisit": "left"
       },
@@ -22,7 +22,7 @@
         "x": 50,
         "y": 32,
         "narrowX": 72,
-        "narrowY": 25,
+        "narrowY": 22,
         "visit": "below",
         "narrowVisit": "right"
       },
@@ -30,7 +30,7 @@
         "x": 79,
         "y": 35,
         "narrowX": 28,
-        "narrowY": 50,
+        "narrowY": 48,
         "visit": "right",
         "narrowVisit": "left"
       },
@@ -38,7 +38,7 @@
         "x": 35,
         "y": 67,
         "narrowX": 72,
-        "narrowY": 48,
+        "narrowY": 47,
         "visit": "left",
         "narrowVisit": "right"
       },
@@ -46,7 +46,7 @@
         "x": 65,
         "y": 66,
         "narrowX": 50,
-        "narrowY": 72,
+        "narrowY": 73,
         "visit": "right",
         "narrowVisit": "right"
       }
