@@ -725,6 +725,7 @@ paths:
       tags: [Sessions]
       operationId: getSessionCardHints
       summary: Đọc gợi ý của lá đã bốc
+      description: Mục đã lưu kèm savedItem của riêng người xem để bỏ lưu với expectedVersion.
       security:
         - sessionCookie: []
         - guestCookie: []
@@ -4923,6 +4924,15 @@ components:
         meaning: { type: string }
         examples: *knowledgeItemExamples
         isSaved: { type: boolean }
+        savedItem:
+          type: object
+          description: Chỉ trả khi isSaved là true. Dùng version làm expectedVersion khi bỏ lưu.
+          required: [id, version]
+          properties:
+            id: { $ref: '#/components/schemas/ObjectId' }
+            version: { type: integer, minimum: 0 }
+          additionalProperties: false
+          example: { id: '507f1f77bcf86cd799439012', version: 0 }
       additionalProperties: false
     KnowledgeList:
       type: object

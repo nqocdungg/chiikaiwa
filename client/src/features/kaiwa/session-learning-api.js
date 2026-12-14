@@ -3,8 +3,9 @@ import { getIdentityEpoch } from '../../services/cache.js';
 
 /** @typedef {{confidence: number, comment?: string}} SelfAssessment */
 /** @typedef {{sessionId: string, note?: string, noteVersion: number, selfAssessment?: SelfAssessment, version: number}} PersonalSession */
-/** @typedef {{id: string, versionId: string, type: 'vocabulary'|'grammar', expression: string, reading?: string, meaning: string, examples: {japanese: string, vietnamese: string}[], isSaved: boolean}} HintKnowledge */
-/** @typedef {{id: string, knowledge: Omit<HintKnowledge, 'isSaved'>, savedAt: string, version: number}} SavedItem */
+/** @typedef {{id: string, version: number}} SavedItemRef */
+/** @typedef {{id: string, versionId: string, type: 'vocabulary'|'grammar', expression: string, reading?: string, meaning: string, examples: {japanese: string, vietnamese: string}[], isSaved: boolean, savedItem?: SavedItemRef}} HintKnowledge */
+/** @typedef {{id: string, knowledge: Omit<HintKnowledge, 'isSaved'|'savedItem'>, savedAt: string, version: number}} SavedItem */
 /** @typedef {{session: {members: {actorKey: string, displayName: string}[], activeDurationMs: number, endReason?: string, leftByActorKey?: string, deckVersionId?: string}, drawnCards: {id: string, title: string, status: 'completed'|'skipped'|'unfinished'|'current'}[], personal: PersonalSession, savedSources: {knowledgeVersionId: string, deckVersionId: string}[]}} SessionSummaryData */
 
 /** @param {number} epoch */
@@ -80,33 +81,6 @@ export async function getSessionHints(sessionId, cardId, signal) {
   );
 }
 
-/** @param {string|null} cursor @param {AbortSignal} signal */
-async function getSavedItemsPage(cursor, signal) {
-  const query = new URLSearchParams();
-  if (cursor) query.set('cursor', cursor);
-  const response = await api.get(
-    `/me/saved-items${query.size ? `?${query}` : ''}`,
-    { signal },
-  );
-  ensureCurrentIdentity(response.epoch);
-  return /** @type {{items: SavedItem[], nextCursor?: string|null}} */ (
-    response.data
-  );
-}
-
-/** @param {string} knowledgeId @param {AbortSignal} signal */
-export async function findSavedKnowledge(knowledgeId, signal) {
-  let cursor = null;
-  do {
-    signal.throwIfAborted();
-    const page = await getSavedItemsPage(cursor, signal);
-    const found = page.items.find((item) => item.knowledge.id === knowledgeId);
-    if (found) return found;
-    cursor = page.nextCursor ?? null;
-  } while (cursor);
-  return null;
-}
-
 /** @param {HintKnowledge} item @param {{sessionId: string, scenarioVersionId: string, deckVersionId: string}} source @param {{idempotencyKey?: string, signal?: AbortSignal}} [options] */
 export async function saveSessionKnowledge(item, source, options) {
   const response = await api.post(
@@ -123,7 +97,7 @@ export async function saveSessionKnowledge(item, source, options) {
   return /** @type {SavedItem} */ (response.data);
 }
 
-/** @param {SavedItem} item @param {{idempotencyKey?: string, signal?: AbortSignal}} [options] */
+/** @param {SavedItemRef} item @param {{idempotencyKey?: string, signal?: AbortSignal}} [options] */
 export async function unsaveSessionKnowledge(item, options) {
   const query = new URLSearchParams({ expectedVersion: String(item.version) });
   const response = await api.delete(

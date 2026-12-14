@@ -348,6 +348,10 @@ it('checks membership again on replay and preserves an old source after publicat
   expect(
     (await api('get').expect(200)).body.data.items[0].knowledge.versionId,
   ).toBe(String(latest));
+  const replayed = await api('post', '', { key })
+    .send(sessionInput)
+    .expect(200);
+  expect(replayed.body.data.knowledge.versionId).toBe(String(latest));
   expect(
     (await api('get', `/${saved.body.data.id}/sources`).expect(200)).body.data
       .items[0].knowledgeVersionId,
